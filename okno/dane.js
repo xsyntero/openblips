@@ -1,9 +1,11 @@
 // Stan okna i rozmowa z głównym procesem. Komponenty tylko czytają stan i wywołują akcje.
 import { useSyncExternalStore } from 'react';
-import { T, ustawJezyk } from './teksty.js';
+import { MotionGlobalConfig } from 'motion/react';
+import { T, ustawJezyk, ustawImiona } from './teksty.js';
+import { KOLORY } from '../src/wyglad.mjs';
 import { przygotuj } from './zdjecia.js';
 const api = window.zespol, sluchacze = new Set(), szkice = new Map(), usuwane = new Set();
-let s = { gotowe: false, role: {}, modele: {}, jezyk: null, wersja: '', ustawieniaOtwarte: false, przeszkoda: null, sprawdza: false, projekty: {}, aktywny: null, wpisy: [], stan: null, mysli: null, nieczytane: {}, archiwum: [], archiwumOtwarte: false, toast: null, podglad: null, watek: null, panel: true, edytowany: null, swieze: null, nowaWersja: null, zdjecia: [], powiadomienia: true };
+let s = { gotowe: false, role: {}, agenci: {}, modele: {}, zestawy: {}, jezyk: null, wersja: '', folder: '', ustawienia: {}, dzial: null, agent: null, wstep: false, claude: { ok: true }, sprawdza: false, projekty: {}, aktywny: null, wpisy: [], stan: null, mysli: null, nieczytane: {}, archiwum: [], archiwumOtwarte: false, toast: null, podglad: null, watek: null, panel: true, edytowany: null, swieze: null, nowaWersja: null, zdjecia: [] };
 const ustaw = z => { s = { ...s, ...(typeof z === 'function' ? z(s) : z) }; sluchacze.forEach(f => f()); };
 const sub = f => { sluchacze.add(f); return () => sluchacze.delete(f); };
 export const uzyj = f => useSyncExternalStore(sub, () => f(s));
@@ -44,11 +46,37 @@ export const usunZdjecie = id => { ustaw({ zdjecia: s.zdjecia.filter(z => z.id !
 export const wskaz = () => api.wskaz(s.aktywny), nieWskazuj = () => api.nieWskazuj(s.aktywny);
 export async function wrocDoWersji(nr) { const r = await api.wersja(s.aktywny, nr); if (!r.ok) powiadom(T.wersjaZajeta); }
 export async function zip(id) { const r = await api.zip(id ?? s.aktywny); if (r !== null) powiadom(r ? T.zipGotowy : T.zipBlad); }
-export async function zmienPowiadomienia(v) { ustaw({ powiadomienia: await api.powiadomienia(v) }); }
+/* ── ustawienia i agenci. Główny proces oddaje to, co naprawdę zapisał ── */
+export async function zmienUstawienie(k, v) { ustaw({ ustawienia: { ...s.ustawienia, [k]: v } }); const w = await api.ustaw(k, v); ustaw({ ustawienia: { ...s.ustawienia, [k]: w } }); if (k === 'animacje') ruch(); }
+const TEST = new URLSearchParams(location.search).has('spokoj');
+/** Bez animacji: w testach zawsze, u użytkownika według ustawienia. */
+function ruch() { const bez = TEST || s.ustawienia.animacje === false; MotionGlobalConfig.skipAnimations = bez; document.documentElement.classList.toggle('spokoj', bez); }
+const NIEZNANY = { get nazwa() { return T.dawnyAgent; }, komu: null, opis: '', umie: [], kolor: 'piasek', glowa: 'kapsula', wlasny: true, usuniety: true, model: '' };
+/** Łączy słownik ze zmianami użytkownika. Kolory trafiają do arkusza jako klasy .ag-…, a projekt z nieznanym agentem i tak się rysuje. */
+function zlozRole(agenci, modele = s.modele) {
+  const role = Object.fromEntries(Object.entries(agenci).map(([k, a]) => { const t = T.role[k] ?? { umie: [] }; return [k, { ...t, ...a, nazwa: a.nazwa ?? t.nazwa, komu: a.nazwa ? null : t.komu, opis: a.opis ?? t.opis, modelId: a.model, model: modele[a.model] }]; }));
+  let arkusz = document.getElementById('kolory'); if (!arkusz) { arkusz = document.createElement('style'); arkusz.id = 'kolory'; document.head.append(arkusz); }
+  arkusz.textContent = Object.entries(role).map(([k, r]) => { const [a, jasny, ciemny] = KOLORY[r.kolor]; return `.ag-${k}{--a:${a};--at:light-dark(${jasny},${ciemny})}`; }).join('');
+  ustawImiona(Object.fromEntries(Object.entries(role).map(([k, r]) => [k, { nazwa: r.nazwa, komu: r.komu }])));
+  return new Proxy(role, { get: (o, k) => (typeof k === 'string' && !(k in o) ? NIEZNANY : o[k]) });
+}
+const przyjmijAgentow = agenci => ustaw({ agenci, role: zlozRole(agenci) });
+export const zmienAgenta = async (k, z) => przyjmijAgentow(await api.zmienAgenta(k, z));
+export async function dodajAgenta(d) { const r = await api.dodajAgenta(d); przyjmijAgentow(r.agenci); if (r.k) ustaw({ agent: null }); return r.k; }
+export async function usunAgenta(k) { const n = s.role[k].nazwa; ustaw({ agent: null }); przyjmijAgentow(await api.usunAgenta(k)); powiadom(T.agentUsuniety(n), async () => { ustaw({ toast: null }); przyjmijAgentow(await api.cofnijAgenta(k)); }); }
+/** Zalecane ustawienia z możliwością cofnięcia, bo wskazówki mogły być długo pisane. */
+export async function przywrocAgenta(k) { const { nazwa, kolor, glowa, model, wysilek, wskazowki } = s.agenci[k]; przyjmijAgentow(await api.przywrocAgenta(k)); powiadom(T.przywroconoAgenta(s.role[k].nazwa), async () => { ustaw({ toast: null }); await zmienAgenta(k, { nazwa, kolor, glowa, model, wysilek, wskazowki }); }); }
+export async function zmienTryb(t) { ustaw({ ustawienia: { ...s.ustawienia, tryb: t } }); const r = await api.tryb(t); przyjmijAgentow(r.agenci); ustaw({ ustawienia: { ...s.ustawienia, tryb: r.tryb } }); }
+export const zmienSklad = lista => api.sklad(s.aktywny, lista);
+export const otworzUstawienia = (dzial = 'ogolne', agent = null) => ustaw({ dzial, agent }), zamknijUstawienia = () => { ustaw({ dzial: null, agent: null }); fokus(); };
+export const sprawdzAktualizacje = () => api.sprawdzAktualizacje(), folderProjektow = () => api.folderProjektow(), strona = n => api.strona(n), zainstalujClaude = () => api.zainstalujClaude();
+/** Pyta Claude Code, czy jest i czy ktoś jest zalogowany. */
+export async function sprawdzClaude() { if (s.sprawdza) return s.claude.ok; ustaw({ sprawdza: true }); try { ustaw({ claude: await api.claude() }); } finally { ustaw({ sprawdza: false }); } return s.claude.ok; }
+export function koniecWstepu() { ustaw({ wstep: false }); if (!s.ustawienia.powitane) zmienUstawienie('powitane', true); fokus(); }
 export const odpowiedz = (w, o) => api.odpowiedz(s.aktywny, w, o);
 export const stopWznow = () => (s.stan.faza === 'praca' ? api.stop(s.aktywny) : api.wznow(s.aktywny));
 export function nazwij(id, n) { ustaw({ edytowany: null }); n = n.trim(); if (n && n !== s.projekty[id]?.nazwa) { ustaw({ projekty: { ...s.projekty, [id]: { ...s.projekty[id], nazwa: n } } }); api.nazwij(id, n); } }
-export const pliki = id => api.folder(id ?? s.aktywny), wPrzegladarce = () => api.wPrzegladarce(s.aktywny), zaloguj = () => api.zaloguj(), pobierzClaude = () => api.pobierzClaude(), aktualizuj = () => api.aktualizuj();
+export const pliki = id => api.folder(id ?? s.aktywny), wPrzegladarce = () => api.wPrzegladarce(s.aktywny), zaloguj = () => api.zaloguj(), aktualizuj = () => api.aktualizuj();
 let zegar;
 export function powiadom(tekst, cofnij) { clearTimeout(zegar); ustaw({ toast: { tekst, cofnij } }); zegar = setTimeout(() => ustaw({ toast: null }), 15000); }
 export async function podglad() { const adres = await api.podglad(s.aktywny); if (adres) ustaw({ podglad: adres }); else powiadom(T.brakPlikow); }
@@ -75,17 +103,18 @@ api.sluchaj((typ, d, id) => {
     return ustaw({ projekty: { ...s.projekty, [id]: d }, ...(nowe && { nieczytane: { ...s.nieczytane, [id]: true } }) });
   }
   if (typ === 'aktualizacja') return ustaw({ nowaWersja: d });
-  if (typ === 'pokaz') return void (id !== s.aktywny && otworz(id));
+  if (typ === 'limit') return ustaw({ ustawienia: { ...s.ustawienia, limit: d } });
+  if (typ === 'pokaz') { if (s.dzial) zamknijUstawienia(); return void (id !== s.aktywny && otworz(id)); }
   if (id !== s.aktywny) return;
   if (typ === 'wpis') { const i = s.wpisy.findIndex(x => x.id === d.id); ustaw({ wpisy: i < 0 ? [...s.wpisy, d] : s.wpisy.with(i, d), swieze: d.id }); }
   else if (typ === 'stan') ustaw({ stan: d }); else if (typ === 'mysli') ustaw({ mysli: d });
 });
-/** Nazwy i opisy agentów są w słowniku, model podaje główny proces. */
-function przyjmijJezyk(jezyk, modele = s.modele) { ustawJezyk(jezyk); ustaw({ jezyk, modele, role: Object.fromEntries(Object.entries(T.role).map(([k, r]) => [k, { ...r, model: modele[k] }])) }); }
+function przyjmijJezyk(jezyk, z = {}) { ustawJezyk(jezyk); const agenci = z.agenci ?? s.agenci; ustaw({ ...z, jezyk, agenci, role: zlozRole(agenci, z.modele) }); }
 /** Zmiana języka rysuje okno od nowa, więc niewysłany tekst trzeba przenieść. */
 export async function zmienJezyk(wybor) { const t = pole()?.value, j = await api.jezyk(wybor); przyjmijJezyk(j); requestAnimationFrame(() => { if (pole() && t) pole().value = t; }); }
 export async function start() {
-  ustaw({ sprawdza: true }); const r = await api.start(); przyjmijJezyk(r.jezyk, r.modele);
-  ustaw({ gotowe: true, nowaWersja: r.nowaWersja, powiadomienia: r.powiadomienia, sprawdza: false, wersja: r.wersja, przeszkoda: r.claude.ok ? null : r.claude.powod, projekty: Object.fromEntries(r.projekty.map(p => [p.id, p])) });
+  const r = await api.start(), projekty = Object.fromEntries(r.projekty.map(p => [p.id, p]));
+  s = { ...s, ustawienia: r.ustawienia }; ruch(); przyjmijJezyk(r.jezyk, { modele: r.modele, agenci: r.agenci });
+  ustaw({ gotowe: true, zestawy: r.zestawy, nowaWersja: r.nowaWersja, folder: r.folder, wersja: r.wersja, claude: r.claude, wstep: !r.ustawienia.powitane && !r.projekty.length, projekty });
   const ost = poKolei(s.projekty)[0]; if (ost) await otworz(ost.id); else nowy(); odswiezArchiwum();
 }

@@ -10,5 +10,10 @@ export default async ({ w, js, spij, klik, menu, czekaj }) => {
     await klik('.stacja .agent', 1); await spij(300); await badaj('wątek'); await klik('#wrocZespol'); await spij(200);
     await menu(0); await spij(200); await badaj('menu'); await js(`document.getElementById('menu').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await spij(200);
     await klik('#nowy'); await spij(300); await badaj('nowy projekt');
+    // Animacje wejścia rozjaśniają napisy, więc badanie czeka, aż się skończą.
+    await klik('#pokazUstawienia'); await spij(600); w.webContents.send('zdarzenie', 'limit', { kiedy: Date.now(), godziny: { ile: .42, odnowa: Date.now() / 1000 + 7200 }, tydzien: { ile: .93, odnowa: Date.now() / 1000 + 3e5 } }, null);
+    for (const d of ['ogolne', 'wyglad', 'claude', 'o', 'zespol']) { await klik(`#ustawienia [data-dzial=${d}]`); await spij(700); await badaj(`ustawienia: ${d}`); }
+    await klik('#agenci [data-k=budowniczy]'); await spij(700); await badaj('edycja agenta'); await klik('#wrocAgenci'); await spij(400); await klik('#dodajAgenta'); await spij(700); await badaj('nowy agent'); await klik('#wrocAgenci'); await spij(300);
+    await klik('#ustawienia [data-dzial=o]'); await spij(400); await klik('#pokazWstep'); await spij(2500); await badaj('wstęp: zespół'); await klik('#dalej'); await spij(900); await badaj('wstęp: Claude'); await klik('#zaczynajmy'); await czekaj(`!document.getElementById('wstep')`, 3000); await spij(300);
   }
 };

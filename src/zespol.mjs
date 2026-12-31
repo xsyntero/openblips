@@ -6,6 +6,8 @@ import path from 'node:path';
 import { ROLE, ZESTAWY, MAKS_POPRAWEK, mowa } from './zestawy.mjs';
 import { pomoce, CZCIONKI } from './pomoce.mjs';
 
+/** Kto zastąpi model, gdy jest przeciążony albo niedostępny. */
+const ZAPASOWE = { opus: 'sonnet', sonnet: 'haiku' };
 const DOBA = 24 * 60 * 60 * 1000;
 const tekst = t => ({ content: [{ type: 'text', text: t }] });
 const blad = t => ({ ...tekst(t), isError: true });
@@ -26,8 +28,8 @@ class Logowanie extends Error {}
 class Limit extends Error { constructor(kiedy) { super('limit'); this.kiedy = kiedy; } }
 
 export class Zespol {
-  constructor({ folder, claude, przegladarka, wyslij, tytul = '', log = () => {}, jezykAplikacji = () => 'English', zapiszWersje = null }) {
-    Object.assign(this, { folder, claude, przegladarka, wyslij, log, jezykAplikacji, zapiszWersje });
+  constructor({ folder, claude, przegladarka, wyslij, tytul = '', log = () => {}, jezykAplikacji = () => 'English', zapiszWersje = null, role = () => ROLE, naLimit = () => {}, zapasowy = () => true }) {
+    Object.assign(this, { folder, claude, przegladarka, wyslij, log, jezykAplikacji, zapiszWersje, role, naLimit, zapasowy });
     this.jezyk = null;     // język użytkownika, podaje go Planista razem z zadaniem
     this.zmieniono = Date.now(); this.mysli = null;
     this.wpisy = []; this.nr = 0; this.oczekuje = new Map(); this.sesje = {}; this.kolejka = []; this.koszt = {};
@@ -53,9 +55,21 @@ export class Zespol {
     this.wpisy.push({ id: `w${++this.nr}`, t: 'info', czas: Date.now(), kod: 'zamknieta' });
     return this;
   }
+  /** Imię, którym agenci mówią o sobie nawzajem. */
+  imie(k) { return this.role()[k]?.nazwa ?? 'Someone'; }
+  /** Kto jest w zespole. Użytkownik mógł zmienić imiona i dodać własnych agentów, a polecenia znają tylko zwykłe role. */
+  oZespole(rola) {
+    const role = this.role(), inne = Object.entries(role).filter(([k, r]) => !r.wlasny && r.wlasnaNazwa).map(([k, r]) => `the ${ROLE[k].nazwa} is called "${r.nazwa}"`);
+    const osoby = rola === 'planista' && this.etapy.length ? `\n\nPeople on this project's team, in working order: ${this.etapy.map(k => (role[k]?.wlasny ? `${role[k].nazwa} (their job: ${role[k].opis})` : this.imie(k))).join(', ')}.` : '';
+    const obecni = this.etapy.length ? ['planista', ...this.etapy] : Object.keys(role), cudze = obecni.filter(k => k !== rola && role[k]?.wskazowki && (this.etapy.includes(k) || !role[k].usuniety)).map(k => `<instructions for="${role[k].nazwa}">\n${role[k].wskazowki}\n</instructions>`);
+    const waga = 'Lasting instructions are the wishes of the user, just like the request itself. General words in a request, such as "nothing more" or "keep it simple", don\'t cancel them. Only a message in which the user clearly asks for the opposite does.';
+    const swoje = role[rola].wskazowki ? `\n\nThe user gave you these lasting instructions. Follow them in every task, as long as they don't break the rules above:\n<instructions>\n${role[rola].wskazowki}\n</instructions>` : '';
+    const reszty = cudze.length ? `\n\nThe user also gave lasting instructions to other people on the team. They are not for you to carry out, but respect their results: never remove them, undo them or call them mistakes, and never write a task or a "done when" point that rules them out.\n${cudze.join('\n')}` : '';
+    return `${inne.length ? `\n\nNames the user gave to people on the team: ${inne.join(', ')}. Use these names.` : ''}${osoby}${swoje}${reszty}${swoje || reszty ? `\n\n${waga}` : ''}`;
+  }
   /** Skrót rozmowy dla agenta, którego wcześniejsza sesja zniknęła. */
   historia() {
-    const linie = this.wpisy.flatMap(w => w.t === 'ja' ? [`User: ${w.tekst}${w.zdjecia?.length ? ` (attached photos: ${w.zdjecia.map(p => p.plik).join(', ')})` : ''}`] : w.t === 'wersja' ? ['The user went back to an earlier version of the project.'] : w.t === 'wiad' ? [`${ROLE[w.kto].nazwa}: ${w.tekst}`] : w.t === 'przekazanie' ? [`${ROLE[w.od].nazwa} → ${ROLE[w.do].nazwa}: ${w.poprawka ? `fixes needed: ${(w.punkty ?? []).join('; ')}` : `${w.tytul}. ${w.skrot || w.opis}`}`]
+    const linie = this.wpisy.flatMap(w => w.t === 'ja' ? [`User: ${w.tekst}${w.zdjecia?.length ? ` (attached photos: ${w.zdjecia.map(p => p.plik).join(', ')})` : ''}`] : w.t === 'wersja' ? ['The user went back to an earlier version of the project.'] : w.t === 'wiad' ? [`${this.imie(w.kto)}: ${w.tekst}`] : w.t === 'przekazanie' ? [`${this.imie(w.od)} → ${this.imie(w.do)}: ${w.poprawka ? `fixes needed: ${(w.punkty ?? []).join('; ')}` : `${w.tytul}. ${w.skrot || w.opis}`}`]
       : w.t === 'final' ? [`Planner announced the result: ${w.tekst} ${[...w.zrobione, ...(w.uwagi ?? [])].join('; ')}`] : w.t === 'pytania' && Array.isArray(w.odp) ? w.pytania.map((p, i) => `${p.pytanie} → ${w.odp[i] ?? 'Choose for me'}`) : []);
     return linie.join('\n').slice(-6000);
   }
@@ -121,6 +135,7 @@ export class Zespol {
     this.krok = krok;
     try {
       if (!fs.existsSync(this.folder)) throw new Klopot('folder');
+      const role = this.role(); this.etapy = this.etapy.filter(k => role[k]);     // projekt mógł przyjść z komputera z innymi agentami
       while (this.krok) {
         this.krok = await this.wykonaj(this.krok);
         if (!this.krok && this.kolejka.length) this.krok = { rola: 'planista', prompt: `The user added this while the team was working:\n${this.kolejka.splice(0).join('\n')}` };
@@ -138,13 +153,13 @@ export class Zespol {
 
   /** Jeden krok sztafety. Zwraca następny krok albo null, gdy piłka jest po stronie użytkownika. */
   async wykonaj(krok) {
-    const { rola } = krok;
-    if (rola !== 'planista' || this.zestaw) this.pokaz({ ma: rola, poprawka: !!krok.poprawka, ...(ROLE[rola].narzedzia.includes('Write') && { obecna: null }) });
+    const { rola } = krok, start = this.etapy.includes(krok.start) ? krok.start : this.etapy[0];
+    if (rola !== 'planista' || this.zestaw) this.pokaz({ ma: rola, poprawka: !!krok.poprawka, ...(this.role()[rola].narzedzia.includes('Write') && { obecna: null }) });
     const prompt = krok.wznowienie && this.sesje[rola] ? `The work was interrupted for a moment. Finish what you were doing.\n\nReminder:\n${krok.prompt}` : krok.prompt;
     let w = await this.tura(rola, prompt, krok);
     if (rola !== 'planista' && !w.oddane && !w.werdykt) w = await this.tura(rola, `You haven't handed in the work. Finish it and call "${rola === 'tester' ? 'werdykt' : 'oddaj'}".`, { ...krok, otwarto: w.otwarto });
     if (rola === 'planista') {
-      if (w.zadanie) { this.zadanie = w.zadanie; this.pokaz({ zrobione: ['planista'] }); return this.przekaz('planista', this.etapy[0], w.zadanie, { poprawki: 0 }); }
+      if (w.zadanie) { const { start } = w; this.zadanie = w.zadanie; this.pokaz({ zrobione: this.przed(start) }); return this.przekaz('planista', start, w.zadanie, { poprawki: 0, start }); }
       this.ustaw('planista', w.wynik ? 'skończył' : 'czeka', ['czeka']);
       return null;
     }
@@ -154,8 +169,8 @@ export class Zespol {
       this.ustaw('tester', 'skończył', w.werdykt.dziala ? ['zatwierdzil'] : ['usterki']);
       if (!w.werdykt.dziala && krok.poprawki < MAKS_POPRAWEK) {
         const u = w.werdykt.uwagi;
-        this.pokaz({ zrobione: ['planista'] });
-        return this.przekaz('tester', this.etapy[0], { tytul: null, opis: '', gotowe_gdy: u }, { poprawki: krok.poprawki + 1, poprawka: true });
+        this.pokaz({ zrobione: this.przed(start) });
+        return this.przekaz('tester', start, { tytul: null, opis: '', gotowe_gdy: u }, { poprawki: krok.poprawki + 1, poprawka: true, start });
       }
       this.wpis({ t: 'wiad', kto: 'tester', tekst: w.werdykt.wiadomosc, punkty: w.werdykt.dziala ? w.werdykt.sprawdzone : w.werdykt.uwagi, ok: w.werdykt.dziala });
       return this.doPlanisty(w.werdykt.dziala
@@ -167,9 +182,19 @@ export class Zespol {
     this.uwagi = w.oddane.uwagi ?? [];
     const dalej = krok.poprawka && this.etapy.includes('tester') ? 'tester' : this.etapy[this.etapy.indexOf(rola) + 1];
     const doTestera = dalej === 'tester';
-    if (dalej) return this.przekaz(rola, dalej, { tytul: w.oddane.tytul, opis: w.oddane.wiadomosc, gotowe_gdy: doTestera ? this.zadanie.gotowe_gdy : [] }, { poprawki: krok.poprawki, poprawka: krok.poprawka && doTestera ? 'sprawdz' : false });
+    if (dalej) return this.przekaz(rola, dalej, { tytul: w.oddane.tytul, opis: w.oddane.wiadomosc, gotowe_gdy: doTestera ? this.zadanie.gotowe_gdy : [] }, { poprawki: krok.poprawki, poprawka: krok.poprawka && doTestera ? 'sprawdz' : false, start });
     this.wpis({ t: 'wiad', kto: rola, tekst: w.oddane.wiadomosc });
-    return this.doPlanisty(`The ${ROLE[rola].nazwa} finished the work: ${w.oddane.wiadomosc}. Nobody checked it, because the user turned the Tester off.`);
+    return this.doPlanisty(`${this.imie(rola)} finished the work: ${w.oddane.wiadomosc}. Nobody checked it, because the user turned the Tester off.`);
+  }
+  /** Etapy, które przy tym zadaniu nic nie robią, bo zaczyna ktoś dalszy. */
+  przed(start) { return ['planista', ...this.etapy.slice(0, this.etapy.indexOf(start))]; }
+  /** Zmiana zespołu w trwającym projekcie. Pierwszy etap, czyli ten, kto buduje, zostaje zawsze. */
+  zmienSklad(chciani) {
+    if (this.stan.faza !== 'wolne' || !this.zestaw) return false;
+    const role = this.role(), byli = this.etapy, gotowy = this.stan.sklad.every(k => this.stan.zrobione.includes(k));
+    this.etapy = [byli[0], ...Object.keys(role).filter(k => chciani.includes(k) && k !== byli[0] && (role[k].wlasny ? !role[k].usuniety || byli.includes(k) : ['grafik', 'tester'].includes(k)))];
+    for (const k of this.etapy) if (!byli.includes(k)) this.zmien(k, 'czeka', ['czekaZadanie']);
+    this.pokaz({ sklad: ['planista', ...this.etapy], ...(gotowy && { zrobione: ['planista', ...this.etapy] }) }); return true;
   }
   doPlanisty(co) {
     this.pokaz({ zrobione: ['planista', ...this.etapy] });
@@ -183,7 +208,7 @@ export class Zespol {
       ? `The Tester sent the work back. Fix exactly these problems and don't break anything else along the way:\n${lista}`
       : dane.poprawka === 'sprawdz'
         ? `The work is back after fixes. ${z.opis}\nCheck that the reported problems are gone and that nothing else broke. Original conditions:\n${lista}`
-        : `Task from: ${ROLE[od].nazwa}\nTitle: ${z.tytul}\n\n${z.opis}\n\n${lista ? `Done when:\n${lista}` : ''}${od !== 'planista' ? `\n\nOriginal task from the Planner:\n${this.zadanie.opis}` : ''}`;
+        : `Task from: ${this.imie(od)}\nTitle: ${z.tytul}\n\n${z.opis}\n\n${lista ? `Done when:\n${lista}` : ''}${od !== 'planista' ? `\n\nOriginal task from the Planner:\n${this.zadanie.opis}` : ''}`;
     // Bez wcześniejszej sesji agent nie wie, że projekt już istnieje.
     const jest = od === 'planista' && !this.sesje[doKogo] && fs.existsSync(path.join(this.folder, 'index.html')) ? '\n\nThe project already exists in the folder. Read its files first and change only what the task asks for.' : '';
     return { rola: doKogo, prompt: prompt + jest, ...dane };
@@ -202,7 +227,7 @@ export class Zespol {
     }
   }
   async jednaTura(rola, prompt, krok) {
-    const r = ROLE[rola], w = { otwarto: krok.otwarto }, kr = { id: null, lista: [] }, otwarte = new Map();
+    const r = this.role()[rola], w = { otwarto: krok.otwarto }, kr = { id: null, lista: [] }, otwarte = new Map();
     const kroki = (teraz, trwa = true) => { const n = this.wpis({ ...(kr.id ? { id: kr.id } : { t: 'kroki', kto: rola }), lista: [...kr.lista], teraz, trwa }); kr.id = n.id; };
     const robi = (teraz, wpis = true) => { this.ustaw(rola, 'pracuje', teraz); if (wpis) kroki(teraz); };
     this.ustaw(rola, 'pracuje', [rola === 'planista' ? (krok.final ? 'podsumowuje' : 'czytaWiad') : krok.poprawka === true ? 'czytaUwagi' : 'czytaZadanie']);
@@ -216,7 +241,7 @@ export class Zespol {
     const powod = () => (['authentication_failed', 'oauth_org_not_allowed'].includes(odmowa) ? new Logowanie() : odmowa === 'rate_limit' || limit !== null ? new Limit(limit ?? 0) : null);
     try {
       for await (const m of query({ prompt, options: {
-        cwd: this.folder, model: r.model, effort: r.effort, systemPrompt: `${r.prompt}\n\n${mowa(rola, rola === 'planista' ? this.jezykAplikacji() : this.jezyk ?? this.jezykAplikacji())}\n\nProject folder: ${this.folder}`, resume: this.sesje[rola],
+        cwd: this.folder, model: r.model, ...(this.zapasowy() && ZAPASOWE[r.model] && { fallbackModel: ZAPASOWE[r.model] }), effort: r.effort, systemPrompt: `${r.prompt}\n\n${mowa(rola, rola === 'planista' ? this.jezykAplikacji() : this.jezyk ?? this.jezykAplikacji())}${this.oZespole(rola)}\n\nProject folder: ${this.folder}`, resume: this.sesje[rola],
         // Izolacja: żadnych ustawień, wtyczek, skilli ani połączeń z prywatnej konfiguracji użytkownika.
         settingSources: [], strictMcpConfig: true, skills: [],
         tools: r.narzedzia, mcpServers: { zespol: serwer }, permissionMode: 'default', canUseTool: (n, i) => this.zgoda(rola, n, i),
@@ -227,7 +252,7 @@ export class Zespol {
         if (m.type === 'system' && m.subtype === 'init') {
           this.log('start', rola, m.model, 'klucz:', m.apiKeySource, m.tools.join(','));
           if (!['none', 'oauth', undefined].includes(m.apiKeySource) && !this.stan.kluczApi) { this.stan.kluczApi = true; this.wpis({ t: 'info', kod: 'kluczApi' }); }
-        } else if (m.type === 'rate_limit_event') { this.log('limit', JSON.stringify(m.rate_limit_info)); if (m.rate_limit_info.status === 'rejected' && !m.rate_limit_info.isUsingOverage) limit = m.rate_limit_info.resetsAt ?? 0; }
+        } else if (m.type === 'rate_limit_event') { this.log('limit', JSON.stringify(m.rate_limit_info)); this.naLimit(m.rate_limit_info); if (m.rate_limit_info.status === 'rejected' && !m.rate_limit_info.isUsingOverage) limit = m.rate_limit_info.resetsAt ?? 0; }
         else if (m.type === 'stream_event' && !m.parent_tool_use_id) {
           const e = m.event;
           // Przed pierwszym plikiem agent potrafi myśleć parę minut. Bez tego wyglądałoby to na zacięcie.
@@ -285,25 +310,29 @@ export class Zespol {
         plan: z.array(z.string()).min(2).max(4).describe('What will be made, in short points the user will understand'),
       }, async ({ typ, nazwa_projektu, plan }) => {
         if (this.zestaw) return blad('The team is already chosen. Hand out the task right away.');
-        const zs = ZESTAWY[typ];
+        const role = this.role(), zs = ZESTAWY[typ], wlasni = Object.keys(role).filter(k => role[k].wlasny && !role[k].usuniety).map(k => ({ rola: k, opcja: true, wlaczona: role[k].zawsze })), etapy = [...zs.etapy.filter(e => e.rola !== 'tester'), ...wlasni, ...zs.etapy.filter(e => e.rola === 'tester')];
         if (!this.stan.wlasnaNazwa) this.pokaz({ nazwa: nazwa_projektu });
-        const odp = await this.pytaj({ t: 'zespol', kto: rola, typ, plan, etapy: zs.etapy }, ['czekaStart']);
+        const odp = await this.pytaj({ t: 'zespol', kto: rola, typ, plan, etapy }, ['czekaStart']);
         if (typeof odp === 'string') return tekst(`The user didn't click the start button but wrote: ${odp}\nTake it into account and call "zaproponuj_zespol" again.`);
         const chciane = Array.isArray(odp) ? odp : [];
-        this.zestaw = typ; this.etapy = zs.etapy.filter(e => !e.opcja || chciane.includes(e.rola)).map(e => e.rola);
+        this.zestaw = typ; this.etapy = etapy.filter(e => !e.opcja || chciane.includes(e.rola)).map(e => e.rola);
         this.stan.podglad = typ; this.stan.sklad = ['planista', ...this.etapy];
         for (const e of this.etapy) this.zmien(e, 'czeka', ['czekaZadanie']);
         this.pokaz({ ma: 'planista' });
-        return tekst(`The user clicked the start button. Team: ${this.etapy.map(e => ROLE[e].nazwa).join(', ')}. Now call "rozdaj_zadanie" for: ${ROLE[this.etapy[0]].nazwa}.`);
+        return tekst(`The user clicked the start button. Team, in working order: ${this.etapy.map(e => (role[e].wlasny ? `${role[e].nazwa} (their job: ${role[e].opis})` : role[e].nazwa)).join(', ')}. Now call "rozdaj_zadanie". ${this.imie(this.etapy[0])} starts.`);
       }),
       tool('rozdaj_zadanie', 'Hand the task to the first person on the team. The rest of the team will get it in turn.', {
         jezyk: z.string().max(40).describe('The language the user writes in, named in English, for example "Polish"'),
         tytul: z.string().max(80), opis: z.string().describe('Full description of the task for someone who has not seen the conversation'), gotowe_gdy: lista.describe('Conditions that can be checked'),
         skrot: z.string().max(220).describe('The same in one or two sentences, for the user'),
+        zaczyna: z.string().max(40).optional().describe('Only for a change in a finished project that is entirely the job of someone other than the first person: the name of that person. They start, and those after them get the work in turn.'),
       }, async a => {
         if (!this.zestaw) return blad('Call "zaproponuj_zespol" first.');
         if (krok.final) return blad('The work is finished. Call "oglos_wynik".');
-        w.zadanie = a; this.jezyk = a.jezyk; return tekst('Handed over. Stop now, write nothing.');
+        const moga = this.etapy.filter(k => this.role()[k].narzedzia.includes('Write')), jest = fs.existsSync(path.join(this.folder, 'index.html')), kto = a.zaczyna?.trim().toLowerCase();
+        const start = kto && jest ? moga.find(k => [k, this.imie(k), ROLE[k]?.nazwa].some(x => x?.toLowerCase() === kto)) : this.etapy[0];
+        if (!start) return blad(`"${a.zaczyna}" can't start. Choose one of: ${moga.map(k => this.imie(k)).join(', ')}, or leave "zaczyna" out.`);
+        w.zadanie = a; w.start = start; this.jezyk = a.jezyk; return tekst('Handed over. Stop now, write nothing.');
       }),
       tool('oglos_wynik', 'Tell the user that the work is ready.', {
         wiadomosc: z.string().describe('One or two sentences'), zrobione: lista, do_wiedzy: z.array(z.string()).max(4).describe('What is an example to replace or does not work. Empty list if nothing.'),

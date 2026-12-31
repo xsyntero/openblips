@@ -1,0 +1,22 @@
+// Pierwsze uruchomienie bez Claude: pokaz, instalacja, logowanie, ekran startowy. Uruchom na pustym korzeniu.
+import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import { ipcMain, nativeTheme } from 'electron';
+export default async ({ w, js, zrzut, spij, klik, czekaj }) => {
+  nativeTheme.themeSource = 'dark'; w.setContentSize(1360, 860); const plik = path.join(process.argv.find(a => a.startsWith('--korzen=')).slice(9), 'ustawienia.json'), klikniete = [];
+  let stan = { ok: false, powod: 'brak' }; for (const [n, f] of Object.entries({ claude: () => stan, zainstalujClaude: () => { klikniete.push('instalacja'); }, zaloguj: () => { klikniete.push('logowanie'); }, strona: (_e, x) => { klikniete.push(x); } })) { ipcMain.removeHandler(n); ipcMain.handle(n, f); }
+  await js('window.zespol.claude().then(() => 1)'); assert(await js(`!!document.getElementById('wstep')`)); await zrzut('pokaz-koniec');
+  for (let i = 0; i < 4; i++) { await klik('.scena-agent', i); await spij(i === 3 ? 1700 : 700); await zrzut(`pokaz-${i + 1}`); }
+  // Okno zna wynik ze startu, więc podmieniony stan bierze po powrocie do okna.
+  await klik('#dalej'); await spij(300); await js(`window.dispatchEvent(new Event('focus'))`); const ok1 = await js(`!!document.getElementById('zaczynajmy')`);
+  if (ok1) { console.log('Claude jest podłączony, więc krok od razu gotowy'); await zrzut('claude-gotowy'); }
+  await js(`location.reload()`); await spij(900); const start = await js(`window.zespol.start()`); ipcMain.removeHandler('start'); ipcMain.handle('start', () => ({ ...start, claude: stan })); await js(`location.reload()`); await czekaj(`document.getElementById('dalej')`, 8000);
+  await klik('#dalej'); await czekaj(`document.getElementById('zainstaluj')`, 3000); await zrzut('brak-programu'); await klik('#zainstaluj'); await spij(200); assert.match(await js(`document.getElementById('polacz').innerText`), /Czekam, aż instalator/); await zrzut('instaluje');
+  stan = { ok: false, powod: 'logowanie' }; await czekaj(`document.getElementById('zaloguj')`, 6000); await zrzut('brak-konta'); await klik('#zaloguj'); await spij(200); assert.match(await js(`document.getElementById('polacz').innerText`), /Dokończ logowanie/);
+  stan = { ok: true, plan: 'pro' }; await czekaj(`document.getElementById('zaczynajmy')`, 6000); assert.match(await js(`document.getElementById('polacz').innerText`), /plan Pro/); await zrzut('polaczono'); assert.deepEqual(klikniete, ['instalacja', 'logowanie']);
+  await js(`document.querySelector('#wstep input[value=en]').click()`); await czekaj(`document.documentElement.lang === 'en'`, 3000); await spij(200); console.log('po zmianie języka:', await js(`document.querySelector('#wstep h2').innerText`)); await js(`document.querySelector('#wstep input[value=pl]').click()`); await czekaj(`document.documentElement.lang === 'pl'`, 3000); await spij(200);
+  if (await js(`!!document.getElementById('dalej')`)) await klik('#dalej'); await czekaj(`document.getElementById('zaczynajmy')`, 3000);
+  await klik('#zaczynajmy'); await czekaj(`!document.getElementById('wstep')`, 3000); await spij(400); assert.equal(JSON.parse(fs.readFileSync(plik, 'utf8')).powitane, true); assert.equal(await js(`document.activeElement.id`), 'pole'); await zrzut('ekran-startowy');
+  const p1 = await js(`document.querySelector('.pomysl').innerText`); await klik('#innePomysly'); await spij(150); const p2 = await js(`document.querySelector('.pomysl').innerText`); assert.notEqual(p1, p2); await klik('.pomysl'); assert.equal(await js(`document.getElementById('pole').value`), p2);
+  w.setContentSize(900, 580); await spij(400); await zrzut('ekran-startowy-maly'); assert(await js(`(() => { const m = document.querySelector('main'); return m.scrollWidth <= m.clientWidth; })()`));
+  stan = { ok: false, powod: 'logowanie' }; await klik('#pokazUstawienia'); await klik('#ustawienia [data-dzial=claude]'); await czekaj(`document.querySelector('#ustawienia #zaloguj')`, 3000); await klik('#zamknijUstawienia'); await czekaj(`document.getElementById('przeszkoda')`, 3000); await zrzut('przeszkoda'); stan = { ok: true }; await js(`window.dispatchEvent(new Event('focus'))`); await czekaj(`!document.getElementById('przeszkoda')`, 3000);
+  nativeTheme.themeSource = 'light'; w.setContentSize(1360, 860); await spij(400); await zrzut('ekran-startowy-jasny'); console.log('OK wstęp');
+};

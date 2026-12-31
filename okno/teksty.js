@@ -11,6 +11,8 @@ export const kiedy = t => { const d = new Date(t), dni = Math.round((new Date().
 export const duza = t => (t ? t[0].toUpperCase() + t.slice(1) : t);
 export const dlugo = ms => { const x = Math.max(0, Math.round(ms / 1000)); return x < 60 ? `${x} s` : `${Math.floor(x / 60)} min ${x % 60} s`; };
 /** Kod czynności z silnika → zdanie. Stare rozmowy mają w tym miejscu gotowy tekst. */
-export const czynnosc = (x, zrobione = false) => { if (!Array.isArray(x)) return x ?? ''; const [k, ...a] = x; return T.krok[k] ? T.krok[k](...a)[zrobione ? 1 : 0] : T.teraz[k]?.(...a) ?? ''; };
+export const czynnosc = (x, zrobione = false) => { if (!Array.isArray(x)) return x ?? ''; const [k, ...a] = x; return T.krok[k] ? T.krok[k](...a)[zrobione ? 1 : 0] : T.teraz[k]?.(...a.map(ktoTo)) ?? ''; };
+/** Imiona agentów do zdań: klucz roli → { nazwa, komu }. */
+let imiona = {}; export const ustawImiona = i => { imiona = i; }; export const ktoTo = k => imiona[k] ?? { nazwa: k };
 export const opisProjektu = (p, role) => (p.pyta ? T.czekaNaOdp : p.faza === 'praca' ? T.pracuje(role[p.kto]?.nazwa) : T.fazy[p.faza] ?? (p.gotowy ? T.gotowy : T.czekaNaWiad));
 export const opisStanu = (s, role) => { const k = s.sklad.find(x => ['pracuje', 'pyta'].includes(s.agenci[x]?.stan)); return s.faza === 'praca' && k ? (s.agenci[k].stan === 'pyta' ? T.czekaNaCiebie : T.pracuje(role[k].nazwa)) : T.fazy[s.faza] ?? (s.sklad.length > 1 && s.sklad.every(x => s.zrobione.includes(x)) ? T.gotowe : T.czekaNaWiad); };

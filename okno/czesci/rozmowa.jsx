@@ -1,8 +1,8 @@
 // Środek: wspólna rozmowa zespołu.
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowRight, ArrowUp, Check, ChevronRight, CircleAlert, Clock, FolderOpen, Gamepad2, History, ImagePlus, MousePointerClick, PaintRoller, Play, ShieldQuestion, Sprout, Square, Undo2, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, Check, ChevronRight, CircleAlert, Clock, FolderOpen, Gamepad2, History, ImagePlus, MousePointerClick, PanelsTopLeft, Play, ShieldQuestion, Shuffle, Square, SquareCheckBig, Undo2, X } from 'lucide-react';
 import { uzyj, napisz, odpowiedz, podglad, pliki, stopWznow, zaloguj, fokus, dodajZdjecia, usunZdjecie, wrocDoWersji } from '../dane.js';
-import { czynnosc, duza, godzina, chwila, lokal, T } from '../teksty.js';
+import { czynnosc, duza, ktoTo, godzina, chwila, lokal, T } from '../teksty.js';
 import { clsx, Imie, PIGULKA, Podpowiedz, Twarz, ZnakKroku } from './podstawy.jsx';
 import { Watek } from './zespol.jsx';
 
@@ -57,7 +57,7 @@ function Powrot({ w }) {
 }
 const Klopot = ({ Znak, tytul, children }) => <div className="blad flex gap-3.5 rounded-2xl bg-uniesione p-4 shadow-[inset_0_0_0_1px_var(--linia-mocna)]"><Znak size={20} className="mt-0.5 flex-none text-zle" /><div className="czytaj min-w-0"><b className="font-semibold">{tytul}</b><div className="text-cichy">{children}</div></div></div>;
 
-const opisBledu = w => { const b = T.blad[w.kod]; return typeof b === 'function' ? b(w.arg) : b ?? w.tekst; };
+const opisBledu = w => { const b = T.blad[w.kod]; return typeof b === 'function' ? b(ktoTo(w.arg)) : b ?? w.tekst; };
 const RYSUJ = {
   ja: w => ['odemnie max-w-[82%] justify-self-end whitespace-pre-line czytaj rounded-[20px] rounded-br-md bg-moj px-4 py-2.5', <Moja w={w} />],
   wersja: w => ['wtracie justify-self-center text-center text-[13px] text-cichy', <Powrot w={w} />],
@@ -75,17 +75,21 @@ const RYSUJ = {
 };
 const Wpis = memo(function Wpis({ w, stare }) { const [nowy] = useState(() => swiezy(w)), [kl, tresc] = RYSUJ[w.t](w, stare); return <li data-id={w.id} data-t={w.t} className={clsx(kl, nowy && 'wjazd')}>{tresc}</li>; });
 
-const POMYSLY = [Sprout, Gamepad2, PaintRoller];
-const Powitanie = () => { const role = uzyj(s => s.role); return <div className="pusto m-auto w-full max-w-[560px] px-6 pb-10 text-center"><div className="mb-6 flex justify-center gap-3">{Object.keys(role).map((k, i) => <Watek key={k} k={k} className="rounded-2xl transition-transform hover:-translate-y-1"><Twarz k={k} stan="skończył" size={i ? 46 : 54} className="align-bottom" /></Watek>)}</div>
-  <h2 className="text-[30px] leading-[1.15] font-semibold tracking-[-.025em] text-balance">{T.powitanie}</h2><p className="mx-auto mt-3 max-w-[42ch] text-[15.5px] text-cichy text-pretty">{T.powitanieOpis}</p>
-  <div className="mt-7 flex flex-wrap justify-center gap-2">{POMYSLY.map((Z, i) => [Z, T.pomysly[i]]).map(([Z, t]) => <button key={t} type="button" className="guzik" onClick={() => wstaw(t)}><Z size={16} className="text-cichy" />{t}</button>)}</div></div>; };
+const Powitanie = () => { const role = uzyj(s => s.role); return <div className="pusto mx-auto w-full max-w-[620px] px-6 pb-7 text-center"><div className="mb-6 flex flex-wrap justify-center gap-3">{Object.keys(role).filter(k => !role[k].usuniety).map(k => <Watek key={k} k={k} className="rounded-2xl transition-transform hover:-translate-y-1"><Twarz k={k} stan="skończył" size={50} className="align-bottom" /></Watek>)}</div>
+  <h2 className="text-[32px] leading-[1.15] font-semibold tracking-[-.025em] text-balance">{T.powitanie}</h2><p className="mx-auto mt-3 max-w-[46ch] text-[15.5px] text-cichy text-pretty">{T.powitanieOpis}</p></div>; };
+/** Pomysły na start: zawsze strona, gra i narzędzie. */
+const RODZAJE = [PanelsTopLeft, Gamepad2, SquareCheckBig];
+function Pomysly() {
+  const [od, setOd] = useState(0);
+  return <div id="pomysly" className="mb-auto flex flex-wrap justify-center gap-2 px-7 pb-10">{RODZAJE.map((Z, i) => { const t = T.pomysly[od + i]; return <button key={t} type="button" className="pomysl guzik wjazd" onClick={() => wstaw(t)}><Z size={16} className="text-cichy" />{t}</button>; })}<Podpowiedz t={T.innePomysly}><button type="button" id="innePomysly" className="kolko size-[38px]!" aria-label={T.innePomysly} onClick={() => setOd((od + 3) % T.pomysly.length)}><Shuffle size={17} /></button></Podpowiedz></div>;
+}
 
 function Pisze({ ostatni }) {
   const k = uzyj(s => s.mysli), s = uzyj(x => x.stan); if (!k || s.faza !== 'praca' || s.agenci[k]?.stan !== 'pracuje' || ostatni?.t === 'final' || (ostatni?.t === 'kroki' && ostatni.trwa)) return null;
   return <li className={`pisze ag-${k} ${RZAD} items-center`}><Twarz k={k} stan="pracuje" teraz={['mysli']} size={36} /><p className="flex items-center gap-2.5 text-cichy"><Imie k={k} />{k === 'planista' ? T.pisze : T.pracujeL}<span className="kropki"><i /><i /><i /></span></p></li>;
 }
 export function Rozmowa() {
-  const wpisy = uzyj(s => s.wpisy), aktywny = uzyj(s => s.aktywny), stan = uzyj(s => s.stan), lista = useRef(), tresc = useRef(), klei = useRef(true), [odklejone, setOdklejone] = useState(false), zdjecia = uzyj(s => s.zdjecia), wybor = useRef(), [nad, setNad] = useState(false);
+  const wpisy = uzyj(s => s.wpisy), aktywny = uzyj(s => s.aktywny), stan = uzyj(s => s.stan), lista = useRef(), tresc = useRef(), klei = useRef(true), [odklejone, setOdklejone] = useState(false), nowy = aktywny === null && !wpisy.length, ctrl = uzyj(s => s.ustawienia.wysylanie === 'ctrl'), zdjecia = uzyj(s => s.zdjecia), wybor = useRef(), [nad, setNad] = useState(false);
   const przewin = useCallback(() => { if (klei.current && lista.current) lista.current.scrollTop = lista.current.scrollHeight; }, []);
   const sprawdz = useCallback(() => setTimeout(() => { const l = lista.current; if (!l) return; klei.current = l.scrollHeight - l.scrollTop - l.clientHeight < 60; setOdklejone(!klei.current); }, 60), []);
   const naDol = useCallback(() => { klei.current = true; setOdklejone(false); przewin(); }, [przewin]);
@@ -95,10 +99,10 @@ export function Rozmowa() {
   const granica = wpisy.findLastIndex(w => w.t === 'przekazanie' || w.t === 'final'), stoi = ['stop', 'limit', 'blad'].includes(stan.faza), dziala = stan.faza === 'praca';
   const wyslij = e => { e.preventDefault(); const p = document.getElementById('pole'), t = p.value.trim(); if (!t && !zdjecia.length) return p.focus(); p.value = ''; naDol(); napisz(t); };
   const maPliki = e => e.dataTransfer?.types.includes('Files');
-  return <main className="relative flex min-h-0 min-w-0 flex-1 flex-col" onDragOver={e => { if (maPliki(e)) { e.preventDefault(); setNad(true); } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setNad(false); }} onDrop={e => { if (!maPliki(e)) return; e.preventDefault(); setNad(false); dodajZdjecia([...e.dataTransfer.files]); }}>
+  return <main className={clsx('relative flex min-h-0 min-w-0 flex-1 flex-col', nowy && 'overflow-y-auto')} onDragOver={e => { if (maPliki(e)) { e.preventDefault(); setNad(true); } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setNad(false); }} onDrop={e => { if (!maPliki(e)) return; e.preventDefault(); setNad(false); dodajZdjecia([...e.dataTransfer.files]); }}>
     {nad && <div id="upusc" className="pointer-events-none absolute inset-3 z-10 grid place-items-center rounded-3xl border-2 border-dashed border-linia-mocna bg-[color-mix(in_srgb,var(--okno)_95%,transparent)] text-[17px] font-semibold"><span className="flex items-center gap-2.5"><ImagePlus size={22} />{T.upusc}</span></div>}
-    <div ref={lista} id="lista" role="log" aria-label={T.rozmowa} tabIndex={0} className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain outline-none" onWheel={sprawdz} onPointerUp={sprawdz} onKeyUp={sprawdz} onTouchEnd={sprawdz}>
-      {aktywny === null && <Powitanie />}
+    <div ref={lista} id="lista" role="log" aria-label={T.rozmowa} tabIndex={0} className={clsx('flex flex-col outline-none', nowy ? 'mt-auto flex-none pt-4' : 'min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain')} onWheel={sprawdz} onPointerUp={sprawdz} onKeyUp={sprawdz} onTouchEnd={sprawdz}>
+      {nowy && <Powitanie />}
       <ol ref={tresc} key={aktywny} className="wpisy mx-auto grid w-full max-w-[776px] gap-4 px-7 pt-5 pb-7 empty:p-0">{wpisy.map((w, i) => <Wpis key={w.id} w={w} stare={i < granica} />)}<Pisze ostatni={wpisy.at(-1)} /></ol>
     </div>
     <div className="relative px-7 pb-5"><div className="relative mx-auto max-w-[720px]">
@@ -108,9 +112,10 @@ export function Rozmowa() {
         <div className="flex items-end gap-1.5">
         <input ref={wybor} id="wyborZdjec" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp" multiple hidden onChange={e => { dodajZdjecia([...e.target.files]); e.target.value = ''; }} />
         <Podpowiedz t={T.dodajZdjecia} side="top"><button type="button" id="dodajZdjecia" className="kolko mb-[3px]" aria-label={T.dodajZdjecia} onClick={() => wybor.current.click()}><ImagePlus size={18} /></button></Podpowiedz>
-        <textarea id="pole" rows={1} maxLength={4000} autoComplete="off" aria-label={T.wiadomosc} placeholder={aktywny ? T.napisz : T.naPrzyklad} className="my-[7px] max-h-40 min-w-0 flex-1 resize-none bg-transparent leading-6 outline-none placeholder:text-cichy" onPaste={e => { const p = [...e.clipboardData.files].filter(f => f.type.startsWith('image/')); if (p.length) { e.preventDefault(); dodajZdjecia(p); } }} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form.requestSubmit(); } }} />
+        <textarea id="pole" rows={1} maxLength={4000} autoComplete="off" aria-label={T.wiadomosc} placeholder={aktywny ? T.napisz : T.naPrzyklad} className="my-[7px] max-h-40 min-w-0 flex-1 resize-none bg-transparent leading-6 outline-none placeholder:text-cichy" onPaste={e => { const p = [...e.clipboardData.files].filter(f => f.type.startsWith('image/')); if (p.length) { e.preventDefault(); dodajZdjecia(p); } }} onKeyDown={e => { if (e.key === 'Enter' && (ctrl ? e.ctrlKey : !e.shiftKey) && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form.requestSubmit(); } }} />
         <button type="button" id="stop" hidden={!dziala && !stoi} className={clsx('guzik flex-none', stoi && 'glowny')} onClick={stopWznow}>{stoi ? <Play size={14} fill="currentColor" /> : <Square size={12} fill="currentColor" />}<span id="stopTekst">{stoi ? T.wznow : T.stop}</span></button>
         <button id="wyslij" aria-label={T.wyslij} className={clsx('grid size-[38px] flex-none place-items-center rounded-full transition-transform active:scale-95', stoi ? 'bg-dotyk text-tekst' : 'bg-pelny text-na-pelnym')}><ArrowUp size={19} strokeWidth={2.4} /></button>
       </div></form></div></div>
+    {nowy && <Pomysly />}
   </main>;
 }

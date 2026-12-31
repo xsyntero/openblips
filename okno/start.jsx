@@ -1,13 +1,11 @@
 import { Component } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MotionConfig, MotionGlobalConfig } from 'motion/react';
+import { MotionConfig } from 'motion/react';
 import './styl.css';
 import { start, uzyj } from './dane.js';
 import { T } from './teksty.js';
 import { Okno } from './czesci/okno.jsx';
-import { SPOKOJ } from './czesci/podstawy.jsx';
 
-if (SPOKOJ) { MotionGlobalConfig.skipAnimations = true; document.documentElement.classList.add('spokoj'); }
 /** Gdy widok się wywróci, praca zespołu trwa dalej w głównym procesie, więc wystarczy narysować okno od nowa. */
 class Zabezpieczenie extends Component {
   state = { blad: false };

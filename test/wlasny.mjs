@@ -1,0 +1,15 @@
+// Prawdziwy przebieg z Claude w trybie oszczędnym: przemianowany Budowniczy ze stałą wskazówką, własny agent Redaktor i zmiana, którą Planista ma oddać od razu jemu. Uruchom na pustym korzeniu.
+import fs from 'node:fs'; import path from 'node:path'; import assert from 'node:assert/strict'; import { nativeTheme } from 'electron';
+export default async ({ w, js, zrzut, czekaj, napisz, klik, spij }) => {
+  nativeTheme.themeSource = 'dark'; w.setContentSize(1360, 860); const k = process.argv.find(a => a.startsWith('--korzen=')).slice(9), t0 = Date.now(), sek = () => Math.round((Date.now() - t0) / 1000);
+  await js(`window.zespol.ustaw('powitane', true)`); await js(`window.zespol.tryb('oszczedny')`); await js(`window.zespol.zmienAgenta('budowniczy', { nazwa: 'Zosia', kolor: 'fiolet', glowa: 'domek', wskazowki: 'Na samym dole każdej strony dodaj podpis: Ola robi strony.' })`);
+  const red = await js(`window.zespol.dodajAgenta({ nazwa: 'Redaktor', opis: 'Poprawia wszystkie teksty w projekcie: mają brzmieć naturalnie, być krótkie i bez błędów.', kolor: 'turkus', glowa: 'wiadro', zawsze: true }).then(r => r.k)`); await js('location.reload()'); await spij(900); await czekaj(`document.querySelector('.pusto')`, 20000); assert(!(await js(`!!document.getElementById('wstep')`)));
+  const final = n => czekaj(`(document.querySelectorAll('.final').length >= ${n} && document.getElementById('stop').hidden) || document.querySelector('.wpisy > li .blad')`, 280000);
+  await napisz('Mała strona o herbacie z mięty z mojego balkonu. Nagłówek i dwa krótkie akapity, nic więcej. Bez pytań.');
+  const start = `document.querySelector('.karta .sklad') && [...document.querySelectorAll('.karta .guzik.glowny')].at(-1)`; await czekaj(start, 120000); await zrzut('zespol'); await js(`${start}.click()`); await final(1); await spij(1200); console.log(`[${sek()} s] pierwszy wynik`); await zrzut('gotowe');
+  const id = fs.readdirSync(path.join(k, 'projekty'))[0], html = () => fs.readFileSync(path.join(k, 'projekty', id, 'index.html'), 'utf8'), rozmowa = () => JSON.parse(fs.readFileSync(path.join(k, 'rozmowy', `${id}.json`), 'utf8')), droga = () => rozmowa().wpisy.filter(x => x.t === 'przekazanie').map(x => `${x.od}→${x.do}${x.poprawka ? '(poprawka)' : ''}`);
+  console.log('droga 1:', droga().join(' ')); assert.match(html(), /Ola robi strony/); assert.deepEqual(droga().slice(0, 3), ['planista→budowniczy', `budowniczy→${red}`, `${red}→tester`]); const ile = droga().length;
+  await napisz('Zmień tylko teksty: niech będą trochę zabawniejsze. Wygląd zostaje.'); await final(2); await spij(1200); console.log(`[${sek()} s] drugi wynik`); console.log('droga 2:', droga().slice(ile).join(' ')); await zrzut('po-zmianie'); assert.match(html(), /Ola robi strony/);
+  console.log('mówi o Zosi:', JSON.stringify(rozmowa().wpisy.filter(x => ['wiad', 'final'].includes(x.t)).map(x => x.tekst).slice(0, 6))); const l = JSON.parse(fs.readFileSync(path.join(k, 'ustawienia.json'), 'utf8')).limit; console.log('limit:', JSON.stringify(l)); assert(l?.godziny?.ile >= 0);
+  assert.equal(droga()[ile], `planista→${red}`); console.log('OK własny agent');
+};

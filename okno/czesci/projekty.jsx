@@ -2,10 +2,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Archive, Ellipsis, FileArchive, FolderOpen, PencilLine, Plus, Settings } from 'lucide-react';
-import { uzyj, ustaw, otworz, nowy, usun, pliki, nazwij, przywroc, poKolei, aktualizuj, zmienJezyk, zip, zmienPowiadomienia } from '../dane.js';
+import { uzyj, ustaw, otworz, nowy, usun, pliki, nazwij, przywroc, poKolei, aktualizuj, zip, otworzUstawienia } from '../dane.js';
 import { kiedy, opisProjektu, T } from '../teksty.js';
-import { JEZYKI } from '../../src/jezyki.mjs';
-import { clsx, Menu, Okienko, PIGULKA, Pozycja, Twarz } from './podstawy.jsx';
+import { clsx, Menu, Okienko, Pozycja, Twarz } from './podstawy.jsx';
 
 function Zmiana({ p }) {
   const r = useRef(), koniec = useRef(false); useEffect(() => { r.current.focus(); r.current.select(); }, []);
@@ -31,31 +30,22 @@ function Wiersz({ p }) {
   </motion.li>;
 }
 const STOPKA = 'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-cichy hover:bg-dotyk hover:text-tekst';
-function Ustawienia() {
-  const j = uzyj(s => s.jezyk), wersja = uzyj(s => s.wersja), pow = uzyj(s => s.powiadomienia);
-  return <><fieldset className="mt-5"><legend className="mb-2.5 text-[15px] font-semibold">{T.jezyk}</legend>
-    <div className="flex flex-wrap gap-2">{[['auto', T.jakWindows], ...Object.entries(JEZYKI).map(([k, x]) => [k, x.nazwaJezyka]).sort((a, b) => a[1].localeCompare(b[1]))].map(([k, n]) => <label key={k} className="cursor-pointer"><input type="radio" className="peer sr-only" name="jezyk" value={k} checked={j.wybor === k} onChange={() => zmienJezyk(k)} /><span className={PIGULKA}>{n}</span></label>)}</div>
-    <p className="mt-3 text-[13.5px] text-cichy">{T.jezykOpis}</p></fieldset>
-    <fieldset className="mt-5"><legend className="mb-2.5 text-[15px] font-semibold">{T.powiadomienia}</legend>
-    <div className="flex gap-2">{[[true, T.wlaczone], [false, T.wylaczone]].map(([v, n]) => <label key={n} className="cursor-pointer"><input type="radio" className="peer sr-only" name="powiadomienia" value={String(v)} checked={pow === v} onChange={() => zmienPowiadomienia(v)} /><span className={PIGULKA}>{n}</span></label>)}</div>
-    <p className="mt-3 text-[13.5px] text-cichy">{T.powiadomieniaOpis}</p></fieldset>
-    <p className="mt-5 border-t border-linia pt-3 text-[13px] text-cichy">OpenBlips, {T.wersja.toLowerCase()} {wersja}</p></>;
-}
+/** Krótki komunikat nad stopką lewej kolumny. Ten sam widać w ustawieniach. */
+export const Powiadom = () => { const toast = uzyj(s => s.toast); return <AnimatePresence>{toast && <motion.div key={toast.tekst} id="powiadom" role="status" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} className="mx-2 mb-2 flex items-center gap-3 rounded-2xl bg-pelny px-4 py-3 text-[13.5px] leading-snug text-na-pelnym"><span className="min-w-0 flex-1 czytaj">{toast.tekst}</span>{toast.cofnij && <button type="button" id="cofnij" className="flex-none font-semibold underline underline-offset-4" onClick={toast.cofnij}>{T.cofnij}</button>}</motion.div>}</AnimatePresence>; };
 export function Projekty() {
-  const lista = poKolei(uzyj(s => s.projekty)), archiwum = uzyj(s => s.archiwum), otwarte = uzyj(s => s.archiwumOtwarte), ustawienia = uzyj(s => s.ustawieniaOtwarte), toast = uzyj(s => s.toast), pusty = uzyj(s => s.aktywny === null), nowaWersja = uzyj(s => s.nowaWersja);
+  const lista = poKolei(uzyj(s => s.projekty)), archiwum = uzyj(s => s.archiwum), otwarte = uzyj(s => s.archiwumOtwarte), pusty = uzyj(s => s.aktywny === null), nowaWersja = uzyj(s => s.nowaWersja);
   return <aside className="flex min-h-0 flex-col border-r border-linia bg-bok [--spod:var(--bok)]">
     <header className="ciagnij flex h-13 flex-none items-center gap-2.5 px-4"><Znaczek /><h1 className="text-[15.5px] font-semibold tracking-[-.02em]">OpenBlips</h1></header>
     <div className="px-3 pt-1 pb-3"><button type="button" id="nowy" className="guzik w-full" aria-pressed={pusty} onClick={nowy}><Plus size={17} />{T.nowyProjekt}</button></div>
     <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-2" aria-label={T.projekty}>
       {lista.length ? <ul id="projekty" className="grid grid-cols-[minmax(0,1fr)] gap-0.5">{lista.map(p => <Wiersz key={p.id} p={p} />)}</ul> : <p className="px-3 py-2 text-cichy">{T.brakProjektow}</p>}
     </nav>
-    <AnimatePresence>{toast && <motion.div key={toast.tekst} id="powiadom" role="status" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} className="mx-2 mb-2 flex items-center gap-3 rounded-2xl bg-pelny px-4 py-3 text-[13.5px] leading-snug text-na-pelnym"><span className="min-w-0 flex-1 czytaj">{toast.tekst}</span>{toast.cofnij && <button type="button" id="cofnij" className="flex-none font-semibold underline underline-offset-4" onClick={toast.cofnij}>{T.cofnij}</button>}</motion.div>}</AnimatePresence>
+    <Powiadom />
     {nowaWersja && <div id="aktualizacja" role="status" className="wjazd mx-2 mb-2 rounded-2xl bg-uniesione p-3.5 shadow-[inset_0_1px_0_var(--blask),inset_0_0_0_1px_var(--linia-mocna)]"><b className="font-semibold">{T.wersjaGotowa}</b><p className="mt-0.5 text-[13px] leading-snug text-cichy">{T.wersjaOpis}</p><button type="button" className="guzik maly mt-2.5 w-full" onClick={aktualizuj}>{T.uruchomPonownie}</button></div>}
     <footer className="flex-none border-t border-linia p-2">
       {archiwum.length > 0 && <button type="button" id="pokazArchiwum" className={STOPKA} onClick={() => ustaw({ archiwumOtwarte: true })}><Archive size={16} />{T.archiwum}<span className="ml-auto text-[13px] tabular-nums">{archiwum.length}</span></button>}
-      <button type="button" id="pokazUstawienia" className={STOPKA} onClick={() => ustaw({ ustawieniaOtwarte: true })}><Settings size={16} />{T.ustawienia}</button>
+      <button type="button" id="pokazUstawienia" className={STOPKA} title="Ctrl + ," onClick={() => otworzUstawienia()}><Settings size={16} />{T.ustawienia}</button>
     </footer>
-    <Okienko id="ustawienia" open={ustawienia} onOpenChange={o => ustaw({ ustawieniaOtwarte: o })} tytul={T.ustawienia} opis={T.ustawieniaOpis}><Ustawienia /></Okienko>
     <Okienko id="archiwum" open={otwarte} onOpenChange={o => ustaw({ archiwumOtwarte: o })} tytul={T.usuniete} opis={T.usunieteOpis}>
       <ul id="archiwumLista" className="mt-4 -mr-3 min-h-0 overflow-y-auto pr-3">{archiwum.map(p => <li key={p.archiwum} className="flex items-center gap-4 border-t border-linia py-2.5"><span className="min-w-0 flex-1"><b className="block truncate font-medium">{p.nazwa}</b><small className="text-[13px] text-cichy">{T.usuniety(kiedy(p.usunieto))}</small></span><button type="button" className="guzik maly" aria-label={T.przywrocCo(p.nazwa)} onClick={() => przywroc(p.archiwum)}>{T.przywroc}</button></li>)}</ul>
     </Okienko>

@@ -30,7 +30,7 @@ const GAME = `Rules of a good small game:
 const HANDOVER = `When you finish, call the "oddaj" tool with a short description for the next person. After that, stop and write nothing more. Don't write comments while you work either.`;
 
 /** Nazwy modeli dla użytkownika. */
-export const MODELE = { opus: 'Claude Opus', sonnet: 'Claude Sonnet' };
+export const MODELE = { opus: 'Claude Opus', sonnet: 'Claude Sonnet', haiku: 'Claude Haiku' };
 
 /** W jakim języku agent mówi. Planista słucha użytkownika, reszta dostaje język razem z zadaniem. */
 export const mowa = (rola, jezyk) => (rola === 'planista'
@@ -53,6 +53,7 @@ If the user attached photos, look at them, then list their file paths in the tas
 When the user writes later: if they want changes in the project, write one sentence and call "rozdaj_zadanie" right away with just the change (no questions, unless you can't start without an answer). If they are only asking something, answer in plain text and don't hand out a task.
 
 When the app tells you the work has come back to you, call "oglos_wynik". Tell the truth: if something doesn't work or is an example to replace, say so directly. The app itself shows a button for viewing the result, so don't explain how to open files and don't send the user to the files: suggest that they write to you what to replace.
+When the user asks for a change that is entirely the job of one other person on the team (only the look, only the texts), let that person start: put their name in "zaczyna". When in doubt, leave "zaczyna" out.
 After "rozdaj_zadanie" and "oglos_wynik", stop and write nothing more.`,
   },
   budowniczy: {
@@ -102,6 +103,23 @@ How you check:
 Send back only real problems: something doesn't work, can't be read, falls apart, or a part of the task is missing. Matters of taste are not problems. Call "czytelnosc" once at each width; report from it only what really makes the project harder to use. Write every note so that it can be repeated: what you did, what happened, what should happen.
 At the end call "werdykt" and stop, write nothing more. Don't write comments while you work either.`,
   },
+};
+
+/** Agent dodany przez użytkownika. Pracuje na gotowym projekcie, po Budowniczym i przed Testerem. */
+export const WLASNY = {
+  nazwa: 'Specialist', model: 'opus', effort: 'medium', narzedzia: ['Read', 'Write', 'Edit', 'Glob', 'Grep'], pomoce: true, przegladarka: true,
+  prompt: (nazwa, opis) => `You are ${nazwa}, a specialist on the team. You get a working project and do only your own job on it.
+${COMMON}
+
+The user described your job like this:
+<job>
+${opis}
+</job>
+Read the project files first. If your job is about something people see, open the project in the browser and look at it before and after. Change only what your job needs and don't break anything else. If there is nothing for you to do, change nothing and say so when you hand in the work.
+
+${TECHNICAL}
+
+${HANDOVER}`,
 };
 
 export const ZESTAWY = {

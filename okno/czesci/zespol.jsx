@@ -1,10 +1,10 @@
 // Prawa kolumna: kto jest w zespole, kto trzyma pałeczkę i wątek każdego agenta.
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, ArrowRight, Check, ChevronRight, FileText, X } from 'lucide-react';
-import { uzyj, ustaw } from '../dane.js';
+import { ArrowLeft, ArrowRight, Check, ChevronRight, FileText, PencilLine, UsersRound, X } from 'lucide-react';
+import { uzyj, ustaw, otworzUstawienia, zmienSklad } from '../dane.js';
 import { czynnosc, duza, godzina, T } from '../teksty.js';
-import { clsx, Czas, Imie, Twarz, WYGLAD, ZnakKroku } from './podstawy.jsx';
+import { clsx, Czas, Imie, Okienko, Podpowiedz, Twarz, znakAgenta, ZnakKroku } from './podstawy.jsx';
 
 const ostatnieKroki = (wpisy, k) => wpisy.findLast(w => w.t === 'kroki' && w.kto === k);
 const otworzWatek = k => ustaw({ watek: k, panel: true });
@@ -31,13 +31,22 @@ function Karta({ k, s, dalej, poznaj }) {
 }
 
 function Sklad() {
-  const s = uzyj(x => x.stan), role = uzyj(x => x.role), nowy = uzyj(x => x.aktywny === null), sklad = nowy ? Object.keys(role) : s.sklad, gotowe = sklad.filter(k => s.zrobione.includes(k) && s.ma !== k).length;
+  const s = uzyj(x => x.stan), role = uzyj(x => x.role), nowy = uzyj(x => x.aktywny === null), [zmiana, setZmiana] = useState(false), sklad = nowy ? Object.keys(role).filter(k => !role[k].usuniety) : s.sklad, gotowe = sklad.filter(k => s.zrobione.includes(k) && s.ma !== k).length;
   return <div className="px-3 pb-4">
     {!nowy && s.sklad.length > 1 && <div className="px-3 pb-3"><div className="flex gap-1" aria-hidden="true">{sklad.map(k => <i key={k} className={`ag-${k} h-1.5 flex-1 overflow-hidden rounded-full bg-linia`}><motion.i className="block size-full origin-left rounded-full bg-a" initial={false} animate={{ scaleX: s.zrobione.includes(k) && s.ma !== k ? 1 : s.ma === k ? .45 : 0 }} transition={{ duration: .6 }} /></i>)}</div><p className="mt-2 text-[13px] text-cichy">{gotowe === sklad.length ? T.etapyWszystkie : T.etapy(gotowe, sklad.length)}</p></div>}
     {nowy && <p className="px-3 pb-3 text-[13.5px] text-cichy">{T.wybierzeZNich}</p>}
     <ul className="grid gap-1.5">{sklad.map((k, i) => <Karta key={k} k={k} s={s} poznaj={nowy} dalej={!nowy && i < sklad.length - 1} />)}</ul>
     {!nowy && s.sklad.length === 1 && <p className="px-3 pt-3 text-[13.5px] text-cichy">{T.dobierzeReszte}</p>}
+    {!nowy && s.sklad.length > 1 && <div className="px-3 pt-4"><button type="button" id="zmienSklad" className="guzik maly" disabled={s.faza !== 'wolne'} title={s.faza !== 'wolne' ? T.niePoczasPracy : undefined} onClick={() => setZmiana(true)}><UsersRound size={15} />{T.zmienSklad}</button><Okienko id="sklad" open={zmiana} onOpenChange={setZmiana} tytul={T.zmienSklad} opis={T.zmienSkladOpis}><ZmianaSkladu koniec={() => setZmiana(false)} /></Okienko></div>}
   </div>;
+}
+
+/** Kto pracuje przy tym projekcie. Planista i ten, kto buduje, zostają zawsze. */
+function ZmianaSkladu({ koniec }) {
+  const s = uzyj(x => x.stan), role = uzyj(x => x.role), stali = s.sklad.slice(0, 2), doWyboru = Object.keys(role).filter(k => !stali.includes(k) && (s.sklad.includes(k) || (role[k].wlasny ? !role[k].usuniety : ['grafik', 'tester'].includes(k))));
+  const przelacz = k => zmienSklad(s.sklad.includes(k) ? s.sklad.filter(x => x !== k) : [...s.sklad, k]);
+  return <><ul className="mt-4 -mr-2 min-h-0 overflow-y-auto pr-2">{[...stali, ...doWyboru].map(k => { const staly = stali.includes(k), jest = s.sklad.includes(k); return <li key={k}><label className={clsx('flex items-center gap-3.5 rounded-2xl p-2', !staly && 'cursor-pointer hover:bg-dotyk')}><Twarz k={k} size={38} className={clsx(!jest && 'opacity-45 saturate-50')} /><span className="min-w-0 flex-1"><Imie k={k} /><span className="line-clamp-2 text-[13.5px] leading-snug text-cichy">{role[k].opis}</span></span>{staly ? <span className="text-[13px] text-cichy">{T.zawszeWZespole}</span> : <input type="checkbox" value={k} className="size-[18px] flex-none accent-[var(--pelny)]" checked={jest} onChange={() => przelacz(k)} />}</label></li>; })}</ul>
+    <button type="button" className="guzik glowny mt-4 self-end" onClick={koniec}>{T.gotoweOk}</button></>;
 }
 
 /** Długi opis pokazuje trzy linijki; kliknięcie rozwija resztę. */
@@ -58,10 +67,10 @@ const WPIS = {
   final: w => <><p className="text-[13px] text-cichy">{T.ogloszony}</p><p className="mt-0.5">{w.tekst}</p></>,
 };
 function WatekAgenta({ k }) {
-  const r = uzyj(s => s.role[k]), a = uzyj(s => s.stan.agenci[k]), wszystkie = uzyj(s => s.wpisy), wpisy = wszystkie.filter(w => WPIS[w.t] && (w.kto === k || w.od === k || w.do === k)), Z = WYGLAD[k].Znak;
+  const r = uzyj(s => s.role[k]), a = uzyj(s => s.stan.agenci[k]), wszystkie = uzyj(s => s.wpisy), wpisy = wszystkie.filter(w => WPIS[w.t] && (w.kto === k || w.od === k || w.do === k)), Z = znakAgenta(k);
   return <div className={`ag-${k} px-4 pb-6`} id="watek">
-    <div className="flex items-center gap-4 pb-4"><Twarz k={k} stan={a?.stan ?? 'czeka'} teraz={a?.teraz} size={68} /><div className="min-w-0"><h2 className="text-[21px] leading-tight font-semibold tracking-[-.015em] text-at">{r.nazwa}</h2><p className="mt-1 text-[13.5px] leading-snug text-cichy">{r.opis}</p></div></div>
-    <ul className="flex flex-wrap gap-1.5 pb-4">{r.umie.map(x => <li key={x} className="rounded-full bg-dotyk px-2.5 py-1 text-[13px]">{x}</li>)}</ul>
+    <div className="flex items-center gap-4 pb-4"><Twarz k={k} stan={a?.stan ?? 'czeka'} teraz={a?.teraz} size={68} /><div className="min-w-0"><h2 className="text-[21px] leading-tight font-semibold tracking-[-.015em] text-at">{r.nazwa}</h2><p className="mt-1 text-[13.5px] leading-snug text-cichy">{r.opis}</p></div>{!r.usuniety && <Podpowiedz t={T.edytujAgenta}><button type="button" id="edytujAgenta" className="kolko ml-auto self-start" aria-label={T.edytujAgenta} onClick={() => otworzUstawienia('zespol', k)}><PencilLine size={16} /></button></Podpowiedz>}</div>
+    {r.umie.length > 0 && <ul className="flex flex-wrap gap-1.5 pb-4">{r.umie.map(x => <li key={x} className="rounded-full bg-dotyk px-2.5 py-1 text-[13px]">{x}</li>)}</ul>}
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-y border-linia py-3 text-[13.5px]"><dt className="text-cichy">{T.teraz_}</dt><dd>{a ? duza(czynnosc(a.teraz)) : T.dolaczy}</dd>{a && (a.czas > 900 || a.od) && <><dt className="text-cichy">{T.czasPracy}</dt><dd><Czas a={a} /></dd></>}<dt className="text-cichy">{T.model}</dt><dd>{r.model}</dd></dl>
     {wpisy.length ? <ol className="czytaj mt-4 grid">{wpisy.map((w, i) => <li key={w.id} className="relative grid grid-cols-[26px_minmax(0,1fr)] gap-x-3 pb-5"><span className="relative z-10 mt-0.5 grid size-[26px] place-items-center rounded-full bg-uniesione text-at">{w.t === 'przekazanie' ? <FileText size={13} /> : <Z size={13} />}</span>{i < wpisy.length - 1 && <span className="absolute top-7 bottom-0 left-3 w-0.5 rounded bg-linia" />}<div className="min-w-0"><time className="float-right ml-2 text-xs text-cichy">{godzina(w.czas)}</time>{WPIS[w.t](w, k)}</div></li>)}</ol>
       : <p className="mt-4 text-cichy">{T.tuZobaczysz(r.nazwa)}</p>}

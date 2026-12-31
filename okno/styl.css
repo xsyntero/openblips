@@ -20,11 +20,8 @@
   --zle:light-dark(#c23b22,#ff8a6b);
   --blask:light-dark(rgb(255 255 255/.9),rgb(255 255 255/.12));
 }
-.ag-planista{--a:#f5b83d;--at:light-dark(#8a5a00,#f5c257)}
-.ag-budowniczy{--a:#ff7a4f;--at:light-dark(#b83e14,#ff9573)}
-.ag-programista{--a:#2fc48b;--at:light-dark(#0f7a52,#54d6a3)}
-.ag-grafik{--a:#ff7eb6;--at:light-dark(#b32a6d,#ff9bc7)}
-.ag-tester{--a:#4fa3ff;--at:light-dark(#1763b8,#7dbbff)}
+/* Kolory agentów dopisuje dane.js. To jest zapas dla agenta, którego nie ma już w ustawieniach. */
+[class^="ag-"],[class*=" ag-"]{--a:#d9b38c;--at:light-dark(#7c5528,#e0c09f)}
 
 @theme inline{
   --font-sans:"Onest Variable","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;

@@ -13,5 +13,7 @@ export async function pilnujAktualizacji({ gotowa, log }) {
   a.on('update-downloaded', i => { log('aktualizacja: gotowa', i.version); gotowa(i.version); });
   const sprawdz = () => a.checkForUpdates().catch(() => {});     // błąd zapisuje już zdarzenie „error”
   sprawdz(); setInterval(sprawdz, CO_ILE).unref();
-  return () => a.quitAndInstall(true, true);
+  const zainstaluj = () => a.quitAndInstall(true, true);
+  zainstaluj.sprawdz = async () => { try { return (await a.checkForUpdates())?.isUpdateAvailable ? 'pobieram' : 'aktualna'; } catch { return 'blad'; } };
+  return zainstaluj;
 }

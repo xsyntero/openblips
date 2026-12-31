@@ -13,7 +13,9 @@ import { Wersje } from './wersje.mjs';
 import { wskaz, przerwijWskazywanie } from './wskaz.mjs';
 import { zapiszZdjecia } from './zdjecia.mjs';
 import { zapiszZip } from './zip.mjs';
-import { ROLE, MODELE } from './zestawy.mjs';
+import { MODELE, ZESTAWY } from './zestawy.mjs';
+import { Agenci, TRYBY } from './agenci.mjs';
+import { MOTYWY, ROZMIARY } from './wyglad.mjs';
 import { JEZYKI } from './jezyki.mjs';
 import { pilnujAktualizacji } from './aktualizacje.mjs';
 
@@ -41,7 +43,7 @@ function obsluz(s) {
   });
 }
 
-const TLO = () => (nativeTheme.shouldUseDarkColors ? '#1c1b1e' : '#ffffff'), BELKA = () => ({ color: TLO(), symbolColor: nativeTheme.shouldUseDarkColors ? '#a9a6ae' : '#66626d', height: 52 });
+const TLO = () => (nativeTheme.shouldUseDarkColors ? '#1c1b1e' : '#ffffff'), BELKA = () => ({ color: TLO(), symbolColor: nativeTheme.shouldUseDarkColors ? '#a9a6ae' : '#66626d', height: Math.round(52 * ustawienia.rozmiar) });
 let okno, claude = null, zamykanie = false, zainstaluj = null, nowaWersja = null;
 const dziennik = (...t) => { const l = `${new Date().toISOString().slice(11, 19)} ${t.join(' ')}`; console.log(l); fs.promises.appendFile(path.join(KORZEN, 'dziennik.log'), `${l}\n`).catch(() => {}); };
 fs.mkdirSync(PROJEKTY, { recursive: true });
@@ -49,13 +51,32 @@ try { const d = path.join(KORZEN, 'dziennik.log'); if (fs.statSync(d).size > 2e6
 
 /* ── język: wybór użytkownika albo język Windowsa ── */
 const PLIK_USTAWIEN = path.join(KORZEN, 'ustawienia.json'), zArgumentu = process.argv.find(a => a.startsWith('--jezyk='))?.slice(8);
-let ustawienia = { jezyk: 'auto', powiadomienia: true }; try { ustawienia = { ...ustawienia, ...JSON.parse(fs.readFileSync(PLIK_USTAWIEN, 'utf8')) }; } catch {}
+/** Domyślne ustawienia i to, jakie wartości wolno zapisać. */
+const TAK_NIE = v => typeof v === 'boolean', DOZWOLONE = { powiadomienia: TAK_NIE, dzwiek: TAK_NIE, animacje: TAK_NIE, zapasowy: TAK_NIE, powitane: TAK_NIE, wyglad: v => MOTYWY.includes(v), rozmiar: v => ROZMIARY.includes(v), wysylanie: v => ['enter', 'ctrl'].includes(v) };
+const DOMYSLNE = { jezyk: 'auto', wyglad: 'auto', rozmiar: 1, animacje: true, wysylanie: 'enter', powiadomienia: true, dzwiek: true, zapasowy: true, powitane: false, limit: null };
+let ustawienia = { ...DOMYSLNE }; try { ustawienia = { ...ustawienia, ...JSON.parse(fs.readFileSync(PLIK_USTAWIEN, 'utf8')) }; } catch {}
+for (const [k, ok] of Object.entries(DOZWOLONE)) if (!ok(ustawienia[k])) ustawienia[k] = DOMYSLNE[k];
 if (zArgumentu) ustawienia.jezyk = zArgumentu;
 const jezyk = () => (JEZYKI[ustawienia.jezyk] ? ustawienia.jezyk : /^pl\b/i.test(app.getPreferredSystemLanguages()[0] ?? '') ? 'pl' : 'en'), T = () => JEZYKI[jezyk()];
 /** Zapis dat i godzin. Angielski bierze zwyczaje z Windowsa (AM/PM albo 24 godziny). */
 const oJezyku = () => ({ wybor: JEZYKI[ustawienia.jezyk] ? ustawienia.jezyk : 'auto', jezyk: jezyk(), lokal: jezyk() === 'pl' ? 'pl-PL' : /^en\b/i.test(app.getSystemLocale()) ? app.getSystemLocale() : 'en-GB' });
 function zapiszUstawienia() {
   try { fs.writeFileSync(`${PLIK_USTAWIEN}.nowy`, JSON.stringify(ustawienia)); fs.renameSync(`${PLIK_USTAWIEN}.nowy`, PLIK_USTAWIEN); } catch (e) { dziennik('nie zapisano ustawień', e.message); }
+}
+const agenci = new Agenci(ustawienia, zapiszUstawienia);
+nativeTheme.themeSource = { jasny: 'light', ciemny: 'dark' }[ustawienia.wyglad] ?? 'system';
+/** Jedno ustawienie z okna. Motyw i rozmiar działają od razu. */
+function ustaw(klucz, v) {
+  if (!Object.hasOwn(DOZWOLONE, klucz) || !DOZWOLONE[klucz](v)) return ustawienia[klucz];
+  ustawienia[klucz] = v; zapiszUstawienia();
+  if (klucz === 'wyglad') nativeTheme.themeSource = { jasny: 'light', ciemny: 'dark' }[v] ?? 'system';
+  if (klucz === 'rozmiar') powieksz(); return v;
+}
+const powieksz = () => { if (!okno || okno.isDestroyed()) return; okno.webContents.setZoomFactor(ustawienia.rozmiar); okno.setTitleBarOverlay(BELKA()); };
+/** Ile limitu zużyto. Claude Code podaje to przy każdej pracy, więc liczba jest z ostatniej tury. */
+function zapamietajLimit(i) {
+  const o = i?.unifiedWindows; if (!o) return; const pole = x => (typeof x?.utilization === 'number' ? { ile: Math.min(1, Math.max(0, x.utilization)), odnowa: x.resetsAt ?? null } : null);
+  ustawienia.limit = { kiedy: Date.now(), godziny: pole(o.five_hour), tydzien: pole(o.seven_day) }; zapiszUstawienia(); if (okno && !okno.isDestroyed()) okno.webContents.send('zdarzenie', 'limit', ustawienia.limit, null);
 }
 function zmienJezyk(j) { ustawienia.jezyk = JEZYKI[j] ? j : 'auto'; zapiszUstawienia(); return oJezyku(); }
 const magazyn = new Magazyn(path.join(KORZEN, 'rozmowy'), dziennik);
@@ -69,16 +90,18 @@ async function sprawdzClaude() {
   try { kandydaci.push(...(await uruchomPlik('where.exe', ['claude'], { windowsHide: true })).stdout.split(/\r?\n/).filter(x => x.toLowerCase().endsWith('.exe'))); } catch {}
   claude = kandydaci.find(k => fs.existsSync(k)) ?? null;
   if (!claude) return { ok: false, powod: 'brak' };
-  try { const s = JSON.parse((await uruchomPlik(claude, ['auth', 'status', '--json'], { windowsHide: true, timeout: 20000 })).stdout); return s.loggedIn ? { ok: true } : { ok: false, powod: 'logowanie' }; }
+  try { const s = JSON.parse((await uruchomPlik(claude, ['auth', 'status', '--json'], { windowsHide: true, timeout: 20000 })).stdout); return s.loggedIn ? { ok: true, plan: typeof s.subscriptionType === 'string' ? s.subscriptionType.slice(0, 30) : null } : { ok: false, powod: 'logowanie' }; }
   catch { return { ok: false, powod: 'logowanie' }; }
 }
 
 /** Otwiera oficjalne logowanie Claude Code w osobnym oknie. Hasło i kod widzi tylko Claude Code. */
 function zaloguj() {
   if (!claude) return false;
-  spawn('cmd.exe', ['/d', '/s', '/c', `"start "${T().logowanieOkno}" "${claude}" auth login"`], { windowsVerbatimArguments: true, windowsHide: true, detached: true, stdio: 'ignore' }).unref();
-  return true;
+  wOknie(T().logowanieOkno, `"${claude}" auth login`); return true;
 }
+const wOknie = (tytul, polecenie) => spawn('cmd.exe', ['/d', '/s', '/c', `"start "${tytul}" ${polecenie}"`], { windowsVerbatimArguments: true, windowsHide: true, detached: true, stdio: 'ignore' }).unref();
+/** Oficjalne polecenie ze strony code.claude.com/docs/en/setup, w widocznym oknie, które zostaje otwarte, żeby było widać ewentualny błąd. */
+function zainstalujClaude() { dziennik('instalacja Claude Code'); wOknie(T().instalacjaOkno, `powershell.exe -NoLogo -NoProfile -NoExit -Command "irm https://claude.ai/install.ps1 | iex"`); }
 
 /** Wiersz listy projektów. */
 function wiersz(id) {
@@ -92,7 +115,7 @@ function powiadom(id) {
   const body = w.pyta ? T().powPyta : stan.faza === 'limit' ? T().limitTytul : stan.faza === 'blad' ? T().przerwaneTytul : ost?.t === 'final' ? T().powGotowe : T().powOdpowiedz;
   dziennik('powiadomienie', id, body); if (UKRYTE) return;
   okno.flashFrame(true); if (!Notification.isSupported()) return;
-  const n = new Notification({ title: w.nazwa, body }); powiadomienia.add(n);
+  const n = new Notification({ title: w.nazwa, body, silent: !ustawienia.dzwiek }); powiadomienia.add(n);
   n.on('click', () => { powiadomienia.delete(n); if (!okno || okno.isDestroyed()) return; if (okno.isMinimized()) okno.restore(); okno.show(); okno.focus(); okno.webContents.send('zdarzenie', 'pokaz', null, id); }); n.on('close', () => powiadomienia.delete(n));
   n.on('show', () => dziennik('powiadomienie pokazane', id)); n.on('failed', (_e, b) => { powiadomienia.delete(n); dziennik('powiadomienie nie wyszło', id, b); }); n.show();
 }
@@ -109,7 +132,7 @@ function dodajProjekt(id, tytul, dane) {
     if (d.faza !== 'praca') przegladarka.zamknij();
     const { pyta, faza } = wiersz(id), warto = (pyta && !byl?.pyta) || (byl?.faza === 'praca' && !['praca', 'stop'].includes(faza)); byl = { pyta, faza }; if (warto) powiadom(id);
   };
-  const zespol = new Zespol({ folder, claude: () => claude, przegladarka, wyslij, tytul, jezykAplikacji: () => T().dlaAgentow, zapiszWersje: async nr => { await wersje.zapisz(id, nr, folder); return wersje.lista(id); }, log: (...t) => dziennik(`[${id}]`, ...t) });
+  const zespol = new Zespol({ folder, claude: () => claude, przegladarka, wyslij, tytul, jezykAplikacji: () => T().dlaAgentow, role: () => agenci.role(), zapasowy: () => ustawienia.zapasowy, naLimit: zapamietajLimit, zapiszWersje: async nr => { await wersje.zapisz(id, nr, folder); return wersje.lista(id); }, log: (...t) => dziennik(`[${id}]`, ...t) });
   if (dane) zespol.odtworz(dane);
   zespol.stan.wersje = wersje.lista(id);
   projekty.set(id, { zespol, przegladarka, adres });
@@ -177,6 +200,7 @@ app.whenReady().then(() => {
     titleBarStyle: 'hidden', titleBarOverlay: BELKA(),
     webPreferences: { preload: path.join(TU, 'okno', 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: !UKRYTE },
   });
+  okno.webContents.on('did-finish-load', powieksz);
   okno.on('focus', () => okno.flashFrame(false));
   okno.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   okno.webContents.on('will-navigate', e => { if (e.url !== okno.webContents.getURL()) e.preventDefault(); });     // wolno tylko wczytać to samo okno jeszcze raz
@@ -194,9 +218,23 @@ app.whenReady().then(() => {
 
   pilnujAktualizacji({ log: dziennik, gotowa: n => { nowaWersja = n; okno?.webContents.send('zdarzenie', 'aktualizacja', n, null); } }).then(f => { zainstaluj = f; }).catch(e => dziennik('aktualizacje nie działają', e.message));
 
+  const dlaOkna = () => Object.fromEntries(['wyglad', 'rozmiar', 'animacje', 'wysylanie', 'powiadomienia', 'dzwiek', 'zapasowy', 'powitane', 'tryb', 'limit'].map(k => [k, ustawienia[k]]));
   const z = id => (wTrakcieUsuwania.has(String(id)) ? null : projekty.get(String(id))), tresc = t => String(t).trim().slice(0, 4000);
   const obsluga = {
-    start: async () => ({ claude: await sprawdzClaude(), modele: Object.fromEntries(Object.entries(ROLE).map(([k, r]) => [k, MODELE[r.model]])), jezyk: oJezyku(), powiadomienia: ustawienia.powiadomienia, wersja: app.getVersion(), projekty: [...projekty.keys()].map(wiersz), nowaWersja }),
+    start: async () => ({ claude: await sprawdzClaude(), modele: MODELE, zestawy: Object.fromEntries(Object.entries(ZESTAWY).map(([k, x]) => [k, x.etapy.map(e => e.rola)])), agenci: agenci.dlaOkna(), jezyk: oJezyku(), ustawienia: dlaOkna(), wersja: app.getVersion(), projekty: [...projekty.keys()].map(wiersz), nowaWersja, folder: PROJEKTY }),
+    claude: sprawdzClaude, zainstalujClaude,
+    ustaw: (k, v) => ustaw(String(k), v),
+    // Każda zmiana zespołu zwraca całą listę agentów, więc okno nigdy nie zgaduje, co się zapisało.
+    tryb: t => { if (Object.hasOwn(TRYBY, t)) agenci.tryb(t); return { tryb: ustawienia.tryb, agenci: agenci.dlaOkna() }; },
+    zmienAgenta: (k, z) => { agenci.zmien(String(k), z); return agenci.dlaOkna(); },
+    dodajAgenta: d => { const k = agenci.dodaj(d); return { k, agenci: agenci.dlaOkna() }; },
+    usunAgenta: k => { agenci.usun(String(k)); return agenci.dlaOkna(); },
+    cofnijAgenta: k => { agenci.cofnij(String(k)); return agenci.dlaOkna(); },
+    przywrocAgenta: k => { agenci.przywroc(String(k)); return agenci.dlaOkna(); },
+    sklad: (id, lista) => z(id)?.zespol.zmienSklad(Array.isArray(lista) ? lista.map(String) : []) ?? false,
+    sprawdzAktualizacje: async () => (nowaWersja ? 'gotowa' : zainstaluj ? zainstaluj.sprawdz() : 'wylaczone'),
+    folderProjektow: () => shell.openPath(PROJEKTY),
+    strona: n => { const u = { claude: 'https://claude.com/claude-code', github: 'https://github.com/xsyntero/openblips', nowosci: 'https://github.com/xsyntero/openblips/releases', plany: 'https://claude.com/pricing' }[n]; if (u) shell.openExternal(u); },
     utworz: t => nowyProjekt(tresc(t) || T().nowyProjekt),
     otworz: id => { const p = z(id); return p ? { stan: p.zespol.stan, wpisy: p.zespol.wpisy, mysli: p.zespol.mysli } : null; },
     napisz: async (id, t, d) => {
@@ -206,7 +244,6 @@ app.whenReady().then(() => {
     wskaz: id => (z(id) ? wskaz(okno, z(id).adres) : null), nieWskazuj: id => { if (z(id)) przerwijWskazywanie(okno, z(id).adres); },
     wersja: (id, nr) => wrocDoWersji(String(id), String(nr)),
     zip: id => (z(id) ? zip(String(id)) : null),
-    powiadomienia: v => { ustawienia.powiadomienia = v === true; zapiszUstawienia(); return ustawienia.powiadomienia; },
     odpowiedz: (id, w, odp) => z(id)?.zespol.odpowiedz(String(w), odp) ?? false,
     stop: id => { z(id)?.zespol.stop(); },
     wznow: id => { z(id)?.zespol.wznow(); },
@@ -219,7 +256,7 @@ app.whenReady().then(() => {
     // Najpierw zwykłe zamknięcie okna (pyta, gdy zespół pracuje, i zapisuje rozmowy), instalacja dopiero po nim.
     aktualizuj: () => { if (!zainstaluj || !nowaWersja) return; zainstaluj.teraz = true; okno.close(); if (okno && !zamykanie) zainstaluj.teraz = false; },
     jezyk: zmienJezyk,
-    zaloguj, pobierzClaude: () => shell.openExternal('https://claude.com/claude-code'),
+    zaloguj,
     folder: id => z(id) && shell.openPath(z(id).zespol.folder),
   };
   for (const [n, fn] of Object.entries(obsluga)) ipcMain.handle(n, (e, ...a) => { if (e.senderFrame !== okno?.webContents.mainFrame) throw new Error('Niedozwolone.'); return fn(...a); });
