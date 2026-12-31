@@ -35,6 +35,8 @@ Aplikacja jest po polsku i po angielsku. Polski włącza się sam, gdy Windows j
 
 ## Jak to działa
 
+![Piszesz do Planisty, który przekazuje zadanie Budowniczemu albo Programiście, potem pracuje Grafik, a na końcu Tester. Tester odsyła usterki albo zatwierdza wynik.](images/flow.pl.svg)
+
 1. **Napisz, co chcesz zrobić.** Wystarczy „strona o moich roślinach”. Możesz dodać do 8 własnych zdjęć naraz.
 2. **Odpowiedz na kilka pytań.** Planista pyta o nastrój, odbiorców i to, co najważniejsze. Gotowe odpowiedzi wystarczy kliknąć, a wybór możesz też zostawić jemu.
 3. **Zatwierdź zespół.** Planista proponuje, kto zajmie się projektem. Zacznij od razu albo zmień skład.

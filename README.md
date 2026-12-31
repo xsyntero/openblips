@@ -33,17 +33,7 @@ OpenBlips is made for people who have an idea and don't write code. There is no 
 
 ## How it works
 
-```mermaid
-flowchart LR
-    You([You]) -->|one sentence| Planner
-    Planner -->|a few questions| You
-    Planner -->|task| Maker[Builder or Coder]
-    Maker --> Artist
-    Artist --> Tester
-    Tester -->|things to fix| Maker
-    Tester -->|approved| Result([Finished project])
-    Result -->|what to change| Planner
-```
+![You write to the Planner, who hands the task to the Builder or the Coder, then the Artist, then the Tester. The Tester sends problems back or approves the result.](images/flow.svg)
 
 1. **Write what you want.** "A website about my plants" is enough. You can add up to 8 of your own photos.
 2. **Answer a few questions.** The Planner asks about the mood, who it's for and what matters most, with ready answers to click. Not sure? Pick **Choose for me**.
