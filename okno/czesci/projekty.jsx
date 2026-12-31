@@ -1,8 +1,8 @@
 // Lewa kolumna: projekty i kto przy nich pracuje.
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Archive, Ellipsis, FolderOpen, PencilLine, Plus, Settings } from 'lucide-react';
-import { uzyj, ustaw, otworz, nowy, usun, pliki, nazwij, przywroc, poKolei, aktualizuj, zmienJezyk } from '../dane.js';
+import { Archive, Ellipsis, FileArchive, FolderOpen, PencilLine, Plus, Settings } from 'lucide-react';
+import { uzyj, ustaw, otworz, nowy, usun, pliki, nazwij, przywroc, poKolei, aktualizuj, zmienJezyk, zip, zmienPowiadomienia } from '../dane.js';
 import { kiedy, opisProjektu, T } from '../teksty.js';
 import { JEZYKI } from '../../src/jezyki.mjs';
 import { clsx, Menu, Okienko, PIGULKA, Pozycja, Twarz } from './podstawy.jsx';
@@ -26,16 +26,19 @@ function Wiersz({ p }) {
     </button>
     <Menu open={menu} onOpenChange={setMenu} onCloseAutoFocus={e => { if (zmiana.current) { e.preventDefault(); zmiana.current = false; ustaw({ edytowany: p.id }); } }}
       trigger={<button type="button" className="wiecej kolko absolute! top-1.5 right-1.5 size-7! opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100" aria-label={T.opcje(p.nazwa)}><Ellipsis size={17} /></button>}>
-      <Pozycja id="mNazwa" Znak={PencilLine} onSelect={() => { zmiana.current = true; }}>{T.zmienNazwe}</Pozycja><Pozycja id="mPliki" Znak={FolderOpen} onSelect={() => pliki(p.id)}>{T.pokazPliki}</Pozycja><Pozycja id="mUsun" Znak={Archive} onSelect={() => usun(p.id)}>{T.usunProjekt}</Pozycja>
+      <Pozycja id="mNazwa" Znak={PencilLine} onSelect={() => { zmiana.current = true; }}>{T.zmienNazwe}</Pozycja><Pozycja id="mPliki" Znak={FolderOpen} onSelect={() => pliki(p.id)}>{T.pokazPliki}</Pozycja><Pozycja id="mZip" Znak={FileArchive} onSelect={() => zip(p.id)}>{T.zapiszZip}</Pozycja><Pozycja id="mUsun" Znak={Archive} onSelect={() => usun(p.id)}>{T.usunProjekt}</Pozycja>
     </Menu>
   </motion.li>;
 }
 const STOPKA = 'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-cichy hover:bg-dotyk hover:text-tekst';
 function Ustawienia() {
-  const j = uzyj(s => s.jezyk), wersja = uzyj(s => s.wersja);
+  const j = uzyj(s => s.jezyk), wersja = uzyj(s => s.wersja), pow = uzyj(s => s.powiadomienia);
   return <><fieldset className="mt-5"><legend className="mb-2.5 text-[15px] font-semibold">{T.jezyk}</legend>
     <div className="flex flex-wrap gap-2">{[['auto', T.jakWindows], ...Object.entries(JEZYKI).map(([k, x]) => [k, x.nazwaJezyka]).sort((a, b) => a[1].localeCompare(b[1]))].map(([k, n]) => <label key={k} className="cursor-pointer"><input type="radio" className="peer sr-only" name="jezyk" value={k} checked={j.wybor === k} onChange={() => zmienJezyk(k)} /><span className={PIGULKA}>{n}</span></label>)}</div>
     <p className="mt-3 text-[13.5px] text-cichy">{T.jezykOpis}</p></fieldset>
+    <fieldset className="mt-5"><legend className="mb-2.5 text-[15px] font-semibold">{T.powiadomienia}</legend>
+    <div className="flex gap-2">{[[true, T.wlaczone], [false, T.wylaczone]].map(([v, n]) => <label key={n} className="cursor-pointer"><input type="radio" className="peer sr-only" name="powiadomienia" value={String(v)} checked={pow === v} onChange={() => zmienPowiadomienia(v)} /><span className={PIGULKA}>{n}</span></label>)}</div>
+    <p className="mt-3 text-[13.5px] text-cichy">{T.powiadomieniaOpis}</p></fieldset>
     <p className="mt-5 border-t border-linia pt-3 text-[13px] text-cichy">OpenBlips, {T.wersja.toLowerCase()} {wersja}</p></>;
 }
 export function Projekty() {

@@ -26,24 +26,24 @@ class Logowanie extends Error {}
 class Limit extends Error { constructor(kiedy) { super('limit'); this.kiedy = kiedy; } }
 
 export class Zespol {
-  constructor({ folder, claude, przegladarka, wyslij, tytul = '', log = () => {}, jezykAplikacji = () => 'English' }) {
-    Object.assign(this, { folder, claude, przegladarka, wyslij, log, jezykAplikacji });
+  constructor({ folder, claude, przegladarka, wyslij, tytul = '', log = () => {}, jezykAplikacji = () => 'English', zapiszWersje = null }) {
+    Object.assign(this, { folder, claude, przegladarka, wyslij, log, jezykAplikacji, zapiszWersje });
     this.jezyk = null;     // język użytkownika, podaje go Planista razem z zadaniem
     this.zmieniono = Date.now(); this.mysli = null;
     this.wpisy = []; this.nr = 0; this.oczekuje = new Map(); this.sesje = {}; this.kolejka = []; this.koszt = {};
     this.zestaw = null; this.etapy = []; this.krok = null; this.ac = null;
-    this.stan = { faza: 'wolne', nazwa: null, tytul, sklad: ['planista'], agenci: {}, ma: null, zrobione: [], poprawka: false, podglad: null };
+    this.stan = { faza: 'wolne', nazwa: null, tytul, sklad: ['planista'], agenci: {}, ma: null, zrobione: [], poprawka: false, podglad: null, wersje: [], obecna: null };
     this.ustaw('planista', 'czeka', ['czeka']);
   }
 
   /* ── zapis i odczyt ── */
   zapis() {
-    const { wpisy, nr, sesje, kolejka, zestaw, etapy, zadanie, uwagi, krok, stan, zmieniono, jezyk } = this;
-    return { wersja: 1, zmieniono, stan, zestaw, etapy, zadanie, uwagi, krok, kolejka, sesje, nr, jezyk, wpisy };
+    const { wpisy, nr, sesje, kolejka, zestaw, etapy, zadanie, uwagi, krok, stan, zmieniono, jezyk, dopisek } = this;
+    return { wersja: 1, dopisek, zmieniono, stan, zestaw, etapy, zadanie, uwagi, krok, kolejka, sesje, nr, jezyk, wpisy };
   }
   /** Wczytuje rozmowę. Praca przerwana zamknięciem aplikacji wraca jako zatrzymana i czeka na „Wznów". */
   odtworz(d) {
-    for (const k of ['wpisy', 'nr', 'sesje', 'kolejka', 'zestaw', 'etapy', 'zadanie', 'uwagi', 'krok', 'zmieniono', 'jezyk']) if (d[k] !== undefined) this[k] = d[k];
+    for (const k of ['wpisy', 'nr', 'sesje', 'kolejka', 'zestaw', 'etapy', 'zadanie', 'uwagi', 'krok', 'zmieniono', 'jezyk', 'dopisek']) if (d[k] !== undefined) this[k] = d[k];
     Object.assign(this.stan, d.stan);
     for (const w of this.wpisy) { if (w.t === 'kroki' && w.trwa) Object.assign(w, { trwa: false, teraz: '' }); if (['pytania', 'zespol', 'zgoda'].includes(w.t) && w.odp === undefined) w.przerwane = true; }
     if (this.stan.faza !== 'praca') return this;
@@ -55,7 +55,7 @@ export class Zespol {
   }
   /** Skrót rozmowy dla agenta, którego wcześniejsza sesja zniknęła. */
   historia() {
-    const linie = this.wpisy.flatMap(w => w.t === 'ja' ? [`User: ${w.tekst}`] : w.t === 'wiad' ? [`${ROLE[w.kto].nazwa}: ${w.tekst}`] : w.t === 'przekazanie' ? [`${ROLE[w.od].nazwa} → ${ROLE[w.do].nazwa}: ${w.poprawka ? `fixes needed: ${(w.punkty ?? []).join('; ')}` : `${w.tytul}. ${w.skrot || w.opis}`}`]
+    const linie = this.wpisy.flatMap(w => w.t === 'ja' ? [`User: ${w.tekst}${w.zdjecia?.length ? ` (attached photos: ${w.zdjecia.map(p => p.plik).join(', ')})` : ''}`] : w.t === 'wersja' ? ['The user went back to an earlier version of the project.'] : w.t === 'wiad' ? [`${ROLE[w.kto].nazwa}: ${w.tekst}`] : w.t === 'przekazanie' ? [`${ROLE[w.od].nazwa} → ${ROLE[w.do].nazwa}: ${w.poprawka ? `fixes needed: ${(w.punkty ?? []).join('; ')}` : `${w.tytul}. ${w.skrot || w.opis}`}`]
       : w.t === 'final' ? [`Planner announced the result: ${w.tekst} ${[...w.zrobione, ...(w.uwagi ?? [])].join('; ')}`] : w.t === 'pytania' && Array.isArray(w.odp) ? w.pytania.map((p, i) => `${p.pytanie} → ${w.odp[i] ?? 'Choose for me'}`) : []);
     return linie.join('\n').slice(-6000);
   }
@@ -81,14 +81,18 @@ export class Zespol {
   odpowiedz(id, wartosc) { const o = this.oczekuje.get(id); if (!o) return false; this.oczekuje.delete(id); o.ok(wartosc); return true; }
 
   /* ── sterowanie ── */
-  napisz(t) {
-    this.wpis({ t: 'ja', tekst: t });
+  /** `zdjecia`: pliki zapisane już w folderze projektu, `cel`: miejsce wskazane w podglądzie. */
+  napisz(tekst, { zdjecia = [], cel = null } = {}) {
+    this.wpis({ t: 'ja', tekst, ...(zdjecia.length && { zdjecia: zdjecia.map(({ plik, mini }) => ({ plik, mini })) }), ...(cel && { cel: cel.nazwa }) });
+    const t = [tekst || 'Here are my photos.',
+      cel && `[The user pointed at a place in the project. Words like "this" or "here" mean exactly this place: ${cel.opis}]`,
+      zdjecia.length && `[The user attached photos, already saved in the project folder: ${zdjecia.map(p => `${p.plik} (${p.szer}×${p.wys})`).join(', ')}. Look at them with Read before you answer.]`].filter(Boolean).join('\n\n');
     // Odpowiedź własnymi słowami na pytania albo na kartę zespołu też jest odpowiedzią.
     const karta = this.wpisy.find(w => this.oczekuje.has(w.id) && (w.t === 'pytania' || w.t === 'zespol'));
     if (karta) return void this.odpowiedz(karta.id, t);
     if (this.stan.faza === 'praca') { this.kolejka.push(t); this.wpis({ t: 'info', kod: 'pozniej' }); return; }
     const przerwane = this.krok; this.krok = null;
-    const wstep = przerwane && this.zestaw ? 'The previous work was stopped before it was finished. ' : '';
+    const wstep = `${this.dopisek ?? ''}${przerwane && this.zestaw ? 'The previous work was stopped before it was finished. ' : ''}`; this.dopisek = null;
     return this.uruchom({ rola: 'planista', prompt: `${wstep}The user writes:\n${t}` });
   }
   stop() {
@@ -98,6 +102,15 @@ export class Zespol {
     this.oczekuje.clear();
   }
   wznow() { if (this.krok && ['stop', 'limit', 'blad'].includes(this.stan.faza)) return this.uruchom({ ...this.krok, wznowienie: true }); }
+
+  /** Folder projektu wrócił do wcześniejszej wersji. Agenci muszą wiedzieć, że pamiętają inne pliki. */
+  poPowrocie({ wersja, z, przed, wersje }) {
+    const cofane = this.wpisy.find(w => w.t === 'wersja' && w.przed === wersja);     // „Cofnij" przy poprzednim powrocie
+    this.krok = null; for (const k of Object.keys(this.sesje)) if (k !== 'planista') delete this.sesje[k];
+    this.dopisek = 'Before writing this, the user went back to an earlier version of the project, so later changes are no longer in the files. If you need to know what is there now, read the files. ';
+    this.ustaw('planista', 'czeka', ['czeka']); for (const k of this.etapy) this.zmien(k, 'czeka', ['czekaZadanie']);
+    this.wpis({ t: 'wersja', z, przed, byla: this.stan.obecna, ...(cofane && { cofniete: true }) }); this.pokaz({ faza: 'wolne', ma: null, poprawka: false, zrobione: ['planista', ...this.etapy], wersje, obecna: cofane ? cofane.byla ?? null : wersja });
+  }
 
   /** Nazwa nadana ręcznie wygrywa z tą, którą później wymyśli Planista. */
   nazwij(nazwa) { this.pokaz({ nazwa, wlasnaNazwa: true }); }
@@ -126,7 +139,7 @@ export class Zespol {
   /** Jeden krok sztafety. Zwraca następny krok albo null, gdy piłka jest po stronie użytkownika. */
   async wykonaj(krok) {
     const { rola } = krok;
-    if (rola !== 'planista' || this.zestaw) this.pokaz({ ma: rola, poprawka: !!krok.poprawka });
+    if (rola !== 'planista' || this.zestaw) this.pokaz({ ma: rola, poprawka: !!krok.poprawka, ...(ROLE[rola].narzedzia.includes('Write') && { obecna: null }) });
     const prompt = krok.wznowienie && this.sesje[rola] ? `The work was interrupted for a moment. Finish what you were doing.\n\nReminder:\n${krok.prompt}` : krok.prompt;
     let w = await this.tura(rola, prompt, krok);
     if (rola !== 'planista' && !w.oddane && !w.werdykt) w = await this.tura(rola, `You haven't handed in the work. Finish it and call "${rola === 'tester' ? 'werdykt' : 'oddaj'}".`, { ...krok, otwarto: w.otwarto });
@@ -171,7 +184,9 @@ export class Zespol {
       : dane.poprawka === 'sprawdz'
         ? `The work is back after fixes. ${z.opis}\nCheck that the reported problems are gone and that nothing else broke. Original conditions:\n${lista}`
         : `Task from: ${ROLE[od].nazwa}\nTitle: ${z.tytul}\n\n${z.opis}\n\n${lista ? `Done when:\n${lista}` : ''}${od !== 'planista' ? `\n\nOriginal task from the Planner:\n${this.zadanie.opis}` : ''}`;
-    return { rola: doKogo, prompt, ...dane };
+    // Bez wcześniejszej sesji agent nie wie, że projekt już istnieje.
+    const jest = od === 'planista' && !this.sesje[doKogo] && fs.existsSync(path.join(this.folder, 'index.html')) ? '\n\nThe project already exists in the folder. Read its files first and change only what the task asks for.' : '';
+    return { rola: doKogo, prompt: prompt + jest, ...dane };
   }
 
   /* ── jedna tura jednego agenta ── */
@@ -292,11 +307,14 @@ export class Zespol {
       }),
       tool('oglos_wynik', 'Tell the user that the work is ready.', {
         wiadomosc: z.string().describe('One or two sentences'), zrobione: lista, do_wiedzy: z.array(z.string()).max(4).describe('What is an example to replace or does not work. Empty list if nothing.'),
+        nastepne: z.array(z.string().max(70)).max(3).default([]).describe('Two or three ideas for a next change that fit exactly this project. Each is a short request in the words of the user, ready to send, for example "Add a page with my recipes". Empty list if something important still does not work.'),
       }, async a => {
         if (!krok.final) return blad('There is no result to announce yet.');
         w.wynik = a;
         const miniatura = await this.przegladarka.miniatura().catch(() => null);
-        this.wpis({ t: 'final', miniatura, kto: rola, tekst: a.wiadomosc, zrobione: a.zrobione, uwagi: a.do_wiedzy, podglad: this.stan.podglad }); return tekst('Announced. Stop now, write nothing.');
+        const { id } = this.wpis({ t: 'final', miniatura, kto: rola, tekst: a.wiadomosc, zrobione: a.zrobione, uwagi: a.do_wiedzy, nastepne: a.nastepne, podglad: this.stan.podglad });
+        const wersje = await this.zapiszWersje?.(id).catch(e => void this.log('nie zapisano wersji', e.message)); if (wersje) this.pokaz({ wersje, obecna: id });
+        return tekst('Announced. Stop now, write nothing.');
       }),
     ];
     if (rola === 'tester') return [

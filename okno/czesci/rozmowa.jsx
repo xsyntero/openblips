@@ -1,9 +1,9 @@
 // Środek: wspólna rozmowa zespołu.
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowRight, ArrowUp, Check, ChevronRight, CircleAlert, Clock, FolderOpen, Gamepad2, PaintRoller, Play, ShieldQuestion, Sprout, Square, Undo2 } from 'lucide-react';
-import { uzyj, napisz, odpowiedz, podglad, pliki, stopWznow, zaloguj, fokus } from '../dane.js';
-import { czynnosc, duza, godzina, lokal, T } from '../teksty.js';
-import { clsx, Imie, PIGULKA, Twarz, ZnakKroku } from './podstawy.jsx';
+import { ArrowDown, ArrowRight, ArrowUp, Check, ChevronRight, CircleAlert, Clock, FolderOpen, Gamepad2, History, ImagePlus, MousePointerClick, PaintRoller, Play, ShieldQuestion, Sprout, Square, Undo2, X } from 'lucide-react';
+import { uzyj, napisz, odpowiedz, podglad, pliki, stopWznow, zaloguj, fokus, dodajZdjecia, usunZdjecie, wrocDoWersji } from '../dane.js';
+import { czynnosc, duza, godzina, chwila, lokal, T } from '../teksty.js';
+import { clsx, Imie, PIGULKA, Podpowiedz, Twarz, ZnakKroku } from './podstawy.jsx';
 import { Watek } from './zespol.jsx';
 
 const doDolu = { fn: () => {} };
@@ -39,17 +39,28 @@ function Przekazanie({ w, stare }) {
 }
 const Kroki = ({ w }) => <details className="group ml-12 text-[13.5px]"><summary className="inline-flex max-w-full items-center gap-2 rounded-full py-1 text-cichy hover:text-tekst" onClick={() => doDolu.pusc?.()}><ChevronRight size={14} className="flex-none transition-transform group-open:rotate-90" /><span className="flex-none"><Imie k={w.kto} className="font-medium" />: {w.lista.length ? T.kroki(w.lista.length) : T.zaczyna}</span>{w.trwa && w.teraz && <span className="biezacy zywy truncate">{czynnosc(w.teraz)}</span>}</summary>
   <ul className="mt-1.5 mb-1 ml-1.5 grid gap-1.5 border-l-2 border-linia pl-4">{w.lista.map((x, i) => <li key={i} className="flex items-start gap-2.5"><ZnakKroku t={x} className="mt-[3px] flex-none text-cichy" />{duza(czynnosc(x, true))}</li>)}</ul></details>;
+const wstaw = t => { const p = document.getElementById('pole'); p.value = t; fokus(); };
 function Final({ w }) {
+  const ostatni = uzyj(s => s.stan.faza === 'wolne' && s.wpisy.at(-1)?.id === w.id), powrot = uzyj(s => s.stan.faza !== 'praca' && !!s.stan.wersje?.includes(w.id) && s.stan.obecna !== w.id);
   const obejrzyj = T.podglad[w.podglad] ?? (w.podglad || T.podglad.inne), [swiezo] = useState(() => swiezy(w)), [trwa, setTrwa] = useState(swiezo); useEffect(() => { if (trwa) { const t = setTimeout(() => setTrwa(false), 6000); return () => clearTimeout(t); } }, [trwa]);
   return <Wiad w={w} swietuje={trwa}><div className="final mt-2 overflow-hidden rounded-3xl bg-uniesione shadow-[inset_0_0_0_1px_var(--linia-mocna)]">{w.miniatura && <button type="button" className="block w-full overflow-hidden border-b border-linia" aria-label={obejrzyj} onClick={podglad}><img src={w.miniatura} alt={T.miniatura} className="aspect-[16/9] w-full object-cover object-top transition-transform duration-500 hover:scale-[1.02]" /></button>}
     <div className="p-5"><p className="text-[16.5px] leading-snug font-medium">{w.tekst}</p><Lista t={w.zrobione} ok />{w.uwagi?.length > 0 && <div className="mt-4 text-[13.5px] text-cichy"><b className="font-medium text-tekst">{T.wartoWiedziec}</b><Lista t={w.uwagi} /></div>}
-      <div className="mt-5 flex flex-wrap gap-2"><button type="button" className="guzik glowny" onClick={podglad}><Play size={15} fill="currentColor" />{obejrzyj}</button><button type="button" className="guzik" onClick={() => pliki()}><FolderOpen size={16} />{T.pokazPliki}</button></div></div></div></Wiad>;
+      <div className="mt-5 flex flex-wrap gap-2"><button type="button" className="guzik glowny" onClick={podglad}><Play size={15} fill="currentColor" />{obejrzyj}</button><button type="button" className="guzik" onClick={() => pliki()}><FolderOpen size={16} />{T.pokazPliki}</button>{powrot && <button type="button" className="wersja guzik" onClick={() => wrocDoWersji(w.id)}><History size={16} />{T.wrocDoWersji}</button>}</div></div></div>
+    {ostatni && w.nastepne?.length > 0 && <div className="nastepne mt-4"><p className="mb-2 text-[13.5px] text-cichy">{T.coDalej}</p><div className="flex flex-wrap gap-2">{w.nastepne.map(t => <button key={t} type="button" className={`${PIGULKA} text-left`} onClick={() => wstaw(t)}>{t}</button>)}</div></div>}</Wiad>;
+}
+/** Wiadomość użytkownika: wskazane miejsce, zdjęcia i tekst. */
+const Moja = ({ w }) => <>{w.cel !== undefined && <span className="mb-1 flex items-center gap-1.5 text-[13px] text-cichy"><MousePointerClick size={14} className="flex-none" />{T.wskazane(w.cel)}</span>}
+  {w.zdjecia?.length > 0 && <span className={clsx('flex flex-wrap justify-end gap-1.5', w.tekst && 'mb-2')}>{w.zdjecia.map(z => (z.mini ? <img key={z.plik} src={z.mini} alt={T.zdjecie} title={z.plik} className="size-24 rounded-xl object-cover" /> : <span key={z.plik} className="text-[13px] text-cichy">{z.plik}</span>))}</span>}{w.tekst}</>;
+function Powrot({ w }) {
+  const mozna = uzyj(s => s.stan.faza !== 'praca' && s.wpisy.at(-1)?.id === w.id && !!s.stan.wersje?.includes(w.przed));
+  return <><History size={14} className="mr-1.5 inline align-[-2px]" />{w.cofniete ? T.cofnietoPowrot : T.przywroconoWersje(chwila(w.z))}{mozna && <button type="button" className="cofnijWersje lacze ml-2" onClick={() => wrocDoWersji(w.przed)}>{T.cofnij}</button>}</>;
 }
 const Klopot = ({ Znak, tytul, children }) => <div className="blad flex gap-3.5 rounded-2xl bg-uniesione p-4 shadow-[inset_0_0_0_1px_var(--linia-mocna)]"><Znak size={20} className="mt-0.5 flex-none text-zle" /><div className="czytaj min-w-0"><b className="font-semibold">{tytul}</b><div className="text-cichy">{children}</div></div></div>;
 
 const opisBledu = w => { const b = T.blad[w.kod]; return typeof b === 'function' ? b(w.arg) : b ?? w.tekst; };
 const RYSUJ = {
-  ja: w => ['odemnie max-w-[82%] justify-self-end whitespace-pre-line czytaj rounded-[20px] rounded-br-md bg-moj px-4 py-2.5', w.tekst],
+  ja: w => ['odemnie max-w-[82%] justify-self-end whitespace-pre-line czytaj rounded-[20px] rounded-br-md bg-moj px-4 py-2.5', <Moja w={w} />],
+  wersja: w => ['wtracie justify-self-center text-center text-[13px] text-cichy', <Powrot w={w} />],
   info: w => ['wtracie justify-self-center text-center text-[13px] text-cichy text-balance', T.info[w.kod] ?? w.tekst],
   wiad: w => [RZAD, <Wiad w={w}><p className="whitespace-pre-line">{w.tekst.split(/\*\*(.+?)\*\*/).map((t, i) => (i % 2 ? <b key={i}>{t}</b> : t))}</p>{w.punkty?.length > 0 && <Lista t={w.punkty} ok={w.ok} zle={!w.ok} />}</Wiad>],
   kroki: w => ['kroki', <Kroki w={w} />],
@@ -67,14 +78,14 @@ const Wpis = memo(function Wpis({ w, stare }) { const [nowy] = useState(() => sw
 const POMYSLY = [Sprout, Gamepad2, PaintRoller];
 const Powitanie = () => { const role = uzyj(s => s.role); return <div className="pusto m-auto w-full max-w-[560px] px-6 pb-10 text-center"><div className="mb-6 flex justify-center gap-3">{Object.keys(role).map((k, i) => <Watek key={k} k={k} className="rounded-2xl transition-transform hover:-translate-y-1"><Twarz k={k} stan="skończył" size={i ? 46 : 54} className="align-bottom" /></Watek>)}</div>
   <h2 className="text-[30px] leading-[1.15] font-semibold tracking-[-.025em] text-balance">{T.powitanie}</h2><p className="mx-auto mt-3 max-w-[42ch] text-[15.5px] text-cichy text-pretty">{T.powitanieOpis}</p>
-  <div className="mt-7 flex flex-wrap justify-center gap-2">{POMYSLY.map((Z, i) => [Z, T.pomysly[i]]).map(([Z, t]) => <button key={t} type="button" className="guzik" onClick={() => { document.getElementById('pole').value = t; fokus(); }}><Z size={16} className="text-cichy" />{t}</button>)}</div></div>; };
+  <div className="mt-7 flex flex-wrap justify-center gap-2">{POMYSLY.map((Z, i) => [Z, T.pomysly[i]]).map(([Z, t]) => <button key={t} type="button" className="guzik" onClick={() => wstaw(t)}><Z size={16} className="text-cichy" />{t}</button>)}</div></div>; };
 
 function Pisze({ ostatni }) {
   const k = uzyj(s => s.mysli), s = uzyj(x => x.stan); if (!k || s.faza !== 'praca' || s.agenci[k]?.stan !== 'pracuje' || ostatni?.t === 'final' || (ostatni?.t === 'kroki' && ostatni.trwa)) return null;
   return <li className={`pisze ag-${k} ${RZAD} items-center`}><Twarz k={k} stan="pracuje" teraz={['mysli']} size={36} /><p className="flex items-center gap-2.5 text-cichy"><Imie k={k} />{k === 'planista' ? T.pisze : T.pracujeL}<span className="kropki"><i /><i /><i /></span></p></li>;
 }
 export function Rozmowa() {
-  const wpisy = uzyj(s => s.wpisy), aktywny = uzyj(s => s.aktywny), stan = uzyj(s => s.stan), lista = useRef(), tresc = useRef(), klei = useRef(true), [odklejone, setOdklejone] = useState(false);
+  const wpisy = uzyj(s => s.wpisy), aktywny = uzyj(s => s.aktywny), stan = uzyj(s => s.stan), lista = useRef(), tresc = useRef(), klei = useRef(true), [odklejone, setOdklejone] = useState(false), zdjecia = uzyj(s => s.zdjecia), wybor = useRef(), [nad, setNad] = useState(false);
   const przewin = useCallback(() => { if (klei.current && lista.current) lista.current.scrollTop = lista.current.scrollHeight; }, []);
   const sprawdz = useCallback(() => setTimeout(() => { const l = lista.current; if (!l) return; klei.current = l.scrollHeight - l.scrollTop - l.clientHeight < 60; setOdklejone(!klei.current); }, 60), []);
   const naDol = useCallback(() => { klei.current = true; setOdklejone(false); przewin(); }, [przewin]);
@@ -82,18 +93,24 @@ export function Rozmowa() {
   useLayoutEffect(naDol, [aktywny, naDol]);
   useEffect(() => { const o = new ResizeObserver(przewin); o.observe(tresc.current); o.observe(lista.current); return () => o.disconnect(); }, [przewin, aktywny]);
   const granica = wpisy.findLastIndex(w => w.t === 'przekazanie' || w.t === 'final'), stoi = ['stop', 'limit', 'blad'].includes(stan.faza), dziala = stan.faza === 'praca';
-  const wyslij = e => { e.preventDefault(); const p = document.getElementById('pole'), t = p.value.trim(); if (!t) return p.focus(); p.value = ''; naDol(); napisz(t); };
-  return <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+  const wyslij = e => { e.preventDefault(); const p = document.getElementById('pole'), t = p.value.trim(); if (!t && !zdjecia.length) return p.focus(); p.value = ''; naDol(); napisz(t); };
+  const maPliki = e => e.dataTransfer?.types.includes('Files');
+  return <main className="relative flex min-h-0 min-w-0 flex-1 flex-col" onDragOver={e => { if (maPliki(e)) { e.preventDefault(); setNad(true); } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setNad(false); }} onDrop={e => { if (!maPliki(e)) return; e.preventDefault(); setNad(false); dodajZdjecia([...e.dataTransfer.files]); }}>
+    {nad && <div id="upusc" className="pointer-events-none absolute inset-3 z-10 grid place-items-center rounded-3xl border-2 border-dashed border-linia-mocna bg-[color-mix(in_srgb,var(--okno)_95%,transparent)] text-[17px] font-semibold"><span className="flex items-center gap-2.5"><ImagePlus size={22} />{T.upusc}</span></div>}
     <div ref={lista} id="lista" role="log" aria-label={T.rozmowa} tabIndex={0} className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain outline-none" onWheel={sprawdz} onPointerUp={sprawdz} onKeyUp={sprawdz} onTouchEnd={sprawdz}>
       {aktywny === null && <Powitanie />}
       <ol ref={tresc} key={aktywny} className="wpisy mx-auto grid w-full max-w-[776px] gap-4 px-7 pt-5 pb-7 empty:p-0">{wpisy.map((w, i) => <Wpis key={w.id} w={w} stare={i < granica} />)}<Pisze ostatni={wpisy.at(-1)} /></ol>
     </div>
     <div className="relative px-7 pb-5"><div className="relative mx-auto max-w-[720px]">
       {odklejone && <button type="button" id="najnowsze" className="wjazd absolute -top-12 left-1/2 flex h-9 -translate-x-1/2 items-center gap-1.5 rounded-full bg-najwyzej px-4 text-[13.5px] font-medium shadow-[inset_0_0_0_1px_var(--linia-mocna),0_6px_20px_-6px_rgb(0_0_0/.4)]" onClick={naDol}><ArrowDown size={15} />{T.najnowsze}</button>}
-      <form id="formularz" onSubmit={wyslij} className="flex items-end gap-1.5 rounded-[26px] bg-uniesione p-[7px] pl-5 shadow-[inset_0_1px_0_var(--blask),inset_0_0_0_1px_var(--linia-mocna)] transition-shadow focus-within:shadow-[inset_0_0_0_1.5px_var(--cichy)]" onClick={e => { if (e.target === e.currentTarget) document.getElementById('pole').focus(); }}>
-        <textarea id="pole" rows={1} maxLength={4000} autoComplete="off" aria-label={T.wiadomosc} placeholder={aktywny ? T.napisz : T.naPrzyklad} className="my-[7px] max-h-40 min-w-0 flex-1 resize-none bg-transparent leading-6 outline-none placeholder:text-cichy" onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form.requestSubmit(); } }} />
+      <form id="formularz" onSubmit={wyslij} className="rounded-[26px] bg-uniesione p-[7px] shadow-[inset_0_1px_0_var(--blask),inset_0_0_0_1px_var(--linia-mocna)] transition-shadow focus-within:shadow-[inset_0_0_0_1.5px_var(--cichy)]" onClick={e => { if (e.target === e.currentTarget) document.getElementById('pole').focus(); }}>
+        {zdjecia.length > 0 && <ul id="zdjecia" className="flex flex-wrap gap-2 px-2 pt-1.5 pb-2">{zdjecia.map(z => <li key={z.id} className="relative"><img src={z.mini} alt={z.nazwa} className="size-16 rounded-xl object-cover shadow-[inset_0_0_0_1px_var(--linia)]" /><button type="button" aria-label={T.usunZdjecie(z.nazwa)} className="absolute -top-1.5 -right-1.5 grid size-6 place-items-center rounded-full bg-pelny text-na-pelnym" onClick={() => usunZdjecie(z.id)}><X size={13} strokeWidth={2.6} /></button></li>)}</ul>}
+        <div className="flex items-end gap-1.5">
+        <input ref={wybor} id="wyborZdjec" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp" multiple hidden onChange={e => { dodajZdjecia([...e.target.files]); e.target.value = ''; }} />
+        <Podpowiedz t={T.dodajZdjecia} side="top"><button type="button" id="dodajZdjecia" className="kolko mb-[3px]" aria-label={T.dodajZdjecia} onClick={() => wybor.current.click()}><ImagePlus size={18} /></button></Podpowiedz>
+        <textarea id="pole" rows={1} maxLength={4000} autoComplete="off" aria-label={T.wiadomosc} placeholder={aktywny ? T.napisz : T.naPrzyklad} className="my-[7px] max-h-40 min-w-0 flex-1 resize-none bg-transparent leading-6 outline-none placeholder:text-cichy" onPaste={e => { const p = [...e.clipboardData.files].filter(f => f.type.startsWith('image/')); if (p.length) { e.preventDefault(); dodajZdjecia(p); } }} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form.requestSubmit(); } }} />
         <button type="button" id="stop" hidden={!dziala && !stoi} className={clsx('guzik flex-none', stoi && 'glowny')} onClick={stopWznow}>{stoi ? <Play size={14} fill="currentColor" /> : <Square size={12} fill="currentColor" />}<span id="stopTekst">{stoi ? T.wznow : T.stop}</span></button>
         <button id="wyslij" aria-label={T.wyslij} className={clsx('grid size-[38px] flex-none place-items-center rounded-full transition-transform active:scale-95', stoi ? 'bg-dotyk text-tekst' : 'bg-pelny text-na-pelnym')}><ArrowUp size={19} strokeWidth={2.4} /></button>
-      </form></div></div>
+      </div></form></div></div>
   </main>;
 }

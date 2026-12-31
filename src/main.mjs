@@ -1,5 +1,5 @@
 // Główny proces: okno, foldery projektów i połączenie interfejsu z silnikiem zespołu.
-import { app, BrowserWindow, ipcMain, protocol, session, shell, nativeTheme, dialog } from 'electron';
+import { app, BrowserWindow, ipcMain, protocol, session, shell, nativeTheme, dialog, Notification } from 'electron';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs';
@@ -9,6 +9,10 @@ import { Zespol, wFolderze } from './zespol.mjs';
 import { Przegladarka } from './przegladarka.mjs';
 import { Magazyn } from './magazyn.mjs';
 import { Archiwum } from './archiwum.mjs';
+import { Wersje } from './wersje.mjs';
+import { wskaz, przerwijWskazywanie } from './wskaz.mjs';
+import { zapiszZdjecia } from './zdjecia.mjs';
+import { zapiszZip } from './zip.mjs';
 import { ROLE, MODELE } from './zestawy.mjs';
 import { JEZYKI } from './jezyki.mjs';
 import { pilnujAktualizacji } from './aktualizacje.mjs';
@@ -19,6 +23,7 @@ const osobno = process.argv.find(a => a.startsWith('--korzen='))?.slice(9), zain
 const KORZEN = osobno ?? (zainstalowana ? app.getPath('userData') : path.dirname(TU)), PROJEKTY = zainstalowana ? path.join(app.getPath('documents'), 'OpenBlips') : path.join(KORZEN, 'projekty');
 // Osobny profil okna, żeby wersja robocza i testy nie blokowały zainstalowanej aplikacji.
 if (osobno) app.setPath('userData', path.join(osobno, 'okno')); else if (!app.isPackaged) app.setPath('userData', path.join(app.getPath('appData'), 'OpenBlips-dev'));
+if (zainstalowana) app.setAppUserModelId('app.openblips.desktop');     // ten sam numer ma skrót z instalatora, bez niego Windows nie pokaże powiadomień
 const uruchomPlik = promisify(execFile);
 const RODZAJE = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.txt': 'text/plain; charset=utf-8' };
 const CSP = "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; form-action 'self'";
@@ -44,18 +49,18 @@ try { const d = path.join(KORZEN, 'dziennik.log'); if (fs.statSync(d).size > 2e6
 
 /* ── język: wybór użytkownika albo język Windowsa ── */
 const PLIK_USTAWIEN = path.join(KORZEN, 'ustawienia.json'), zArgumentu = process.argv.find(a => a.startsWith('--jezyk='))?.slice(8);
-let ustawienia = { jezyk: 'auto' }; try { ustawienia = { ...ustawienia, ...JSON.parse(fs.readFileSync(PLIK_USTAWIEN, 'utf8')) }; } catch {}
+let ustawienia = { jezyk: 'auto', powiadomienia: true }; try { ustawienia = { ...ustawienia, ...JSON.parse(fs.readFileSync(PLIK_USTAWIEN, 'utf8')) }; } catch {}
 if (zArgumentu) ustawienia.jezyk = zArgumentu;
 const jezyk = () => (JEZYKI[ustawienia.jezyk] ? ustawienia.jezyk : /^pl\b/i.test(app.getPreferredSystemLanguages()[0] ?? '') ? 'pl' : 'en'), T = () => JEZYKI[jezyk()];
 /** Zapis dat i godzin. Angielski bierze zwyczaje z Windowsa (AM/PM albo 24 godziny). */
 const oJezyku = () => ({ wybor: JEZYKI[ustawienia.jezyk] ? ustawienia.jezyk : 'auto', jezyk: jezyk(), lokal: jezyk() === 'pl' ? 'pl-PL' : /^en\b/i.test(app.getSystemLocale()) ? app.getSystemLocale() : 'en-GB' });
-function zmienJezyk(j) {
-  ustawienia.jezyk = JEZYKI[j] ? j : 'auto';
+function zapiszUstawienia() {
   try { fs.writeFileSync(`${PLIK_USTAWIEN}.nowy`, JSON.stringify(ustawienia)); fs.renameSync(`${PLIK_USTAWIEN}.nowy`, PLIK_USTAWIEN); } catch (e) { dziennik('nie zapisano ustawień', e.message); }
-  return oJezyku();
 }
+function zmienJezyk(j) { ustawienia.jezyk = JEZYKI[j] ? j : 'auto'; zapiszUstawienia(); return oJezyku(); }
 const magazyn = new Magazyn(path.join(KORZEN, 'rozmowy'), dziennik);
 const archiwum = new Archiwum(zainstalowana ? path.join(PROJEKTY, '_archive') : path.join(KORZEN, '_archiwum', 'projekty'));
+const wersje = new Wersje(zainstalowana ? path.join(PROJEKTY, '_versions') : path.join(KORZEN, 'wersje'));
 const projekty = new Map();    // id → { zespol, przegladarka, adres }; zespoły pracują niezależnie od tego, który projekt widać
 
 /** Szuka oficjalnego Claude Code i pyta je o logowanie. Aplikacja nie dotyka danych logowania. */
@@ -80,20 +85,35 @@ function wiersz(id) {
   const { stan, zmieniono } = projekty.get(id).zespol, kto = Object.keys(stan.agenci).find(k => ['pracuje', 'pyta'].includes(stan.agenci[k].stan));
   return { id, nazwa: stan.nazwa || stan.tytul, faza: stan.faza, kto: stan.faza === 'praca' ? kto ?? 'planista' : null, pyta: stan.faza === 'praca' && stan.agenci[kto]?.stan === 'pyta', sklad: stan.sklad, gotowy: stan.sklad.length > 1 && stan.sklad.every(k => stan.zrobione.includes(k)), zmieniono };
 }
+/** Powiadomienie Windows, gdy zespół skończył albo o coś pyta, a okno jest schowane. */
+function powiadom(id) {
+  if (!ustawienia.powiadomienia || !okno || okno.isDestroyed() || (okno.isFocused() && !UKRYTE)) return;
+  const { stan, wpisy } = projekty.get(id).zespol, w = wiersz(id), ost = wpisy.findLast(x => !['info', 'kroki'].includes(x.t));
+  const body = w.pyta ? T().powPyta : stan.faza === 'limit' ? T().limitTytul : stan.faza === 'blad' ? T().przerwaneTytul : ost?.t === 'final' ? T().powGotowe : T().powOdpowiedz;
+  dziennik('powiadomienie', id, body); if (UKRYTE) return;
+  okno.flashFrame(true); if (!Notification.isSupported()) return;
+  const n = new Notification({ title: w.nazwa, body }); powiadomienia.add(n);
+  n.on('click', () => { powiadomienia.delete(n); if (!okno || okno.isDestroyed()) return; if (okno.isMinimized()) okno.restore(); okno.show(); okno.focus(); okno.webContents.send('zdarzenie', 'pokaz', null, id); }); n.on('close', () => powiadomienia.delete(n)); n.show();
+}
+const powiadomienia = new Set();     // bez tego system sprząta powiadomienie, zanim ktoś w nie kliknie
 function dodajProjekt(id, tytul, dane) {
   const folder = path.join(PROJEKTY, id), host = `p-${id}`, adres = `projekt://${host}/`; foldery.set(host, folder);
   const przegladarka = new Przegladarka({ adres, obsluz });
+  let byl = null;
   const wyslij = (typ, d) => {
     if (zamykanie || !projekty.has(id)) return;
     if (okno && !okno.isDestroyed()) { okno.webContents.send('zdarzenie', typ, d, id); if (typ === 'stan') okno.webContents.send('zdarzenie', 'projekt', wiersz(id), id); }
     if (typ !== 'mysli') magazyn.zapisz(id, () => zespol.zapis());
-    if (typ === 'stan' && d.faza !== 'praca') przegladarka.zamknij();
+    if (typ !== 'stan') return;
+    if (d.faza !== 'praca') przegladarka.zamknij();
+    const { pyta, faza } = wiersz(id), warto = (pyta && !byl?.pyta) || (byl?.faza === 'praca' && !['praca', 'stop'].includes(faza)); byl = { pyta, faza }; if (warto) powiadom(id);
   };
-  const zespol = new Zespol({ folder, claude: () => claude, przegladarka, wyslij, tytul, jezykAplikacji: () => T().dlaAgentow, log: (...t) => dziennik(`[${id}]`, ...t) });
+  const zespol = new Zespol({ folder, claude: () => claude, przegladarka, wyslij, tytul, jezykAplikacji: () => T().dlaAgentow, zapiszWersje: async nr => { await wersje.zapisz(id, nr, folder); return wersje.lista(id); }, log: (...t) => dziennik(`[${id}]`, ...t) });
   if (dane) zespol.odtworz(dane);
+  zespol.stan.wersje = wersje.lista(id);
   projekty.set(id, { zespol, przegladarka, adres });
 }
-function wolneId(slowo) { let id = slowo, n = 1; while (fs.existsSync(path.join(PROJEKTY, id)) || magazyn.jest(id)) id = `${slowo}-${++n}`; return id; }
+function wolneId(slowo) { let id = slowo, n = 1; while (fs.existsSync(path.join(PROJEKTY, id)) || magazyn.jest(id) || wersje.jest(id)) id = `${slowo}-${++n}`; return id; }
 const wTrakcieUsuwania = new Set();
 async function usunProjekt(id) {
   const p = projekty.get(id); if (!p || wTrakcieUsuwania.has(id)) return { ok: false };
@@ -101,7 +121,7 @@ async function usunProjekt(id) {
   try {
     p.zespol.stop(); await p.zespol.koniec; p.przegladarka.zamknij();
     magazyn.zapisz(id, () => p.zespol.zapis()); magazyn.teraz(id);
-    const nazwa = await archiwum.schowaj(id, p.zespol.folder, magazyn.plik(id));
+    const nazwa = await archiwum.schowaj(id, p.zespol.folder, magazyn.plik(id), wersje.gdzie(id));
     projekty.delete(id); dziennik('do archiwum', nazwa);
     return { ok: true, archiwum: nazwa };
   } catch (e) { dziennik('nie usunięto', id, e.message); return { ok: false, powod: 'zajete' }; }
@@ -110,8 +130,30 @@ async function usunProjekt(id) {
 async function cofnijUsuniecie(nazwa) {
   const stare = archiwum.id(nazwa); if (!stare) return null;
   const id = wolneId(stare);
-  try { await archiwum.przywroc(nazwa, path.join(PROJEKTY, id), magazyn.plik(id)); } catch (e) { dziennik('nie przywrócono', nazwa, e.message); return null; }
+  try { await archiwum.przywroc(nazwa, path.join(PROJEKTY, id), magazyn.plik(id), wersje.gdzie(id)); } catch (e) { dziennik('nie przywrócono', nazwa, e.message); return null; }
   dodajProjekt(id, '', JSON.parse(fs.readFileSync(magazyn.plik(id), 'utf8'))); return wiersz(id);
+}
+/** Wraca do wersji z karty wyniku. Stan sprzed powrotu zostaje, więc „Cofnij" działa tak samo. */
+async function wrocDoWersji(id, nr) {
+  const p = projekty.get(id); if (!p || p.zespol.stan.faza === 'praca' || wTrakcieUsuwania.has(id)) return { ok: false };
+  wTrakcieUsuwania.add(id);     // w tym czasie nikt inny nie rusza projektu
+  try {
+    p.przegladarka.zamknij(); const skad = p.zespol.wpisy.find(w => w.id === nr || w.przed === nr), przed = await wersje.przywroc(id, nr, p.zespol.folder);
+    p.zespol.poPowrocie({ wersja: nr, z: skad?.czas ?? Date.now(), przed, wersje: wersje.lista(id) }); return { ok: true };
+  } catch (e) { dziennik('nie przywrócono wersji', id, nr, e.message); return { ok: false }; }
+  finally { wTrakcieUsuwania.delete(id); }
+}
+/** Pyta, gdzie zapisać, i pokazuje gotowy plik w folderze. */
+async function zip(id) {
+  const p = projekty.get(id), nazwa = wiersz(id).nazwa.replace(/[<>:"/\\|?*\x00-\x1f]+/g, ' ').trim() || id;
+  const { canceled, filePath } = await dialog.showSaveDialog(okno, { defaultPath: path.join(app.getPath('downloads'), `${nazwa}.zip`), filters: [{ name: 'ZIP', extensions: ['zip'] }] });
+  if (canceled || !filePath) return null;
+  try { await zapiszZip(p.zespol.folder, filePath); shell.showItemInFolder(filePath); return true; } catch (e) { dziennik('nie zapisano ZIP', id, e.message); return false; }
+}
+/** Projekt ze starszej aplikacji nie ma zapisanych wersji. Zapisujemy go przed pierwszą zmianą, żeby było do czego wrócić. */
+async function zapiszStary(id) {
+  const { stan, wpisy, folder } = projekty.get(id).zespol, ost = wpisy.findLast(w => w.t === 'final'); if (!ost || stan.faza !== 'wolne' || wersje.jest(id)) return;
+  try { await wersje.zapisz(id, ost.id, folder); stan.wersje = wersje.lista(id); stan.obecna = ost.id; } catch (e) { dziennik('nie zapisano wersji', id, e.message); }
 }
 function nowyProjekt(prosba) {
   const slowo = prosba.toLowerCase().replaceAll('ł', 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').split('-').filter(x => x.length > 2).slice(0, 4).join('-').slice(0, 60) || 'project';
@@ -134,6 +176,7 @@ app.whenReady().then(() => {
     titleBarStyle: 'hidden', titleBarOverlay: BELKA(),
     webPreferences: { preload: path.join(TU, 'okno', 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: !UKRYTE },
   });
+  okno.on('focus', () => okno.flashFrame(false));
   okno.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   okno.webContents.on('will-navigate', e => { if (e.url !== okno.webContents.getURL()) e.preventDefault(); });     // wolno tylko wczytać to samo okno jeszcze raz
   okno.on('close', e => {
@@ -152,10 +195,17 @@ app.whenReady().then(() => {
 
   const z = id => (wTrakcieUsuwania.has(String(id)) ? null : projekty.get(String(id))), tresc = t => String(t).trim().slice(0, 4000);
   const obsluga = {
-    start: async () => ({ claude: await sprawdzClaude(), modele: Object.fromEntries(Object.entries(ROLE).map(([k, r]) => [k, MODELE[r.model]])), jezyk: oJezyku(), wersja: app.getVersion(), projekty: [...projekty.keys()].map(wiersz), nowaWersja }),
-    utworz: t => (tresc(t) ? nowyProjekt(tresc(t)) : null),
+    start: async () => ({ claude: await sprawdzClaude(), modele: Object.fromEntries(Object.entries(ROLE).map(([k, r]) => [k, MODELE[r.model]])), jezyk: oJezyku(), powiadomienia: ustawienia.powiadomienia, wersja: app.getVersion(), projekty: [...projekty.keys()].map(wiersz), nowaWersja }),
+    utworz: t => nowyProjekt(tresc(t) || T().nowyProjekt),
     otworz: id => { const p = z(id); return p ? { stan: p.zespol.stan, wpisy: p.zespol.wpisy, mysli: p.zespol.mysli } : null; },
-    napisz: (id, t) => { if (tresc(t)) z(id)?.zespol.napisz(tresc(t)); },
+    napisz: async (id, t, d) => {
+      if (z(id)) await zapiszStary(String(id)); const p = z(id); if (!p) return; const zdjecia = zapiszZdjecia(p.zespol.folder, d?.zdjecia), cel = typeof d?.cel?.opis === 'string' ? { nazwa: String(d.cel.nazwa).slice(0, 40), opis: d.cel.opis.slice(0, 500) } : null;
+      if (tresc(t) || zdjecia.length) p.zespol.napisz(tresc(t), { zdjecia, cel });
+    },
+    wskaz: id => (z(id) ? wskaz(okno, z(id).adres) : null), nieWskazuj: id => { if (z(id)) przerwijWskazywanie(okno, z(id).adres); },
+    wersja: (id, nr) => wrocDoWersji(String(id), String(nr)),
+    zip: id => (z(id) ? zip(String(id)) : null),
+    powiadomienia: v => { ustawienia.powiadomienia = v === true; zapiszUstawienia(); return ustawienia.powiadomienia; },
     odpowiedz: (id, w, odp) => z(id)?.zespol.odpowiedz(String(w), odp) ?? false,
     stop: id => { z(id)?.zespol.stop(); },
     wznow: id => { z(id)?.zespol.wznow(); },

@@ -32,15 +32,26 @@ New versions download on their own. The app tells you when one is ready.
 - **Games:** small games that run in the browser
 - **Other things** that work in a browser, such as calculators. There is no dedicated team for these yet, so results can be weaker.
 
-![The finished bakery website, opened inside OpenBlips](images/website.png)
+![A finished website about plants, opened inside OpenBlips](images/website.png)
 
 ![Snail Mail, a small game made from one sentence](images/game.png)
+
+## Changing things later
+
+- **Click what you want to change.** Open the preview, choose **Show what to change**, click a heading or a picture and write what should be different.
+- **Use your own photos.** Drop them into the conversation. OpenBlips makes them smaller and removes hidden details such as the place where they were taken.
+- **Go back.** Every finished version is kept, up to the last 15. If you don't like a change, return to an earlier version, and undo that too.
+- **Not sure what's next?** The Planner suggests a few next steps for your project.
+- **Do something else meanwhile.** Windows tells you when the team is done or has a question.
+- **Save it as a ZIP** to send it to someone or put it online.
+
+![Clicking the heading of the website to change it](images/point.png)
 
 ## Your files
 
 Projects are ordinary files in `Documents\OpenBlips`. Agents work freely inside the project folder and ask you before touching anything outside it. Deleted projects go to an archive, and you can restore them.
 
-OpenBlips has no account and no analytics of its own. Your messages and project files go to Anthropic through Claude Code, and the app checks GitHub for new versions.
+OpenBlips has no account and no analytics of its own. Your messages, photos and project files go to Anthropic through Claude Code, and the app checks GitHub for new versions.
 
 ## Good to know
 
@@ -86,6 +97,8 @@ OpenBlips to mały zespół agentów AI, który buduje z Tobą strony i gry na T
 **[Pobierz OpenBlips na Windowsa](https://github.com/xsyntero/openblips/releases/latest)** (za darmo do użytku niekomercyjnego)
 
 Potrzebujesz Windowsa 10 lub 11, zainstalowanego [Claude Code](https://claude.com/claude-code) i subskrypcji Claude, która go obejmuje. Praca zespołu zużywa Twoje własne limity.
+
+W podglądzie klikniesz to, co chcesz zmienić, i napiszesz, jak ma wyglądać. Możesz dodać własne zdjęcia, wrócić do wcześniejszej wersji i zapisać projekt jako ZIP.
 
 Przy instalacji Windows może pokazać ostrzeżenie, bo instalator nie jest jeszcze podpisany. Wybierz **Więcej informacji**, potem **Uruchom mimo to**. Aplikacja sama włącza polski, gdy Windows jest po polsku. Język zmienisz w ustawieniach.
 

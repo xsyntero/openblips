@@ -5,6 +5,8 @@ export let T = JEZYKI.en, lokal = 'en-GB';
 export function ustawJezyk({ jezyk, lokal: l }) { T = JEZYKI[jezyk]; lokal = l; document.documentElement.lang = jezyk; }
 
 export const godzina = t => new Date(t).toLocaleTimeString(lokal, { hour: 'numeric', minute: '2-digit' });
+/** Dzień i godzina, gdy sama data nie wystarczy. */
+export const chwila = t => { const k = kiedy(t), g = godzina(t); return k === g ? g : `${k}, ${g}`; };
 export const kiedy = t => { const d = new Date(t), dni = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return dni <= 0 ? godzina(t) : dni === 1 ? T.wczoraj : d.toLocaleDateString(lokal, { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }); };
 export const duza = t => (t ? t[0].toUpperCase() + t.slice(1) : t);
 export const dlugo = ms => { const x = Math.max(0, Math.round(ms / 1000)); return x < 60 ? `${x} s` : `${Math.floor(x / 60)} min ${x % 60} s`; };
