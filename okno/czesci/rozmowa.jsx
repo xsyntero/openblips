@@ -1,6 +1,6 @@
 // Środek: wspólna rozmowa zespołu.
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowRight, ArrowUp, Check, ChevronRight, CircleAlert, Clock, Coffee, FolderOpen, Gamepad2, PaintRoller, Play, ShieldQuestion, Square, Undo2 } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, Check, ChevronRight, CircleAlert, Clock, FolderOpen, Gamepad2, PaintRoller, Play, ShieldQuestion, Sprout, Square, Undo2 } from 'lucide-react';
 import { uzyj, napisz, odpowiedz, podglad, pliki, stopWznow, zaloguj, fokus } from '../dane.js';
 import { czynnosc, duza, godzina, lokal, T } from '../teksty.js';
 import { clsx, Imie, PIGULKA, Twarz, ZnakKroku } from './podstawy.jsx';
@@ -64,7 +64,7 @@ const RYSUJ = {
 };
 const Wpis = memo(function Wpis({ w, stare }) { const [nowy] = useState(() => swiezy(w)), [kl, tresc] = RYSUJ[w.t](w, stare); return <li data-id={w.id} data-t={w.t} className={clsx(kl, nowy && 'wjazd')}>{tresc}</li>; });
 
-const POMYSLY = [Coffee, Gamepad2, PaintRoller];
+const POMYSLY = [Sprout, Gamepad2, PaintRoller];
 const Powitanie = () => { const role = uzyj(s => s.role); return <div className="pusto m-auto w-full max-w-[560px] px-6 pb-10 text-center"><div className="mb-6 flex justify-center gap-3">{Object.keys(role).map((k, i) => <Watek key={k} k={k} className="rounded-2xl transition-transform hover:-translate-y-1"><Twarz k={k} stan="skończył" size={i ? 46 : 54} className="align-bottom" /></Watek>)}</div>
   <h2 className="text-[30px] leading-[1.15] font-semibold tracking-[-.025em] text-balance">{T.powitanie}</h2><p className="mx-auto mt-3 max-w-[42ch] text-[15.5px] text-cichy text-pretty">{T.powitanieOpis}</p>
   <div className="mt-7 flex flex-wrap justify-center gap-2">{POMYSLY.map((Z, i) => [Z, T.pomysly[i]]).map(([Z, t]) => <button key={t} type="button" className="guzik" onClick={() => { document.getElementById('pole').value = t; fokus(); }}><Z size={16} className="text-cichy" />{t}</button>)}</div></div>; };
