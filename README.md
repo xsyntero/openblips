@@ -1,121 +1,236 @@
-<img src="images/icon.png" width="96" alt="">
+<div align="center">
+
+<img src="images/hero.svg" width="640" alt="Five small robots pass a sheet of paper from one to the next">
 
 # OpenBlips
 
-A small team of AI agents that builds websites and games with you, on your own computer.
+**A team of AI agents that builds websites and games with you, on your own computer.**
 
-You write what you want. A Planner asks two or three questions, picks the team and hands out the work. You see who is working, what they pass to each other and what the Tester sends back. No terminal, no code to read.
+You write one sentence. The agents ask, plan, build, polish and test, and you watch them hand the work to each other.
 
-**[Download OpenBlips for Windows](https://github.com/xsyntero/openblips/releases/latest)** (free for noncommercial use)
+<a href="https://github.com/xsyntero/openblips/releases/latest"><img src="images/download.svg" height="52" alt="Download for Windows"></a>
+
+[![Latest release](https://img.shields.io/github/v/release/xsyntero/openblips?label=release&color=f2a93b)](https://github.com/xsyntero/openblips/releases/latest)
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-4a90e2)
+[![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial-2fb67c)](LICENSE.md)
+
+[How it works](#how-it-works) · [The team](#meet-the-team) · [Install](#install) · [Privacy](#what-agents-can-touch-and-what-leaves-your-computer) · [Questions](#questions) · [Run from source](#run-it-from-source) · [Po polsku](README.pl.md)
+
+</div>
+
+![A recording of OpenBlips: one sentence turns into a finished cat fishing game while the agents pass the work along](images/demo.webp)
+
+<p align="center"><sub>A real run, sped up: 10 minutes of work shown in 40 seconds.</sub></p>
+
+OpenBlips is made for people who have an idea and don't write code. There is no terminal, no settings to fill in first and nothing technical to answer. It runs on the Claude subscription you already have, through the official [Claude Code](https://claude.com/claude-code) on your computer.
+
+## Why a team and not one chat
+
+- **You see who does what.** Every agent has a face, a job and a status. When one finishes, they pass a written task to the next, and you can read it.
+- **Somebody checks the work.** The Tester opens the project in a real browser, clicks, types and plays, at computer and phone size. Problems go back to be fixed before you get the result.
+- **Each agent gets the right model.** Stronger Claude models build, a lighter one tests. You can change that for every agent.
+- **You get ordinary files.** HTML, CSS and JavaScript in a folder on your computer. They open without OpenBlips and without internet.
+
+## How it works
+
+```mermaid
+flowchart LR
+    You([You]) -->|one sentence| Planner
+    Planner -->|a few questions| You
+    Planner -->|task| Maker[Builder or Coder]
+    Maker --> Artist
+    Artist --> Tester
+    Tester -->|things to fix| Maker
+    Tester -->|approved| Result([Finished project])
+    Result -->|what to change| Planner
+```
+
+1. **Write what you want.** "A website about my plants" is enough. You can add up to 8 of your own photos.
+2. **Answer a few questions.** The Planner asks about the mood, who it's for and what matters most, with ready answers to click. Not sure? Pick **Choose for me**.
+3. **Accept the team.** The Planner suggests who should work on this project. Start right away, or change the line-up.
+4. **Watch the work move.** Each handoff appears in the conversation with the task and a list of what must be true when it's done.
+5. **Get a tested result.** The Tester goes through that list. If something is still broken after two rounds of fixes, the Planner tells you what doesn't work instead of hiding it.
 
 ![The Planner has handed the task to the Builder, and the team panel shows who is working](images/team.png)
 
-## What you need
+The result comes with a list of what was checked and what the team couldn't check:
 
-- Windows 10 or 11, 64-bit
-- [Claude Code](https://claude.com/claude-code), installed and signed in
-- A Claude subscription that includes Claude Code
+![The finished cat fishing game: a list of checked points, things that are good to know and ideas for what to do next](images/result.webp)
 
-OpenBlips runs the official Claude Code already on your computer, under your own account. It does not ask for your password, and the work counts towards your own Claude limits.
+## Meet the team
 
-## Install
+| | Agent | What they do | Model |
+|:-:|---|---|---|
+| <img src="images/team/planner.svg" width="56" alt=""> | **Planner** | Talks with you, makes the plan and hands out tasks. The only one who asks you questions. | Claude Opus |
+| <img src="images/team/builder.svg" width="56" alt=""> | **Builder** | Builds websites and everything that isn't a game. | Claude Opus |
+| <img src="images/team/coder.svg" width="56" alt=""> | **Coder** | Writes games: rules, controls and levels. | Claude Opus |
+| <img src="images/team/artist.svg" width="56" alt=""> | **Artist** | Looks at the project on screen and improves colors, drawings and animations. | Claude Opus |
+| <img src="images/team/tester.svg" width="56" alt=""> | **Tester** | Uses the project like a regular person and sends problems back. | Claude Sonnet |
 
-1. Open the [latest release](https://github.com/xsyntero/openblips/releases/latest) and download the `OpenBlips-Setup` file.
-2. Run it. Windows may show "Windows protected your PC", because the installer is not signed yet. Choose **More info**, then **Run anyway**.
-3. The first start shows how the team works and checks Claude Code. If it is missing or signed out, the app walks you through it.
-4. Write what you want to build.
+The team depends on the project:
 
-New versions download on their own. When one is ready, choose **Update**: the window stays where it is, the agents pass a package along for a moment, and you are back in the same project with your unsent text in place. If the team is working, the update waits until it finishes.
+| You ask for | Who works on it |
+|---|---|
+| A website | Planner, Builder, Tester. You can add the Artist. |
+| A game | Planner, Coder, Artist, Tester |
+| Something else for the browser, such as a calculator or a quiz | Planner, Builder, Tester. This is a general team, so results can be weaker. |
 
-## What it can make
+### Make it your own
 
-- **Websites:** a page for a hobby, a club, an event
-- **Games:** small games that run in the browser
-- **Other things** that work in a browser, such as calculators. There is no dedicated team for these yet, so results can be weaker.
+The recommended team works without any setup. When you want more, open **Settings**, then **Team**:
 
-![A finished website about plants, opened inside OpenBlips](images/website.png)
-
-![Snail Mail, a small game made from one sentence](images/game.png)
-
-## Changing things later
-
-- **Click what you want to change.** Open the preview, choose **Show what to change**, click a heading or a picture and write what should be different.
-- **Use your own photos.** Drop them into the conversation. OpenBlips makes them smaller and removes hidden details such as the place where they were taken.
-- **Go back.** Every finished version is kept, up to the last 15. If you don't like a change, return to an earlier version, and undo that too.
-- **Not sure what's next?** The Planner suggests a few next steps for your project.
-- **Do something else meanwhile.** Windows tells you when the team is done or has a question.
-- **Save it as a ZIP** to send it to someone or put it online.
-
-![Clicking the heading of the website to change it](images/point.png)
-
-## Your own team
-
-The recommended team works right away, so you don't have to set anything up. When you want to change it, open **Settings**, then **Team**:
-
-- **Edit an agent.** Give them a name, a color and a head, choose the Claude model and how long they think.
-- **Lasting instructions.** Write something once, such as "add my signature at the bottom of every page", and the agent remembers it in every project.
-- **Add your own agent.** Up to six, for example someone who only looks after the texts.
-- **Restore recommended** brings the original agent back.
-
-Settings also have text size, light and dark theme, sounds, and how much of your Claude limit is left.
+- **Change an agent:** name, color, head, Claude model and how long they think.
+- **Give lasting instructions**, such as "add my signature at the bottom of every page". The agent gets them in every project.
+- **Add up to six agents of your own.** Describe the job in everyday words. There are examples to start from: an Editor, a Sound designer and a Translator.
+- **Choose how thoroughly the team works:** Light, Recommended or Thorough.
 
 ![Editing an agent: name, color, head, lasting instructions and model](images/agent.png)
 
-## Your files
+## What you can make
 
-Projects are ordinary files in `Documents\OpenBlips`. Agents work freely inside the project folder and ask you before touching anything outside it. Deleted projects go to an archive, and you can restore them.
+<table>
+<tr>
+<td width="50%"><img src="images/website.png" alt="A finished website about plants, opened inside OpenBlips"></td>
+<td width="50%"><img src="images/game.png" alt="Snail Mail, a small browser game made from one sentence"></td>
+</tr>
+<tr>
+<td><b>Websites</b> for a hobby, a club, an event, a family recipe book</td>
+<td><b>Games</b> that run in the browser, with a keyboard or by touch</td>
+</tr>
+</table>
 
-OpenBlips has no account and no analytics of its own. Your messages, photos and project files go to Anthropic through Claude Code, and the app checks GitHub for new versions.
+Good first ideas: *a quiz about planets for kids*, *a gallery of my mountain photos*, *a game about dodging meteors*, *a study timer with breaks*.
 
-## Good to know
+What it doesn't make yet: online shops, user accounts, anything that needs a server or a database, and mobile apps.
 
-This is an early version. Something may not work, so please [report it](https://github.com/xsyntero/openblips/issues).
+## After the first version
 
-OpenBlips is an independent project. It is not made, endorsed or supported by Anthropic. Claude is a trademark of Anthropic.
+- **Click what you want to change.** In the preview, choose **Show what to change**, click a heading or a picture and write what should be different.
+- **Go back.** Every finished version is kept, up to the last 15. You can return to an earlier one, and undo that too.
+- **See it as a phone.** Switch the preview between computer and phone width.
+- **Ask what's next.** The Planner suggests a few next steps for your project.
+- **Do something else meanwhile.** Windows tells you when the team is done or has a question.
+- **Take it with you.** Save the project as a ZIP to send it to someone or put it on any web hosting.
 
-## License
+![Clicking the heading of the website to change it](images/point.png)
 
-The source code is public under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). You can use, change and share OpenBlips for free for noncommercial purposes, such as hobby projects, learning, schools and charities. This is not an open source license, because it does not allow commercial use.
+## Install
 
-Want to use OpenBlips at work or for your business? You need a separate license. [Open an issue](https://github.com/xsyntero/openblips/issues) and ask. Please don't put private details there.
+You need:
 
-Fonts, icons and libraries from other authors keep their own licenses, listed in [NOTICE.md](NOTICE.md).
+- Windows 10 or 11, 64-bit
+- A paid Claude plan that includes Claude Code, such as Pro or Max
+- [Claude Code](https://claude.com/claude-code). If you don't have it, OpenBlips opens the official installer for you.
+
+Then:
+
+1. Open the [latest release](https://github.com/xsyntero/openblips/releases/latest) and download the `OpenBlips-Setup` file.
+2. Run it. Windows may show "Windows protected your PC", because the installer isn't signed yet. Choose **More info**, then **Run anyway**.
+3. On the first start the app introduces the team and checks that Claude is connected.
+4. Write what you want to build.
+
+**Updates** download on their own. When one is ready, choose **Update**. The window stays on screen, and you come back to the same project with your unsent text in place. If the team is working, the update waits.
+
+## What agents can touch and what leaves your computer
+
+| | What happens |
+|---|---|
+| **Files in the project folder** | Agents read and change them freely. |
+| **Files anywhere else** | An agent has to ask, and you choose **Allow** or **Don't allow**. |
+| **Commands and programs** | Agents have no tool for running them. |
+| **Your Claude account** | You sign in through Claude Code. OpenBlips never sees your password. |
+| **Sent to Anthropic** | Your messages, photos and project files, through Claude Code, under your own account. |
+| **Sent to GitHub** | A check for new versions of the app, and the download. |
+| **Sent to us** | Nothing. OpenBlips has no account, no server and no analytics of its own. |
+
+Projects live in `Documents\OpenBlips`. Photos you add are made smaller, and hidden details such as the place where they were taken are removed. Deleted projects go to an archive, and you can restore them.
+
+## Questions
+
+<details>
+<summary><b>Is it free?</b></summary>
+<br>
+The app is free for noncommercial use. You pay Anthropic for your Claude plan, as you do now.
+</details>
+
+<details>
+<summary><b>How long does it take?</b></summary>
+<br>
+The game in the recording above took 10 minutes. The website about plants took about 6 minutes of the team's work. Bigger requests and rounds of fixes take longer.
+</details>
+
+<details>
+<summary><b>How much of my Claude limit does a project use?</b></summary>
+<br>
+It depends on the project and your plan. Several agents work on each one, so it takes more than a single chat. You can see how much of your limit is used in <b>Settings</b>, then <b>Claude</b>. To use less, set the team to <b>Light</b> or leave out the Artist.
+</details>
+
+<details>
+<summary><b>What happens when I reach the limit in the middle of work?</b></summary>
+<br>
+The team pauses and the app shows when the limit resets. Your work is saved. Click <b>Resume</b> then, and the team finishes. The same goes for closing the app.
+</details>
+
+<details>
+<summary><b>How do I put my website online?</b></summary>
+<br>
+OpenBlips doesn't publish websites. Save the project as a ZIP and upload the files to any hosting that accepts ordinary HTML pages.
+</details>
+
+<details>
+<summary><b>Does it work on a Mac or Linux?</b></summary>
+<br>
+Not now. Only Windows is supported.
+</details>
+
+<details>
+<summary><b>Can I use ChatGPT, Gemini or a local model?</b></summary>
+<br>
+No. This version works only with Claude.
+</details>
+
+<details>
+<summary><b>Which languages does it speak?</b></summary>
+<br>
+The app is in English and Polish. The agents reply in the language you write to them in.
+</details>
 
 ## Run it from source
 
 You need Windows, [Node.js](https://nodejs.org) and Claude Code.
 
 ```
+git clone https://github.com/xsyntero/openblips.git
+cd openblips
 npm install --include=optional
 npm run okno
 npm start
 ```
 
-The first start downloads Electron. `npm run okno` builds the window, and `npm run instalator` builds the installer. Names and comments in the code are in Polish. The agents' instructions, in `src/zestawy.mjs`, are in English.
+The first start downloads Electron. `npm run okno` builds the window, and `npm run instalator` builds the installer.
 
 | Folder | What is inside |
 |---|---|
-| `src/` | The app itself: teams, handoffs, previews, updates, texts in both languages |
-| `okno/` | The window, in React |
-| `test/` | Tests that drive the real window. Some use your Claude limits |
-| `narzedzia/` | Release script and asset collector |
+| [`src/`](src) | The app itself: teams, handoffs, previews, updates, texts in both languages |
+| [`src/zestawy.mjs`](src/zestawy.mjs) | The agents: their instructions, models, tools and ready-made teams |
+| [`okno/`](okno) | The window, in React |
+| [`test/`](test) | Tests that drive the real window. Some use your Claude limit. |
+| [`narzedzia/`](narzedzia) | Release script and asset collector |
 
-Before you send code, please open an issue first.
+It's an Electron app built on the [Claude Agent SDK](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk), and it runs the Claude Code installed on your computer. Names and comments in the code are in Polish. The agents' instructions are in English.
 
----
+## Report a problem or suggest something
 
-## Po polsku
+This is an early version, and some things will break. [Open an issue](https://github.com/xsyntero/openblips/issues) and write what you asked for, what happened and which version you have (**Settings**, then **About**). Leave out private details, because issues are public.
 
-OpenBlips to mały zespół agentów AI, który buduje z Tobą strony i gry na Twoim komputerze. Piszesz, co chcesz zrobić, a Planista dopytuje, dobiera zespół i rozdaje pracę. Widzisz, kto pracuje i co komu przekazuje.
+Want to send code? Please open an issue first, so we can agree on the change.
 
-**[Pobierz OpenBlips na Windowsa](https://github.com/xsyntero/openblips/releases/latest)** (za darmo do użytku niekomercyjnego)
+## License
 
-Potrzebujesz Windowsa 10 lub 11, zainstalowanego [Claude Code](https://claude.com/claude-code) i subskrypcji Claude, która go obejmuje. Praca zespołu zużywa Twoje własne limity.
+The source code is public under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). You can use, change and share OpenBlips for free for noncommercial purposes, such as hobby projects, learning, schools and charities. This is not an open source license, because it doesn't allow commercial use.
 
-W podglądzie klikniesz to, co chcesz zmienić, i napiszesz, jak ma wyglądać. Możesz dodać własne zdjęcia, wrócić do wcześniejszej wersji i zapisać projekt jako ZIP.
+Want to use OpenBlips at work or for your business? You need a separate license. [Open an issue](https://github.com/xsyntero/openblips/issues) and ask.
 
-W ustawieniach zmienisz imię, wygląd i model każdego agenta, dasz mu stałe wskazówki i dodasz do zespołu własnych agentów. Przy pierwszym uruchomieniu aplikacja pokaże, jak pracuje zespół, i pomoże podłączyć Claude.
+Fonts, icons and libraries from other authors keep their own licenses, listed in [NOTICE.md](NOTICE.md).
 
-Przy instalacji Windows może pokazać ostrzeżenie, bo instalator nie jest jeszcze podpisany. Wybierz **Więcej informacji**, potem **Uruchom mimo to**. Aplikacja sama włącza polski, gdy Windows jest po polsku. Język zmienisz w ustawieniach.
-
-Kod jest jawny na licencji [PolyForm Noncommercial](LICENSE.md). Prywatnie, do nauki, w szkole i w organizacji charytatywnej używasz OpenBlips za darmo. Do użytku w firmie potrzebujesz osobnej licencji: [napisz zgłoszenie](https://github.com/xsyntero/openblips/issues), bez prywatnych danych.
+OpenBlips is an independent project. It is not made, endorsed or supported by Anthropic. Claude is a trademark of Anthropic.
