@@ -93,7 +93,8 @@ function powiadom(id) {
   dziennik('powiadomienie', id, body); if (UKRYTE) return;
   okno.flashFrame(true); if (!Notification.isSupported()) return;
   const n = new Notification({ title: w.nazwa, body }); powiadomienia.add(n);
-  n.on('click', () => { powiadomienia.delete(n); if (!okno || okno.isDestroyed()) return; if (okno.isMinimized()) okno.restore(); okno.show(); okno.focus(); okno.webContents.send('zdarzenie', 'pokaz', null, id); }); n.on('close', () => powiadomienia.delete(n)); n.show();
+  n.on('click', () => { powiadomienia.delete(n); if (!okno || okno.isDestroyed()) return; if (okno.isMinimized()) okno.restore(); okno.show(); okno.focus(); okno.webContents.send('zdarzenie', 'pokaz', null, id); }); n.on('close', () => powiadomienia.delete(n));
+  n.on('show', () => dziennik('powiadomienie pokazane', id)); n.on('failed', (_e, b) => { powiadomienia.delete(n); dziennik('powiadomienie nie wyszło', id, b); }); n.show();
 }
 const powiadomienia = new Set();     // bez tego system sprząta powiadomienie, zanim ktoś w nie kliknie
 function dodajProjekt(id, tytul, dane) {
