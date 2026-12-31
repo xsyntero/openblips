@@ -1,0 +1,175 @@
+// Główny proces: okno, foldery projektów i połączenie interfejsu z silnikiem zespołu.
+import { app, BrowserWindow, ipcMain, protocol, session, shell, nativeTheme, dialog } from 'electron';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Zespol, wFolderze } from './zespol.mjs';
+import { Przegladarka } from './przegladarka.mjs';
+import { Magazyn } from './magazyn.mjs';
+import { Archiwum } from './archiwum.mjs';
+import { ROLE, MODELE } from './zestawy.mjs';
+import { JEZYKI } from './jezyki.mjs';
+import { pilnujAktualizacji } from './aktualizacje.mjs';
+
+const TU = import.meta.dirname, UKRYTE = process.argv.includes('--ukryte');
+// Zainstalowana aplikacja: projekty w Dokumentach, rozmowy w danych aplikacji. Wersja robocza i testy: wszystko w jednym folderze.
+const osobno = process.argv.find(a => a.startsWith('--korzen='))?.slice(9), zainstalowana = app.isPackaged && !osobno;
+const KORZEN = osobno ?? (zainstalowana ? app.getPath('userData') : path.dirname(TU)), PROJEKTY = zainstalowana ? path.join(app.getPath('documents'), 'OpenBlips') : path.join(KORZEN, 'projekty');
+// Osobny profil okna, żeby wersja robocza i testy nie blokowały zainstalowanej aplikacji.
+if (osobno) app.setPath('userData', path.join(osobno, 'okno')); else if (!app.isPackaged) app.setPath('userData', path.join(app.getPath('appData'), 'OpenBlips-dev'));
+const uruchomPlik = promisify(execFile);
+const RODZAJE = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.txt': 'text/plain; charset=utf-8' };
+const CSP = "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; form-action 'self'";
+
+protocol.registerSchemesAsPrivileged([{ scheme: 'projekt', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
+const foldery = new Map();     // host → folder projektu
+function obsluz(s) {
+  if (s.protocol.isProtocolHandled('projekt')) return;
+  s.protocol.handle('projekt', async zad => {
+    const u = new URL(zad.url), folder = foldery.get(u.host), nic = kod => new Response('', { status: kod });
+    if (!folder) return nic(404);
+    const cel = path.join(folder, decodeURIComponent(u.pathname) === '/' ? 'index.html' : decodeURIComponent(u.pathname));
+    if (!wFolderze(folder, cel)) return nic(403);
+    try { return new Response(await fs.promises.readFile(cel), { headers: { 'content-type': RODZAJE[path.extname(cel).toLowerCase()] ?? 'application/octet-stream', 'content-security-policy': CSP, 'cache-control': 'no-store' } }); } catch { return nic(404); }
+  });
+}
+
+const TLO = () => (nativeTheme.shouldUseDarkColors ? '#1c1b1e' : '#ffffff'), BELKA = () => ({ color: TLO(), symbolColor: nativeTheme.shouldUseDarkColors ? '#a9a6ae' : '#66626d', height: 52 });
+let okno, claude = null, zamykanie = false, zainstaluj = null, nowaWersja = null;
+const dziennik = (...t) => { const l = `${new Date().toISOString().slice(11, 19)} ${t.join(' ')}`; console.log(l); fs.promises.appendFile(path.join(KORZEN, 'dziennik.log'), `${l}\n`).catch(() => {}); };
+fs.mkdirSync(PROJEKTY, { recursive: true });
+try { const d = path.join(KORZEN, 'dziennik.log'); if (fs.statSync(d).size > 2e6) fs.renameSync(d, `${d}.stary`); } catch {}
+
+/* ── język: wybór użytkownika albo język Windowsa ── */
+const PLIK_USTAWIEN = path.join(KORZEN, 'ustawienia.json'), zArgumentu = process.argv.find(a => a.startsWith('--jezyk='))?.slice(8);
+let ustawienia = { jezyk: 'auto' }; try { ustawienia = { ...ustawienia, ...JSON.parse(fs.readFileSync(PLIK_USTAWIEN, 'utf8')) }; } catch {}
+if (zArgumentu) ustawienia.jezyk = zArgumentu;
+const jezyk = () => (JEZYKI[ustawienia.jezyk] ? ustawienia.jezyk : /^pl\b/i.test(app.getPreferredSystemLanguages()[0] ?? '') ? 'pl' : 'en'), T = () => JEZYKI[jezyk()];
+/** Zapis dat i godzin. Angielski bierze zwyczaje z Windowsa (AM/PM albo 24 godziny). */
+const oJezyku = () => ({ wybor: JEZYKI[ustawienia.jezyk] ? ustawienia.jezyk : 'auto', jezyk: jezyk(), lokal: jezyk() === 'pl' ? 'pl-PL' : /^en\b/i.test(app.getSystemLocale()) ? app.getSystemLocale() : 'en-GB' });
+function zmienJezyk(j) {
+  ustawienia.jezyk = JEZYKI[j] ? j : 'auto';
+  try { fs.writeFileSync(`${PLIK_USTAWIEN}.nowy`, JSON.stringify(ustawienia)); fs.renameSync(`${PLIK_USTAWIEN}.nowy`, PLIK_USTAWIEN); } catch (e) { dziennik('nie zapisano ustawień', e.message); }
+  return oJezyku();
+}
+const magazyn = new Magazyn(path.join(KORZEN, 'rozmowy'), dziennik);
+const archiwum = new Archiwum(zainstalowana ? path.join(PROJEKTY, '_archive') : path.join(KORZEN, '_archiwum', 'projekty'));
+const projekty = new Map();    // id → { zespol, przegladarka, adres }; zespoły pracują niezależnie od tego, który projekt widać
+
+/** Szuka oficjalnego Claude Code i pyta je o logowanie. Aplikacja nie dotyka danych logowania. */
+async function sprawdzClaude() {
+  const kandydaci = [path.join(os.homedir(), '.local', 'bin', 'claude.exe')];
+  try { kandydaci.push(...(await uruchomPlik('where.exe', ['claude'], { windowsHide: true })).stdout.split(/\r?\n/).filter(x => x.toLowerCase().endsWith('.exe'))); } catch {}
+  claude = kandydaci.find(k => fs.existsSync(k)) ?? null;
+  if (!claude) return { ok: false, powod: 'brak' };
+  try { const s = JSON.parse((await uruchomPlik(claude, ['auth', 'status', '--json'], { windowsHide: true, timeout: 20000 })).stdout); return s.loggedIn ? { ok: true } : { ok: false, powod: 'logowanie' }; }
+  catch { return { ok: false, powod: 'logowanie' }; }
+}
+
+/** Otwiera oficjalne logowanie Claude Code w osobnym oknie. Hasło i kod widzi tylko Claude Code. */
+function zaloguj() {
+  if (!claude) return false;
+  spawn('cmd.exe', ['/d', '/s', '/c', `"start "${T().logowanieOkno}" "${claude}" auth login"`], { windowsVerbatimArguments: true, windowsHide: true, detached: true, stdio: 'ignore' }).unref();
+  return true;
+}
+
+/** Wiersz listy projektów. */
+function wiersz(id) {
+  const { stan, zmieniono } = projekty.get(id).zespol, kto = Object.keys(stan.agenci).find(k => ['pracuje', 'pyta'].includes(stan.agenci[k].stan));
+  return { id, nazwa: stan.nazwa || stan.tytul, faza: stan.faza, kto: stan.faza === 'praca' ? kto ?? 'planista' : null, pyta: stan.faza === 'praca' && stan.agenci[kto]?.stan === 'pyta', sklad: stan.sklad, gotowy: stan.sklad.length > 1 && stan.sklad.every(k => stan.zrobione.includes(k)), zmieniono };
+}
+function dodajProjekt(id, tytul, dane) {
+  const folder = path.join(PROJEKTY, id), host = `p-${id}`, adres = `projekt://${host}/`; foldery.set(host, folder);
+  const przegladarka = new Przegladarka({ adres, obsluz });
+  const wyslij = (typ, d) => {
+    if (zamykanie || !projekty.has(id)) return;
+    if (okno && !okno.isDestroyed()) { okno.webContents.send('zdarzenie', typ, d, id); if (typ === 'stan') okno.webContents.send('zdarzenie', 'projekt', wiersz(id), id); }
+    if (typ !== 'mysli') magazyn.zapisz(id, () => zespol.zapis());
+    if (typ === 'stan' && d.faza !== 'praca') przegladarka.zamknij();
+  };
+  const zespol = new Zespol({ folder, claude: () => claude, przegladarka, wyslij, tytul, jezykAplikacji: () => T().dlaAgentow, log: (...t) => dziennik(`[${id}]`, ...t) });
+  if (dane) zespol.odtworz(dane);
+  projekty.set(id, { zespol, przegladarka, adres });
+}
+function wolneId(slowo) { let id = slowo, n = 1; while (fs.existsSync(path.join(PROJEKTY, id)) || magazyn.jest(id)) id = `${slowo}-${++n}`; return id; }
+const wTrakcieUsuwania = new Set();
+async function usunProjekt(id) {
+  const p = projekty.get(id); if (!p || wTrakcieUsuwania.has(id)) return { ok: false };
+  wTrakcieUsuwania.add(id);
+  try {
+    p.zespol.stop(); await p.zespol.koniec; p.przegladarka.zamknij();
+    magazyn.zapisz(id, () => p.zespol.zapis()); magazyn.teraz(id);
+    const nazwa = await archiwum.schowaj(id, p.zespol.folder, magazyn.plik(id));
+    projekty.delete(id); dziennik('do archiwum', nazwa);
+    return { ok: true, archiwum: nazwa };
+  } catch (e) { dziennik('nie usunięto', id, e.message); return { ok: false, powod: 'zajete' }; }
+  finally { wTrakcieUsuwania.delete(id); }
+}
+async function cofnijUsuniecie(nazwa) {
+  const stare = archiwum.id(nazwa); if (!stare) return null;
+  const id = wolneId(stare);
+  try { await archiwum.przywroc(nazwa, path.join(PROJEKTY, id), magazyn.plik(id)); } catch (e) { dziennik('nie przywrócono', nazwa, e.message); return null; }
+  dodajProjekt(id, '', JSON.parse(fs.readFileSync(magazyn.plik(id), 'utf8'))); return wiersz(id);
+}
+function nowyProjekt(prosba) {
+  const slowo = prosba.toLowerCase().replaceAll('ł', 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').split('-').filter(x => x.length > 2).slice(0, 4).join('-').slice(0, 60) || 'project';
+  const id = wolneId(slowo);
+  fs.mkdirSync(path.join(PROJEKTY, id), { recursive: true });
+  dodajProjekt(id, prosba.replace(/\s+/g, ' ').slice(0, 60)); dziennik('nowy projekt', id);
+  return id;
+}
+
+// Drugie uruchomienie pokazuje już otwarte okno.
+if (!UKRYTE && !app.requestSingleInstanceLock()) app.exit(0);
+app.on('second-instance', () => { if (okno?.isMinimized()) okno.restore(); okno?.focus(); });
+
+app.whenReady().then(() => {
+  for (const d of magazyn.wczytaj()) try { dodajProjekt(d.id, '', d); } catch (e) { projekty.delete(d.id); dziennik('nie odtworzono', d.id, e.message); }
+  obsluz(session.defaultSession);
+  session.defaultSession.setPermissionRequestHandler((_w, _p, ok) => ok(false));
+  okno = new BrowserWindow({
+    width: 1360, height: 860, minWidth: 900, minHeight: 580, show: !UKRYTE, title: 'OpenBlips', backgroundColor: TLO(),
+    titleBarStyle: 'hidden', titleBarOverlay: BELKA(),
+    webPreferences: { preload: path.join(TU, 'okno', 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: !UKRYTE },
+  });
+  okno.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  okno.webContents.on('will-navigate', e => { if (e.url !== okno.webContents.getURL()) e.preventDefault(); });     // wolno tylko wczytać to samo okno jeszcze raz
+  okno.on('close', e => {
+    const pracuja = [...projekty.keys()].map(wiersz).filter(p => p.faza === 'praca');
+    if (pracuja.length && !UKRYTE && dialog.showMessageBoxSync(okno, { type: 'question', title: 'OpenBlips', message: pracuja.length === 1 ? T().jeszczePracuje(pracuja[0].nazwa) : T().jeszczePracuja(pracuja.length), detail: T().poZamknieciu, buttons: [T().zamknijO, T().zostaje], defaultId: 1, cancelId: 1, noLink: true })) return e.preventDefault();
+    // Zapis musi pokazywać pracę w toku, dopiero potem zatrzymujemy agentów.
+    for (const p of pracuja) magazyn.zapisz(p.id, () => projekty.get(p.id).zespol.zapis());
+    magazyn.wszystko(); zamykanie = true;
+    for (const { zespol, przegladarka } of projekty.values()) { zespol.stop(); przegladarka.zamknij(); }
+  });
+  nativeTheme.on('updated', () => { if (okno && !okno.isDestroyed()) { okno.setTitleBarOverlay(BELKA()); okno.setBackgroundColor(TLO()); } });
+  okno.on('closed', () => { okno = null; if (zainstaluj?.teraz) zainstaluj(); else app.quit(); });
+  okno.loadFile(path.join(TU, 'okno', 'dist', 'index.html'), UKRYTE ? { query: { spokoj: '1' } } : undefined);     // w testach bez animacji
+
+  pilnujAktualizacji({ log: dziennik, gotowa: n => { nowaWersja = n; okno?.webContents.send('zdarzenie', 'aktualizacja', n, null); } }).then(f => { zainstaluj = f; }).catch(e => dziennik('aktualizacje nie działają', e.message));
+
+  const z = id => (wTrakcieUsuwania.has(String(id)) ? null : projekty.get(String(id))), tresc = t => String(t).trim().slice(0, 4000);
+  const obsluga = {
+    start: async () => ({ claude: await sprawdzClaude(), modele: Object.fromEntries(Object.entries(ROLE).map(([k, r]) => [k, MODELE[r.model]])), jezyk: oJezyku(), wersja: app.getVersion(), projekty: [...projekty.keys()].map(wiersz), nowaWersja }),
+    utworz: t => (tresc(t) ? nowyProjekt(tresc(t)) : null),
+    otworz: id => { const p = z(id); return p ? { stan: p.zespol.stan, wpisy: p.zespol.wpisy, mysli: p.zespol.mysli } : null; },
+    napisz: (id, t) => { if (tresc(t)) z(id)?.zespol.napisz(tresc(t)); },
+    odpowiedz: (id, w, odp) => z(id)?.zespol.odpowiedz(String(w), odp) ?? false,
+    stop: id => { z(id)?.zespol.stop(); },
+    wznow: id => { z(id)?.zespol.wznow(); },
+    nazwij: (id, n) => { n = String(n).replace(/\s+/g, ' ').trim().slice(0, 60); if (n) z(id)?.zespol.nazwij(n); },
+    usun: id => usunProjekt(String(id)),
+    cofnij: n => cofnijUsuniecie(String(n)),
+    archiwum: () => archiwum.lista(),
+    podglad: id => { const p = z(id); return p && fs.existsSync(path.join(p.zespol.folder, 'index.html')) ? p.adres : null; },
+    wPrzegladarce: id => z(id) && shell.openPath(path.join(z(id).zespol.folder, 'index.html')),
+    // Najpierw zwykłe zamknięcie okna (pyta, gdy zespół pracuje, i zapisuje rozmowy), instalacja dopiero po nim.
+    aktualizuj: () => { if (!zainstaluj || !nowaWersja) return; zainstaluj.teraz = true; okno.close(); if (okno && !zamykanie) zainstaluj.teraz = false; },
+    jezyk: zmienJezyk,
+    zaloguj, pobierzClaude: () => shell.openExternal('https://claude.com/claude-code'),
+    folder: id => z(id) && shell.openPath(z(id).zespol.folder),
+  };
+  for (const [n, fn] of Object.entries(obsluga)) ipcMain.handle(n, (e, ...a) => { if (e.senderFrame !== okno?.webContents.mainFrame) throw new Error('Niedozwolone.'); return fn(...a); });
+});

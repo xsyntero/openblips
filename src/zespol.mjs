@@ -1,0 +1,344 @@
+// Silnik zespołu: pilnuje kolejności, przekazań, zgód i limitów. Nie wie nic o oknie ani o Electronie.
+import { query, tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
+import { z } from 'zod';
+import fs from 'node:fs';
+import path from 'node:path';
+import { ROLE, ZESTAWY, MAKS_POPRAWEK, mowa } from './zestawy.mjs';
+import { pomoce, CZCIONKI } from './pomoce.mjs';
+
+const DOBA = 24 * 60 * 60 * 1000;
+const tekst = t => ({ content: [{ type: 'text', text: t }] });
+const blad = t => ({ ...tekst(t), isError: true });
+
+/** Czy ścieżka leży w folderze projektu, także po rozwinięciu dowiązań. */
+export function wFolderze(folder, cel) {
+  const baza = fs.realpathSync.native(folder);
+  let p = path.resolve(folder, cel), reszta = '';
+  while (!fs.existsSync(p)) { reszta = path.join(path.basename(p), reszta); const w = path.dirname(p); if (w === p) return false; p = w; }
+  const r = path.relative(baza, path.join(fs.realpathSync.native(p), reszta));
+  return r !== '..' && !r.startsWith(`..${path.sep}`) && !path.isAbsolute(r);
+}
+
+class Przerwane extends Error {}
+/** Błąd, który okno umie opisać w języku użytkownika. */
+class Klopot extends Error { constructor(kod, arg) { super(kod); this.kod = kod; this.arg = arg; } }
+class Logowanie extends Error {}
+class Limit extends Error { constructor(kiedy) { super('limit'); this.kiedy = kiedy; } }
+
+export class Zespol {
+  constructor({ folder, claude, przegladarka, wyslij, tytul = '', log = () => {}, jezykAplikacji = () => 'English' }) {
+    Object.assign(this, { folder, claude, przegladarka, wyslij, log, jezykAplikacji });
+    this.jezyk = null;     // język użytkownika, podaje go Planista razem z zadaniem
+    this.zmieniono = Date.now(); this.mysli = null;
+    this.wpisy = []; this.nr = 0; this.oczekuje = new Map(); this.sesje = {}; this.kolejka = []; this.koszt = {};
+    this.zestaw = null; this.etapy = []; this.krok = null; this.ac = null;
+    this.stan = { faza: 'wolne', nazwa: null, tytul, sklad: ['planista'], agenci: {}, ma: null, zrobione: [], poprawka: false, podglad: null };
+    this.ustaw('planista', 'czeka', ['czeka']);
+  }
+
+  /* ── zapis i odczyt ── */
+  zapis() {
+    const { wpisy, nr, sesje, kolejka, zestaw, etapy, zadanie, uwagi, krok, stan, zmieniono, jezyk } = this;
+    return { wersja: 1, zmieniono, stan, zestaw, etapy, zadanie, uwagi, krok, kolejka, sesje, nr, jezyk, wpisy };
+  }
+  /** Wczytuje rozmowę. Praca przerwana zamknięciem aplikacji wraca jako zatrzymana i czeka na „Wznów". */
+  odtworz(d) {
+    for (const k of ['wpisy', 'nr', 'sesje', 'kolejka', 'zestaw', 'etapy', 'zadanie', 'uwagi', 'krok', 'zmieniono', 'jezyk']) if (d[k] !== undefined) this[k] = d[k];
+    Object.assign(this.stan, d.stan);
+    for (const w of this.wpisy) { if (w.t === 'kroki' && w.trwa) Object.assign(w, { trwa: false, teraz: '' }); if (['pytania', 'zespol', 'zgoda'].includes(w.t) && w.odp === undefined) w.przerwane = true; }
+    if (this.stan.faza !== 'praca') return this;
+    // Czas od zamknięcia aplikacji nie jest czasem pracy.
+    for (const a of Object.values(this.stan.agenci)) if (a.stan === 'pracuje' || a.stan === 'pyta') Object.assign(a, { stan: 'zatrzymany', teraz: ['zatrzymany'], od: null });
+    this.stan.faza = this.krok ? 'stop' : 'wolne';
+    this.wpisy.push({ id: `w${++this.nr}`, t: 'info', czas: Date.now(), kod: 'zamknieta' });
+    return this;
+  }
+  /** Skrót rozmowy dla agenta, którego wcześniejsza sesja zniknęła. */
+  historia() {
+    const linie = this.wpisy.flatMap(w => w.t === 'ja' ? [`User: ${w.tekst}`] : w.t === 'wiad' ? [`${ROLE[w.kto].nazwa}: ${w.tekst}`] : w.t === 'przekazanie' ? [`${ROLE[w.od].nazwa} → ${ROLE[w.do].nazwa}: ${w.poprawka ? `fixes needed: ${(w.punkty ?? []).join('; ')}` : `${w.tytul}. ${w.skrot || w.opis}`}`]
+      : w.t === 'final' ? [`Planner announced the result: ${w.tekst} ${[...w.zrobione, ...(w.uwagi ?? [])].join('; ')}`] : w.t === 'pytania' && Array.isArray(w.odp) ? w.pytania.map((p, i) => `${p.pytanie} → ${w.odp[i] ?? 'Choose for me'}`) : []);
+    return linie.join('\n').slice(-6000);
+  }
+
+  /* ── to, co widzi okno ── */
+  wpis(w) { const id = w.id ?? `w${++this.nr}`, i = this.wpisy.findIndex(x => x.id === id), n = { ...(this.wpisy[i] ?? { czas: Date.now() }), ...w, id }; if (i < 0) this.wpisy.push(n); else this.wpisy[i] = n; this.zmieniono = Date.now(); this.wyslij('wpis', n); return n; }
+  pokaz(zmiana = {}) { Object.assign(this.stan, zmiana); this.wyslij('stan', this.stan); }
+  ustaw(kto, stan, teraz) {
+    if (stan === 'pracuje') for (const [k, a] of Object.entries(this.stan.agenci)) if (k !== kto && (a.stan === 'pracuje' || a.stan === 'pyta')) this.zmien(k, 'czeka', a.teraz);
+    this.zmien(kto, stan, teraz); this.pokaz();
+  }
+  /** Zmienia stan agenta i liczy czas, w którym naprawdę pracował (bez czekania na użytkownika). */
+  zmien(kto, stan, teraz) {
+    const p = this.stan.agenci[kto] ?? {}, pracowal = p.stan === 'pracuje' && p.od;
+    this.stan.agenci[kto] = { stan, teraz, od: stan === 'pracuje' ? (pracowal ? p.od : Date.now()) : null, czas: (p.czas ?? 0) + (pracowal && stan !== 'pracuje' ? Date.now() - p.od : 0) };
+  }
+  /** Pyta użytkownika i czeka na odpowiedź tak długo, jak trzeba. */
+  pytaj(w, teraz) {
+    const przed = this.stan.agenci[w.kto];
+    const n = this.wpis(w); this.ustaw(w.kto, 'pyta', teraz);
+    return new Promise((ok, nie) => this.oczekuje.set(n.id, { ok: v => { this.wpis({ id: n.id, odp: v }); this.ustaw(w.kto, 'pracuje', przed?.teraz ?? ['pracuje']); ok(v); }, nie }));
+  }
+  odpowiedz(id, wartosc) { const o = this.oczekuje.get(id); if (!o) return false; this.oczekuje.delete(id); o.ok(wartosc); return true; }
+
+  /* ── sterowanie ── */
+  napisz(t) {
+    this.wpis({ t: 'ja', tekst: t });
+    // Odpowiedź własnymi słowami na pytania albo na kartę zespołu też jest odpowiedzią.
+    const karta = this.wpisy.find(w => this.oczekuje.has(w.id) && (w.t === 'pytania' || w.t === 'zespol'));
+    if (karta) return void this.odpowiedz(karta.id, t);
+    if (this.stan.faza === 'praca') { this.kolejka.push(t); this.wpis({ t: 'info', kod: 'pozniej' }); return; }
+    const przerwane = this.krok; this.krok = null;
+    const wstep = przerwane && this.zestaw ? 'The previous work was stopped before it was finished. ' : '';
+    return this.uruchom({ rola: 'planista', prompt: `${wstep}The user writes:\n${t}` });
+  }
+  stop() {
+    if (this.stan.faza !== 'praca') return;
+    this.zatrzymany = true; this.ac?.abort();
+    for (const [id, o] of this.oczekuje) { this.wpis({ id, przerwane: true }); o.nie(new Przerwane()); }
+    this.oczekuje.clear();
+  }
+  wznow() { if (this.krok && ['stop', 'limit', 'blad'].includes(this.stan.faza)) return this.uruchom({ ...this.krok, wznowienie: true }); }
+
+  /** Nazwa nadana ręcznie wygrywa z tą, którą później wymyśli Planista. */
+  nazwij(nazwa) { this.pokaz({ nazwa, wlasnaNazwa: true }); }
+
+  uruchom(krok) { return this.koniec = this.biegnij(krok); }
+  async biegnij(krok) {
+    this.zatrzymany = false; this.pokaz({ faza: 'praca' });
+    this.krok = krok;
+    try {
+      if (!fs.existsSync(this.folder)) throw new Klopot('folder');
+      while (this.krok) {
+        this.krok = await this.wykonaj(this.krok);
+        if (!this.krok && this.kolejka.length) this.krok = { rola: 'planista', prompt: `The user added this while the team was working:\n${this.kolejka.splice(0).join('\n')}` };
+      }
+      this.pokaz({ faza: 'wolne', ma: null });
+    } catch (e) {
+      for (const [k, a] of Object.entries(this.stan.agenci)) if (a.stan === 'pracuje' || a.stan === 'pyta') this.zmien(k, 'zatrzymany', ['zatrzymany']);
+      if (this.zatrzymany || e instanceof Przerwane) { this.wpis({ t: 'info', kod: 'zatrzymany' }); this.pokaz({ faza: 'stop' }); }
+      else if (e instanceof Limit) { this.wpis({ t: 'limit', kiedy: e.kiedy }); this.pokaz({ faza: 'limit' }); }
+      else if (e instanceof Logowanie) { this.wpis({ t: 'blad', logowanie: true }); this.pokaz({ faza: 'blad' }); }
+      else if (e instanceof Klopot) { this.log('BŁĄD', e.kod, e.arg ?? ''); this.wpis({ t: 'blad', kod: e.kod, arg: e.arg }); this.pokaz({ faza: 'blad' }); }
+      else { this.log('BŁĄD', e?.stack ?? e); this.wpis({ t: 'blad', tekst: String(e?.message ?? e).slice(0, 400) }); this.pokaz({ faza: 'blad' }); }
+    }
+  }
+
+  /** Jeden krok sztafety. Zwraca następny krok albo null, gdy piłka jest po stronie użytkownika. */
+  async wykonaj(krok) {
+    const { rola } = krok;
+    if (rola !== 'planista' || this.zestaw) this.pokaz({ ma: rola, poprawka: !!krok.poprawka });
+    const prompt = krok.wznowienie && this.sesje[rola] ? `The work was interrupted for a moment. Finish what you were doing.\n\nReminder:\n${krok.prompt}` : krok.prompt;
+    let w = await this.tura(rola, prompt, krok);
+    if (rola !== 'planista' && !w.oddane && !w.werdykt) w = await this.tura(rola, `You haven't handed in the work. Finish it and call "${rola === 'tester' ? 'werdykt' : 'oddaj'}".`, { ...krok, otwarto: w.otwarto });
+    if (rola === 'planista') {
+      if (w.zadanie) { this.zadanie = w.zadanie; this.pokaz({ zrobione: ['planista'] }); return this.przekaz('planista', this.etapy[0], w.zadanie, { poprawki: 0 }); }
+      this.ustaw('planista', w.wynik ? 'skończył' : 'czeka', ['czeka']);
+      return null;
+    }
+    if (!w.oddane && !w.werdykt) throw new Klopot('nieOddal', rola);
+
+    if (w.werdykt) {
+      this.ustaw('tester', 'skończył', w.werdykt.dziala ? ['zatwierdzil'] : ['usterki']);
+      if (!w.werdykt.dziala && krok.poprawki < MAKS_POPRAWEK) {
+        const u = w.werdykt.uwagi;
+        this.pokaz({ zrobione: ['planista'] });
+        return this.przekaz('tester', this.etapy[0], { tytul: null, opis: '', gotowe_gdy: u }, { poprawki: krok.poprawki + 1, poprawka: true });
+      }
+      this.wpis({ t: 'wiad', kto: 'tester', tekst: w.werdykt.wiadomosc, punkty: w.werdykt.dziala ? w.werdykt.sprawdzone : w.werdykt.uwagi, ok: w.werdykt.dziala });
+      return this.doPlanisty(w.werdykt.dziala
+        ? `The Tester approved the work. Checked: ${w.werdykt.sprawdzone.join('; ')}.`
+        : `The Tester still sees problems after ${krok.poprawki} rounds of fixes: ${w.werdykt.uwagi.join('; ')}. Tell the user directly what doesn't work.`);
+    }
+    this.ustaw(rola, 'skończył', ['oddal']);
+    this.pokaz({ zrobione: [...new Set([...this.stan.zrobione, rola])] });
+    this.uwagi = w.oddane.uwagi ?? [];
+    const dalej = krok.poprawka && this.etapy.includes('tester') ? 'tester' : this.etapy[this.etapy.indexOf(rola) + 1];
+    const doTestera = dalej === 'tester';
+    if (dalej) return this.przekaz(rola, dalej, { tytul: w.oddane.tytul, opis: w.oddane.wiadomosc, gotowe_gdy: doTestera ? this.zadanie.gotowe_gdy : [] }, { poprawki: krok.poprawki, poprawka: krok.poprawka && doTestera ? 'sprawdz' : false });
+    this.wpis({ t: 'wiad', kto: rola, tekst: w.oddane.wiadomosc });
+    return this.doPlanisty(`The ${ROLE[rola].nazwa} finished the work: ${w.oddane.wiadomosc}. Nobody checked it, because the user turned the Tester off.`);
+  }
+  doPlanisty(co) {
+    this.pokaz({ zrobione: ['planista', ...this.etapy] });
+    return { rola: 'planista', prompt: `The work has come back to you. ${co}${this.uwagi?.length ? ` Notes from the person who did it: ${this.uwagi.join('; ')}.` : ''}\nCall "oglos_wynik".`, final: true };
+  }
+  przekaz(od, doKogo, z, dane) {
+    this.wpis({ t: 'przekazanie', od, do: doKogo, tytul: z.tytul, skrot: z.skrot, opis: z.opis, punkty: z.gotowe_gdy, poprawka: dane.poprawka === true });
+    this.ustaw(od, od === 'planista' ? 'czeka' : 'skończył', [dane.poprawka === true ? 'odeslal' : od === 'planista' ? 'oddalZadanie' : 'oddalPrace', doKogo]);
+    const lista = z.gotowe_gdy.map(x => `- ${x}`).join('\n');
+    const prompt = dane.poprawka === true
+      ? `The Tester sent the work back. Fix exactly these problems and don't break anything else along the way:\n${lista}`
+      : dane.poprawka === 'sprawdz'
+        ? `The work is back after fixes. ${z.opis}\nCheck that the reported problems are gone and that nothing else broke. Original conditions:\n${lista}`
+        : `Task from: ${ROLE[od].nazwa}\nTitle: ${z.tytul}\n\n${z.opis}\n\n${lista ? `Done when:\n${lista}` : ''}${od !== 'planista' ? `\n\nOriginal task from the Planner:\n${this.zadanie.opis}` : ''}`;
+    return { rola: doKogo, prompt, ...dane };
+  }
+
+  /* ── jedna tura jednego agenta ── */
+  /** Bez wcześniejszej sesji (wyczyszczona, inny komputer) agent zaczyna od nowa ze skrótem rozmowy. */
+  async tura(rola, prompt, krok) {
+    const zHistoria = () => { const h = rola === 'planista' && this.wpisy.some(w => w.t !== 'ja' && w.t !== 'info') ? this.historia() : ''; return h ? `This continues an existing project${this.zestaw ? ', the team is already chosen' : ''}. Summary of the conversation so far:\n${h}\n\n${prompt}` : prompt; };
+    if (!this.sesje[rola]) return this.jednaTura(rola, zHistoria(), krok);
+    try { return await this.jednaTura(rola, prompt, krok); }
+    catch (e) {
+      if (!/No conversation found/.test(e?.message)) throw e;
+      this.log('sesja zniknęła', rola); delete this.sesje[rola];
+      return this.jednaTura(rola, zHistoria(), krok);
+    }
+  }
+  async jednaTura(rola, prompt, krok) {
+    const r = ROLE[rola], w = { otwarto: krok.otwarto }, kr = { id: null, lista: [] }, otwarte = new Map();
+    const kroki = (teraz, trwa = true) => { const n = this.wpis({ ...(kr.id ? { id: kr.id } : { t: 'kroki', kto: rola }), lista: [...kr.lista], teraz, trwa }); kr.id = n.id; };
+    const robi = (teraz, wpis = true) => { this.ustaw(rola, 'pracuje', teraz); if (wpis) kroki(teraz); };
+    this.ustaw(rola, 'pracuje', [rola === 'planista' ? (krok.final ? 'podsumowuje' : 'czytaWiad') : krok.poprawka === true ? 'czytaUwagi' : 'czytaZadanie']);
+    this.wyslij('mysli', this.mysli = rola);
+
+    const ac = this.ac = new AbortController();
+    if (this.zatrzymany) throw new Przerwane();
+    const serwer = createSdkMcpServer({ name: 'zespol', alwaysLoad: true, timeout: DOBA, tools: [...this.narzedzia(rola, w, krok), ...(r.pomoce ? pomoce(this.folder) : []), ...(r.przegladarka ? this.przegladarka.narzedzia(w) : [])] });
+    let limit = null, odmowa = null, blok = null, wynik = null;
+    // Komunikat Claude Code o limicie albo logowaniu zamieniamy na własny, zrozumiały wpis.
+    const powod = () => (['authentication_failed', 'oauth_org_not_allowed'].includes(odmowa) ? new Logowanie() : odmowa === 'rate_limit' || limit !== null ? new Limit(limit ?? 0) : null);
+    try {
+      for await (const m of query({ prompt, options: {
+        cwd: this.folder, model: r.model, effort: r.effort, systemPrompt: `${r.prompt}\n\n${mowa(rola, rola === 'planista' ? this.jezykAplikacji() : this.jezyk ?? this.jezykAplikacji())}\n\nProject folder: ${this.folder}`, resume: this.sesje[rola],
+        // Izolacja: żadnych ustawień, wtyczek, skilli ani połączeń z prywatnej konfiguracji użytkownika.
+        settingSources: [], strictMcpConfig: true, skills: [],
+        tools: r.narzedzia, mcpServers: { zespol: serwer }, permissionMode: 'default', canUseTool: (n, i) => this.zgoda(rola, n, i),
+        pathToClaudeCodeExecutable: this.claude(), abortController: ac, includePartialMessages: true, maxTurns: 150,
+        stderr: d => this.log('claude:', d.trim()),
+      } })) {
+        if (m.session_id && !m.is_error) this.sesje[rola] = m.session_id;
+        if (m.type === 'system' && m.subtype === 'init') {
+          this.log('start', rola, m.model, 'klucz:', m.apiKeySource, m.tools.join(','));
+          if (!['none', 'oauth', undefined].includes(m.apiKeySource) && !this.stan.kluczApi) { this.stan.kluczApi = true; this.wpis({ t: 'info', kod: 'kluczApi' }); }
+        } else if (m.type === 'rate_limit_event') { this.log('limit', JSON.stringify(m.rate_limit_info)); if (m.rate_limit_info.status === 'rejected' && !m.rate_limit_info.isUsingOverage) limit = m.rate_limit_info.resetsAt ?? 0; }
+        else if (m.type === 'stream_event' && !m.parent_tool_use_id) {
+          const e = m.event;
+          // Przed pierwszym plikiem agent potrafi myśleć parę minut. Bez tego wyglądałoby to na zacięcie.
+          if (e.type === 'content_block_start' && !kr.id && rola !== 'planista' && ['thinking', 'redacted_thinking'].includes(e.content_block.type)) this.ustaw(rola, 'pracuje', ['obmysla']);
+          if (e.type === 'content_block_start') blok = e.content_block.type === 'tool_use' ? { nazwa: e.content_block.name, json: '', linie: 0 } : null;
+          else if (e.type === 'content_block_delta' && blok && e.delta.type === 'input_json_delta' && (blok.nazwa === 'Write' || blok.nazwa === 'Edit')) {
+            blok.json += e.delta.partial_json;
+            blok.plik ??= blok.json.match(/"file_path"\s*:\s*"((?:[^"\\]|\\.)+)"/)?.[1]?.split(/[\\/]+/).pop();
+            const linie = (blok.json.match(/\\n/g) ?? []).length;
+            if (blok.plik && (blok.linie === 0 || linie - blok.linie >= 20)) { blok.linie = Math.max(1, linie); robi(blok.nazwa === 'Edit' ? ['poprawia', blok.plik] : ['pisze', blok.plik, linie]); }
+          }
+        } else if (m.type === 'assistant' && m.error) { odmowa = m.error; this.log('odmowa', rola, m.error); }
+        else if (m.type === 'assistant') {
+          for (const b of m.message.content) {
+            if (b.type === 'text' && b.text.trim() && rola === 'planista' && !w.zadanie && !w.wynik) this.wpis({ t: 'wiad', kto: rola, tekst: b.text.trim() });
+            if (b.type === 'tool_use') { const o = opis(b.name, b.input); if (o) { otwarte.set(b.id, o); robi(o); } }
+          }
+        } else if (m.type === 'user' && Array.isArray(m.message.content)) {
+          for (const b of m.message.content) if (b.type === 'tool_result' && otwarte.has(b.tool_use_id)) { if (!b.is_error) { const co = otwarte.get(b.tool_use_id); if (String(kr.lista.at(-1)) !== String(co)) kr.lista.push(co); } otwarte.delete(b.tool_use_id); robi(['mysli']); }
+        } else if (m.type === 'result') wynik = m;
+      }
+    } catch (e) {
+      if (this.zatrzymany) throw new Przerwane();
+      throw powod() ?? e;
+    } finally { if (kr.id) kroki('', false); this.wyslij('mysli', this.mysli = null); }
+    if (this.zatrzymany) throw new Przerwane();
+    if (wynik) { this.koszt[rola] = (this.koszt[rola] ?? 0) + wynik.duration_ms; this.log('koniec', rola, wynik.subtype, `tur ${wynik.num_turns}`, `${Math.round(wynik.duration_ms / 1000)} s`); }
+    if (wynik?.is_error || ['authentication_failed', 'oauth_org_not_allowed', 'rate_limit'].includes(odmowa)) throw powod() ?? (['overloaded', 'server_error'].includes(odmowa) ? new Klopot('przeciazenie') : wynik?.errors?.[0] ?? wynik?.result ? new Error(wynik.errors?.[0] ?? wynik.result) : new Klopot('inny'));
+    return w;
+  }
+
+  /** Swobodnie w folderze projektu, pytanie poza nim. Agenci nie mają dostępu do poleceń systemowych. */
+  async zgoda(rola, nazwa, wejscie) {
+    if (nazwa.startsWith('mcp__zespol__')) return { behavior: 'allow', updatedInput: wejscie };
+    const cel = wejscie.file_path ?? wejscie.path;
+    if (['Read', 'Write', 'Edit', 'Glob', 'Grep'].includes(nazwa) && (!cel || wFolderze(this.folder, cel))) return { behavior: 'allow', updatedInput: wejscie };
+    if (!['Write', 'Edit', 'Read', 'Glob', 'Grep'].includes(nazwa)) return { behavior: 'deny', message: 'This tool is not available in this app.' };
+    const odp = await this.pytaj({ t: 'zgoda', kto: rola, czyn: nazwa, cel: String(cel) }, ['czekaZgoda']);
+    return odp === true ? { behavior: 'allow', updatedInput: wejscie } : { behavior: 'deny', message: 'The user said no. Do it without leaving the project folder.' };
+  }
+
+  narzedzia(rola, w, krok) {
+    const lista = z.array(z.string()).min(1).max(8);
+    if (rola === 'planista') return [
+      tool('zapytaj', 'Ask the user short questions with ready answers to click. Waits for the reply.', {
+        pytania: z.array(z.object({ pytanie: z.string(), odpowiedzi: z.array(z.string()).min(2).max(4) })).min(1).max(3),
+      }, async ({ pytania }) => {
+        const odp = await this.pytaj({ t: 'pytania', kto: rola, pytania }, ['czekaOdp']);
+        if (typeof odp === 'string') return tekst(`The user replied in their own words: ${odp}`);
+        return tekst(pytania.map((p, i) => `${p.pytanie}\n→ ${odp?.[i] || 'Choose for me'}`).join('\n'));
+      }),
+      tool('zaproponuj_zespol', 'Pick a ready-made team for the project and show the user a card with it. Waits until the user clicks the start button. Use it once, at the beginning of a new project.', {
+        typ: z.enum(['strona', 'gra', 'inne']).describe('strona: a website; gra: a browser game; inne: everything else'),
+        nazwa_projektu: z.string().max(40).describe('Short project name, 2–4 words'),
+        plan: z.array(z.string()).min(2).max(4).describe('What will be made, in short points the user will understand'),
+      }, async ({ typ, nazwa_projektu, plan }) => {
+        if (this.zestaw) return blad('The team is already chosen. Hand out the task right away.');
+        const zs = ZESTAWY[typ];
+        if (!this.stan.wlasnaNazwa) this.pokaz({ nazwa: nazwa_projektu });
+        const odp = await this.pytaj({ t: 'zespol', kto: rola, typ, plan, etapy: zs.etapy }, ['czekaStart']);
+        if (typeof odp === 'string') return tekst(`The user didn't click the start button but wrote: ${odp}\nTake it into account and call "zaproponuj_zespol" again.`);
+        const chciane = Array.isArray(odp) ? odp : [];
+        this.zestaw = typ; this.etapy = zs.etapy.filter(e => !e.opcja || chciane.includes(e.rola)).map(e => e.rola);
+        this.stan.podglad = typ; this.stan.sklad = ['planista', ...this.etapy];
+        for (const e of this.etapy) this.zmien(e, 'czeka', ['czekaZadanie']);
+        this.pokaz({ ma: 'planista' });
+        return tekst(`The user clicked the start button. Team: ${this.etapy.map(e => ROLE[e].nazwa).join(', ')}. Now call "rozdaj_zadanie" for: ${ROLE[this.etapy[0]].nazwa}.`);
+      }),
+      tool('rozdaj_zadanie', 'Hand the task to the first person on the team. The rest of the team will get it in turn.', {
+        jezyk: z.string().max(40).describe('The language the user writes in, named in English, for example "Polish"'),
+        tytul: z.string().max(80), opis: z.string().describe('Full description of the task for someone who has not seen the conversation'), gotowe_gdy: lista.describe('Conditions that can be checked'),
+        skrot: z.string().max(220).describe('The same in one or two sentences, for the user'),
+      }, async a => {
+        if (!this.zestaw) return blad('Call "zaproponuj_zespol" first.');
+        if (krok.final) return blad('The work is finished. Call "oglos_wynik".');
+        w.zadanie = a; this.jezyk = a.jezyk; return tekst('Handed over. Stop now, write nothing.');
+      }),
+      tool('oglos_wynik', 'Tell the user that the work is ready.', {
+        wiadomosc: z.string().describe('One or two sentences'), zrobione: lista, do_wiedzy: z.array(z.string()).max(4).describe('What is an example to replace or does not work. Empty list if nothing.'),
+      }, async a => {
+        if (!krok.final) return blad('There is no result to announce yet.');
+        w.wynik = a;
+        const miniatura = await this.przegladarka.miniatura().catch(() => null);
+        this.wpis({ t: 'final', miniatura, kto: rola, tekst: a.wiadomosc, zrobione: a.zrobione, uwagi: a.do_wiedzy, podglad: this.stan.podglad }); return tekst('Announced. Stop now, write nothing.');
+      }),
+    ];
+    if (rola === 'tester') return [
+      tool('werdykt', 'Finish checking: approve the work or send it back for fixes.', {
+        dziala: z.boolean(), wiadomosc: z.string().describe('One sentence for the user'),
+        sprawdzone: z.array(z.string()).max(8).describe('What you really checked, each item starting with a past-tense verb in the first person, such as "clicked", "filled in"'),
+        uwagi: z.array(z.string()).max(6).describe('Problems to fix. Empty list when it works.'),
+      }, async a => {
+        if (!w.otwarto) return blad('You have not opened the project in the browser. Check it first.');
+        if (a.dziala && !a.sprawdzone.length) return blad('Write what you checked.');
+        if (!a.dziala && !a.uwagi.length) return blad('Write what needs fixing.');
+        w.werdykt = a; return tekst('Accepted. Stop now, write nothing.');
+      }),
+    ];
+    return [
+      tool('oddaj', 'Hand the finished work to the next person on the team.', {
+        tytul: z.string().max(80).describe('What is ready, briefly'), wiadomosc: z.string().describe('Two or three sentences in plain words: what you did and what to pay attention to'),
+        uwagi: z.array(z.string()).max(6).describe('Example data to replace and things that do not really work. Empty list if nothing.'),
+      }, async a => {
+        if (!fs.existsSync(path.join(this.folder, 'index.html'))) return blad('There is no index.html in the project folder.');
+        w.oddane = a; return tekst('Handed in. Stop now, write nothing.');
+      }),
+    ];
+  }
+}
+
+/** Zamienia użycie narzędzia na kod kroku. Zdania dla człowieka są w jezyki.mjs (pole `krok`). */
+function opis(nazwa, i) {
+  const plik = String(i.file_path ?? '').split(/[\\/]+/).pop();
+  switch (nazwa) {
+    case 'Write': return ['zapisuje', plik];
+    case 'Edit': return ['poprawia', plik];
+    case 'Read': return ['czyta', plik];
+    case 'Glob': case 'Grep': return ['przeglada'];
+    case 'mcp__zespol__otworz': return [i.szerokosc < 600 ? 'otwieraTel' : 'otwieraKomp'];
+    case 'mcp__zespol__kliknij': return [i.trzymaj ? 'trzyma' : 'klika', String(i.element)];
+    case 'mcp__zespol__wpisz': return ['wypelnia', String(i.element)];
+    case 'mcp__zespol__klawisz': return ['klawisze'];
+    case 'mcp__zespol__ikony': return ['ikony'];
+    case 'mcp__zespol__czcionka': return ['czcionka', CZCIONKI[i.nazwa]?.nazwa ?? ''];
+    case 'mcp__zespol__czytelnosc': return ['czytelnosc'];
+    case 'mcp__zespol__zrzut': return ['ekran'];
+    default: return null;
+  }
+}

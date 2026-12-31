@@ -1,0 +1,27 @@
+Required Notice: Copyright 2026 xsyntero (https://github.com/xsyntero/openblips)
+
+# What the license covers
+
+`LICENSE.md` (PolyForm Noncommercial 1.0.0) covers the OpenBlips source code, texts and graphics. The OpenBlips name and robot characters may not be used to present another product as OpenBlips or as connected with it.
+
+# Third-party files in this repository
+
+These keep their own licenses:
+
+| Files | From | License |
+|---|---|---|
+| `src/zasoby/axe.min.js` | [axe-core](https://github.com/dequelabs/axe-core), Deque Systems | MPL-2.0, `src/zasoby/axe-LICENCJA.txt` |
+| `src/zasoby/ikony.json` | [Lucide](https://github.com/lucide-icons/lucide) | ISC and MIT, `src/zasoby/ikony-LICENCJA.txt` |
+| `src/zasoby/czcionki/*.woff2` | Font authors, through [Fontsource](https://fontsource.org) | OFL-1.1, a `-LICENCJA.txt` file next to each font |
+
+Some interface patterns in `okno/czesci/podstawy.jsx` come from [shadcn/ui](https://github.com/shadcn-ui/ui), used under the MIT License:
+
+> Copyright (c) 2023 shadcn
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Packages installed from npm, including the proprietary Claude Agent SDK by Anthropic, are not part of this repository and have their own terms.

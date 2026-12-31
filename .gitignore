@@ -1,0 +1,20 @@
+# Lista dozwolonych: wszystko, czego tu nie ma, zostaje na dysku (projekty, rozmowy, logi, instalatory).
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/LICENSE.md
+!/NOTICE.md
+!/images/
+!/src/
+!/okno/
+!/test/
+!/narzedzia/
+!/build/
+!/package.json
+!/package-lock.json
+!/electron-builder.json
+!/vite.config.mjs
+!/Uruchom.cmd
+/src/okno/dist/
+*.log
