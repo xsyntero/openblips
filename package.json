@@ -4,7 +4,7 @@
   "private": true,
   "description": "A team of AI agents that builds websites and games with you",
   "type": "module",
-  "main": "src/main.mjs",
+  "main": "src/start.mjs",
   "scripts": {
     "start": "electron .",
     "instalator": "vite build && electron-builder --win --publish never",

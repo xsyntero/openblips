@@ -1,5 +1,5 @@
 // Czytelność i dostępność okna aplikacji (axe-core) w obu motywach. Rozmowy: test/pokaz-dane.mjs. Bez Claude.
-import { nativeTheme } from 'electron'; import fs from 'node:fs'; import path from 'node:path';
+import { ipcMain, nativeTheme } from 'electron'; import fs from 'node:fs'; import path from 'node:path';
 export default async ({ w, js, spij, klik, menu, czekaj }) => {
   // Badacz używa eval, na co okno słusznie nie pozwala. Wyłączamy tę ochronę tylko w teście.
   const d = w.webContents.debugger; d.attach('1.3'); await d.sendCommand('Page.enable'); await d.sendCommand('Page.setBypassCSP', { enabled: true }); await js('location.reload()'); await spij(800); await czekaj(`document.querySelector('.wiersz-p')`, 20000);
@@ -15,5 +15,7 @@ export default async ({ w, js, spij, klik, menu, czekaj }) => {
     for (const d of ['ogolne', 'wyglad', 'claude', 'o', 'zespol']) { await klik(`#ustawienia [data-dzial=${d}]`); await spij(700); await badaj(`ustawienia: ${d}`); }
     await klik('#agenci [data-k=budowniczy]'); await spij(700); await badaj('edycja agenta'); await klik('#wrocAgenci'); await spij(400); await klik('#dodajAgenta'); await spij(700); await badaj('nowy agent'); await klik('#wrocAgenci'); await spij(300);
     await klik('#ustawienia [data-dzial=o]'); await spij(400); await klik('#pokazWstep'); await spij(2500); await badaj('wstęp: zespół'); await klik('#dalej'); await spij(900); await badaj('wstęp: Claude'); await klik('#zaczynajmy'); await czekaj(`!document.getElementById('wstep')`, 3000); await spij(300);
+    w.webContents.send('zdarzenie', 'aktualizacja', m === 'dark' ? '9.9.8' : '9.9.9', null); await spij(700); await badaj('karta z nową wersją');
   }
+  ipcMain.removeHandler('aktualizuj'); ipcMain.handle('aktualizuj', () => new Promise(() => {})); await klik('#zaktualizuj'); await spij(900); for (const m of ['light', 'dark']) { nativeTheme.themeSource = m; await spij(400); await badaj('zasłona aktualizacji'); }
 };

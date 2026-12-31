@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, ArrowUp, ExternalLink, FileArchive, FolderOpen, Monitor, MousePointerClick, RotateCw, Smartphone, Users, X } from 'lucide-react';
-import { uzyj, ustaw, nowy as nowyProjekt, otworzUstawienia, wPrzegladarce, pliki, fokus, napisz, wskaz, nieWskazuj, zip } from '../dane.js';
+import { uzyjAkt, uzyj, ustaw, nowy as nowyProjekt, otworzUstawienia, wPrzegladarce, pliki, fokus, napisz, wskaz, nieWskazuj, zip } from '../dane.js';
 import { opisStanu, T } from '../teksty.js';
 import { clsx, Podpowiedz, Podpowiedzi } from './podstawy.jsx';
 import { Projekty } from './projekty.jsx';
@@ -10,6 +10,7 @@ import { Rozmowa } from './rozmowa.jsx';
 import { Zespol } from './zespol.jsx';
 import { Ustawienia } from './ustawienia.jsx';
 import { Przeszkoda, Wstep } from './wstep.jsx';
+import { Zaslona } from './aktualizacja.jsx';
 
 const mq = matchMedia('(min-width:1120px)'), uzyjSzeroko = () => useSyncExternalStore(f => { mq.addEventListener('change', f); return () => mq.removeEventListener('change', f); }, () => mq.matches);
 
@@ -39,7 +40,7 @@ export function Okno() {
   const skroty = useRef(); useEffect(() => { const f = e => skroty.current?.(e); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
   if (!gotowe) return <div className="ciagnij h-full" />;
   const widac = szeroko ? panel : wysuniety, przelacz = () => (szeroko ? ustaw({ panel: !panel, watek: null }) : (setWysuniety(!wysuniety), ustaw({ watek: null })));
-  skroty.current = e => { if (!e.ctrlKey || e.altKey || e.shiftKey || wstep || przeszkoda || adres) return; const co = { n: () => { ustaw({ dzial: null, agent: null }); nowyProjekt(); }, ',': () => otworzUstawienia(), b: () => dzial || przelacz() }[e.key.toLowerCase()]; if (co) { e.preventDefault(); co(); } };
+  skroty.current = e => { if (!e.ctrlKey || e.altKey || e.shiftKey || wstep || przeszkoda || adres || uzyjAkt()) return; const co = { n: () => { ustaw({ dzial: null, agent: null }); nowyProjekt(); }, ',': () => otworzUstawienia(), b: () => dzial || przelacz() }[e.key.toLowerCase()]; if (co) { e.preventDefault(); co(); } };
   return <Podpowiedzi><div id="okno" className={clsx('grid h-full grid-cols-[272px_minmax(0,1fr)]', szeroko && panel && 'grid-cols-[272px_minmax(0,1fr)_348px]')}>
     <Projekty />
     <div className="flex min-h-0 min-w-0 flex-col [--spod:var(--okno)]"><header className={clsx('ciagnij flex h-13 flex-none items-center gap-3 pl-7', widac && szeroko ? 'pr-3' : 'pr-[150px]')}><h2 id="nazwa" className="min-w-0 truncate text-[15px] font-semibold tracking-[-.01em]">{nazwa || T.nowyProjekt}</h2><p id="zdanie" role="status" className="flex-none text-[13.5px] text-cichy">{nowy ? '' : opisStanu(stan, role)}</p>
@@ -49,5 +50,6 @@ export function Okno() {
     <AnimatePresence>{adres && <Podglad key="podglad" adres={adres} />}</AnimatePresence>
     <Ustawienia />
     {wstep ? <Wstep /> : przeszkoda && <Przeszkoda />}
+    <Zaslona />
   </div></Podpowiedzi>;
 }

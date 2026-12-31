@@ -2,9 +2,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Archive, Ellipsis, FileArchive, FolderOpen, PencilLine, Plus, Settings } from 'lucide-react';
-import { uzyj, ustaw, otworz, nowy, usun, pliki, nazwij, przywroc, poKolei, aktualizuj, zip, otworzUstawienia } from '../dane.js';
+import { uzyj, ustaw, otworz, nowy, usun, pliki, nazwij, przywroc, poKolei, zip, otworzUstawienia } from '../dane.js';
 import { kiedy, opisProjektu, T } from '../teksty.js';
 import { clsx, Menu, Okienko, Pozycja, Twarz } from './podstawy.jsx';
+import { KartaWersji } from './aktualizacja.jsx';
 
 function Zmiana({ p }) {
   const r = useRef(), koniec = useRef(false); useEffect(() => { r.current.focus(); r.current.select(); }, []);
@@ -33,7 +34,7 @@ const STOPKA = 'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-cichy
 /** Krótki komunikat nad stopką lewej kolumny. Ten sam widać w ustawieniach. */
 export const Powiadom = () => { const toast = uzyj(s => s.toast); return <AnimatePresence>{toast && <motion.div key={toast.tekst} id="powiadom" role="status" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} className="mx-2 mb-2 flex items-center gap-3 rounded-2xl bg-pelny px-4 py-3 text-[13.5px] leading-snug text-na-pelnym"><span className="min-w-0 flex-1 czytaj">{toast.tekst}</span>{toast.cofnij && <button type="button" id="cofnij" className="flex-none font-semibold underline underline-offset-4" onClick={toast.cofnij}>{T.cofnij}</button>}</motion.div>}</AnimatePresence>; };
 export function Projekty() {
-  const lista = poKolei(uzyj(s => s.projekty)), archiwum = uzyj(s => s.archiwum), otwarte = uzyj(s => s.archiwumOtwarte), pusty = uzyj(s => s.aktywny === null), nowaWersja = uzyj(s => s.nowaWersja);
+  const lista = poKolei(uzyj(s => s.projekty)), archiwum = uzyj(s => s.archiwum), otwarte = uzyj(s => s.archiwumOtwarte), pusty = uzyj(s => s.aktywny === null), odlozona = uzyj(s => !!s.nowaWersja && s.aktPozniej);
   return <aside className="flex min-h-0 flex-col border-r border-linia bg-bok [--spod:var(--bok)]">
     <header className="ciagnij flex h-13 flex-none items-center gap-2.5 px-4"><Znaczek /><h1 className="text-[15.5px] font-semibold tracking-[-.02em]">OpenBlips</h1></header>
     <div className="px-3 pt-1 pb-3"><button type="button" id="nowy" className="guzik w-full" aria-pressed={pusty} onClick={nowy}><Plus size={17} />{T.nowyProjekt}</button></div>
@@ -41,10 +42,10 @@ export function Projekty() {
       {lista.length ? <ul id="projekty" className="grid grid-cols-[minmax(0,1fr)] gap-0.5">{lista.map(p => <Wiersz key={p.id} p={p} />)}</ul> : <p className="px-3 py-2 text-cichy">{T.brakProjektow}</p>}
     </nav>
     <Powiadom />
-    {nowaWersja && <div id="aktualizacja" role="status" className="wjazd mx-2 mb-2 rounded-2xl bg-uniesione p-3.5 shadow-[inset_0_1px_0_var(--blask),inset_0_0_0_1px_var(--linia-mocna)]"><b className="font-semibold">{T.wersjaGotowa}</b><p className="mt-0.5 text-[13px] leading-snug text-cichy">{T.wersjaOpis}</p><button type="button" className="guzik maly mt-2.5 w-full" onClick={aktualizuj}>{T.uruchomPonownie}</button></div>}
+    <KartaWersji />
     <footer className="flex-none border-t border-linia p-2">
       {archiwum.length > 0 && <button type="button" id="pokazArchiwum" className={STOPKA} onClick={() => ustaw({ archiwumOtwarte: true })}><Archive size={16} />{T.archiwum}<span className="ml-auto text-[13px] tabular-nums">{archiwum.length}</span></button>}
-      <button type="button" id="pokazUstawienia" className={STOPKA} title="Ctrl + ," onClick={() => otworzUstawienia()}><Settings size={16} />{T.ustawienia}</button>
+      <button type="button" id="pokazUstawienia" className={STOPKA} title="Ctrl + ," onClick={() => otworzUstawienia(odlozona ? 'o' : 'ogolne')}><Settings size={16} />{T.ustawienia}{odlozona && <span id="odlozona" className="ml-auto rounded-full bg-pelny px-2 py-0.5 text-xs font-medium text-na-pelnym">{T.akt.odznaka}</span>}</button>
     </footer>
     <Okienko id="archiwum" open={otwarte} onOpenChange={o => ustaw({ archiwumOtwarte: o })} tytul={T.usuniete} opis={T.usunieteOpis}>
       <ul id="archiwumLista" className="mt-4 -mr-3 min-h-0 overflow-y-auto pr-3">{archiwum.map(p => <li key={p.archiwum} className="flex items-center gap-4 border-t border-linia py-2.5"><span className="min-w-0 flex-1"><b className="block truncate font-medium">{p.nazwa}</b><small className="text-[13px] text-cichy">{T.usuniety(kiedy(p.usunieto))}</small></span><button type="button" className="guzik maly" aria-label={T.przywrocCo(p.nazwa)} onClick={() => przywroc(p.archiwum)}>{T.przywroc}</button></li>)}</ul>

@@ -5,11 +5,13 @@ import { T, ustawJezyk, ustawImiona } from './teksty.js';
 import { KOLORY } from '../src/wyglad.mjs';
 import { przygotuj } from './zdjecia.js';
 const api = window.zespol, sluchacze = new Set(), szkice = new Map(), usuwane = new Set();
-let s = { gotowe: false, role: {}, agenci: {}, modele: {}, zestawy: {}, jezyk: null, wersja: '', folder: '', ustawienia: {}, dzial: null, agent: null, wstep: false, claude: { ok: true }, sprawdza: false, projekty: {}, aktywny: null, wpisy: [], stan: null, mysli: null, nieczytane: {}, archiwum: [], archiwumOtwarte: false, toast: null, podglad: null, watek: null, panel: true, edytowany: null, swieze: null, nowaWersja: null, zdjecia: [] };
+let s = { gotowe: false, role: {}, agenci: {}, modele: {}, zestawy: {}, jezyk: null, wersja: '', folder: '', ustawienia: {}, dzial: null, agent: null, wstep: false, claude: { ok: true }, sprawdza: false, projekty: {}, aktywny: null, wpisy: [], stan: null, mysli: null, nieczytane: {}, archiwum: [], archiwumOtwarte: false, toast: null, podglad: null, watek: null, panel: true, edytowany: null, swieze: null, nowaWersja: null, akt: null, aktNa: null, aktSkad: null, aktPozniej: false, zaktualizowano: null, zdjecia: [] };
 const ustaw = z => { s = { ...s, ...(typeof z === 'function' ? z(s) : z) }; sluchacze.forEach(f => f()); };
 const sub = f => { sluchacze.add(f); return () => sluchacze.delete(f); };
 export const uzyj = f => useSyncExternalStore(sub, () => f(s));
 export { ustaw };
+/** Czy zasłona aktualizacji leży teraz na oknie (dla skrótów klawiszowych). */
+export const uzyjAkt = () => s.akt === 'trwa' || s.akt === 'gotowe';
 const pole = () => document.getElementById('pole');
 export const fokus = () => requestAnimationFrame(() => pole()?.focus());
 
@@ -76,7 +78,22 @@ export function koniecWstepu() { ustaw({ wstep: false }); if (!s.ustawienia.powi
 export const odpowiedz = (w, o) => api.odpowiedz(s.aktywny, w, o);
 export const stopWznow = () => (s.stan.faza === 'praca' ? api.stop(s.aktywny) : api.wznow(s.aktywny));
 export function nazwij(id, n) { ustaw({ edytowany: null }); n = n.trim(); if (n && n !== s.projekty[id]?.nazwa) { ustaw({ projekty: { ...s.projekty, [id]: { ...s.projekty[id], nazwa: n } } }); api.nazwij(id, n); } }
-export const pliki = id => api.folder(id ?? s.aktywny), wPrzegladarce = () => api.wPrzegladarce(s.aktywny), zaloguj = () => api.zaloguj(), aktualizuj = () => api.aktualizuj();
+export const pliki = id => api.folder(id ?? s.aktywny), wPrzegladarce = () => api.wPrzegladarce(s.aktywny), zaloguj = () => api.zaloguj();
+/* ── aktualizacja. akt: null, 'czeka' (aż zespół skończy), 'trwa', 'gotowe'; w oknie zastępczym też 'dlugo' i 'recznie' ── */
+const pracuje = () => Object.values(s.projekty).some(p => p.faza === 'praca');
+export const narysowane = () => api.narysowane(), otworzAplikacje = () => api.otworzAplikacje(), nieCzekaj = () => ustaw({ akt: null });
+export async function zaktualizuj(skad = null) {
+  if (s.akt === 'trwa' || !s.nowaWersja) return; if (pracuje()) return ustaw({ akt: 'czeka', aktSkad: null, aktPozniej: false });
+  if (pole()) szkice.set(s.aktywny, { tekst: pole().value, zdjecia: s.zdjecia });
+  ustaw({ akt: 'trwa', aktNa: s.nowaWersja, aktSkad: skad });
+  const lista = [...szkice].filter(([, d]) => d.tekst || d.zdjecia?.length).map(([id, d]) => ({ id, tekst: d.tekst, zdjecia: d.zdjecia ?? [] }));
+  await new Promise(r => setTimeout(r, TEST ? 0 : 1000));     // chwila, żeby zasłona zdążyła się rozlać
+  const w = await api.aktualizuj({ aktywny: s.aktywny, szkice: lista }).catch(() => 'blad');
+  if (w === 'praca') ustaw({ akt: 'czeka' }); else if (w !== 'trwa') { ustaw({ akt: null }); powiadom(T.akt.blad); }
+}
+export const pokazaneGotowe = () => { ustaw({ akt: null, dzial: null, zaktualizowano: s.aktNa }); fokus(); };
+/** Okno zastępcze: tylko animacja, bez projektów. */
+export async function startMostu() { const d = await api.most(); s = { ...s, ustawienia: d.ustawienia }; ruch(); przyjmijJezyk(d.jezyk, { modele: d.modele, agenci: d.agenci }); ustaw({ gotowe: true, akt: 'trwa', aktNa: d.na }); }
 let zegar;
 export function powiadom(tekst, cofnij) { clearTimeout(zegar); ustaw({ toast: { tekst, cofnij } }); zegar = setTimeout(() => ustaw({ toast: null }), 15000); }
 export async function podglad() { const adres = await api.podglad(s.aktywny); if (adres) ustaw({ podglad: adres }); else powiadom(T.brakPlikow); }
@@ -100,9 +117,11 @@ api.sluchaj((typ, d, id) => {
   if (usuwane.has(id)) return;
   if (typ === 'projekt') {
     const byl = s.projekty[id], nowe = id !== s.aktywny && ((d.pyta && !byl?.pyta) || (d.faza !== 'praca' && byl?.faza === 'praca'));
-    return ustaw({ projekty: { ...s.projekty, [id]: d }, ...(nowe && { nieczytane: { ...s.nieczytane, [id]: true } }) });
+    ustaw({ projekty: { ...s.projekty, [id]: d }, ...(nowe && { nieczytane: { ...s.nieczytane, [id]: true } }) });
+    if (s.akt === 'czeka' && !pracuje()) setTimeout(() => { if (s.akt === 'czeka' && !pracuje()) { ustaw({ akt: null }); zaktualizuj(); } }, TEST ? 0 : 2500); return;
   }
-  if (typ === 'aktualizacja') return ustaw({ nowaWersja: d });
+  if (typ === 'aktualizacja') return ustaw({ nowaWersja: d, aktPozniej: d === s.nowaWersja && s.aktPozniej });
+  if (typ === 'most') return ustaw({ akt: d });
   if (typ === 'limit') return ustaw({ ustawienia: { ...s.ustawienia, limit: d } });
   if (typ === 'pokaz') { if (s.dzial) zamknijUstawienia(); return void (id !== s.aktywny && otworz(id)); }
   if (id !== s.aktywny) return;
@@ -115,6 +134,10 @@ export async function zmienJezyk(wybor) { const t = pole()?.value, j = await api
 export async function start() {
   const r = await api.start(), projekty = Object.fromEntries(r.projekty.map(p => [p.id, p]));
   s = { ...s, ustawienia: r.ustawienia }; ruch(); przyjmijJezyk(r.jezyk, { modele: r.modele, agenci: r.agenci });
-  ustaw({ gotowe: true, zestawy: r.zestawy, nowaWersja: r.nowaWersja, folder: r.folder, wersja: r.wersja, claude: r.claude, wstep: !r.ustawienia.powitane && !r.projekty.length, projekty });
-  const ost = poKolei(s.projekty)[0]; if (ost) await otworz(ost.id); else nowy(); odswiezArchiwum();
+  ustaw({ gotowe: true, zestawy: r.zestawy, nowaWersja: r.nowaWersja, folder: r.folder, wersja: r.wersja, claude: r.claude, wstep: !r.ustawienia.powitane && !r.projekty.length, projekty, ...(r.powrot?.swieze && r.powrot.udana && { akt: 'gotowe', aktNa: r.wersja }) });
+  for (const d of r.powrot?.szkice ?? []) szkice.set(d.id, { tekst: d.tekst, zdjecia: d.zdjecia.map((z, i) => ({ ...z, id: `p${i}` })) });
+  const p = r.powrot, ost = p?.swieze ? s.projekty[p.aktywny] ?? (p.z && p.aktywny === null ? null : poKolei(s.projekty)[0]) : poKolei(s.projekty)[0]; if (ost) await otworz(ost.id); else nowy(); odswiezArchiwum();
+  // Szkic wraca do pola dopiero wtedy, gdy pole już jest na ekranie.
+  if (p?.szkice?.length) setTimeout(() => { const d = szkice.get(s.aktywny); if (d && pole() && !pole().value) { pole().value = d.tekst; ustaw({ zdjecia: d.zdjecia }); } }, 50);
+  if (p?.swieze && !p.udana) { narysowane(); powiadom(T.akt.nieWyszla); }
 }

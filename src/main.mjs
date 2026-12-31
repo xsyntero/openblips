@@ -1,5 +1,5 @@
 // Główny proces: okno, foldery projektów i połączenie interfejsu z silnikiem zespołu.
-import { app, BrowserWindow, ipcMain, protocol, session, shell, nativeTheme, dialog, Notification } from 'electron';
+import { app, BrowserWindow, ipcMain, protocol, screen, session, shell, nativeTheme, dialog, Notification } from 'electron';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs';
@@ -18,11 +18,12 @@ import { Agenci, TRYBY } from './agenci.mjs';
 import { MOTYWY, ROZMIARY } from './wyglad.mjs';
 import { JEZYKI } from './jezyki.mjs';
 import { pilnujAktualizacji } from './aktualizacje.mjs';
+import { Przesiadka, ustawMiejsce } from './przesiadka.mjs';
 
 const TU = import.meta.dirname, UKRYTE = process.argv.includes('--ukryte');
 // Zainstalowana aplikacja: projekty w Dokumentach, rozmowy w danych aplikacji. Wersja robocza i testy: wszystko w jednym folderze.
 const osobno = process.argv.find(a => a.startsWith('--korzen='))?.slice(9), zainstalowana = app.isPackaged && !osobno;
-const KORZEN = osobno ?? (zainstalowana ? app.getPath('userData') : path.dirname(TU)), PROJEKTY = zainstalowana ? path.join(app.getPath('documents'), 'OpenBlips') : path.join(KORZEN, 'projekty');
+const KORZEN = osobno ?? (zainstalowana ? app.getPath('userData') : path.dirname(TU)), PROJEKTY = zainstalowana ? path.join(app.getPath('documents'), app.getName()) : path.join(KORZEN, 'projekty');
 // Osobny profil okna, żeby wersja robocza i testy nie blokowały zainstalowanej aplikacji.
 if (osobno) app.setPath('userData', path.join(osobno, 'okno')); else if (!app.isPackaged) app.setPath('userData', path.join(app.getPath('appData'), 'OpenBlips-dev'));
 if (zainstalowana) app.setAppUserModelId('app.openblips.desktop');     // ten sam numer ma skrót z instalatora, bez niego Windows nie pokaże powiadomień
@@ -64,6 +65,10 @@ function zapiszUstawienia() {
   try { fs.writeFileSync(`${PLIK_USTAWIEN}.nowy`, JSON.stringify(ustawienia)); fs.renameSync(`${PLIK_USTAWIEN}.nowy`, PLIK_USTAWIEN); } catch (e) { dziennik('nie zapisano ustawień', e.message); }
 }
 const agenci = new Agenci(ustawienia, zapiszUstawienia);
+const przesiadka = new Przesiadka({ korzen: KORZEN, most: osobno ? path.join(KORZEN, 'most') : path.join(app.getPath('temp'), `${app.getName()}-update`), log: dziennik });
+/** Skąd wracamy po aktualizacji. `--updated` dopisuje instalator, także gdy poprzednia wersja nie umiała jeszcze niczego zapamiętać. */
+const powrot = przesiadka.odbierz(app.getVersion()) ?? (process.argv.includes('--updated') ? { z: null, swieze: true, udana: true } : null), poAktualizacji = !!powrot?.swieze;
+if (powrot) dziennik('po aktualizacji', `${powrot.z ?? '?'} → ${app.getVersion()}`);
 nativeTheme.themeSource = { jasny: 'light', ciemny: 'dark' }[ustawienia.wyglad] ?? 'system';
 /** Jedno ustawienie z okna. Motyw i rozmiar działają od razu. */
 function ustaw(klucz, v) {
@@ -187,6 +192,32 @@ function nowyProjekt(prosba) {
   return id;
 }
 
+/** Zapamiętane miejsce okna, o ile ten monitor nadal jest podłączony. */
+function naEkranie(b) { if (!b || ![b.x, b.y, b.width, b.height].every(Number.isInteger)) return null; const e = screen.getDisplayMatching(b).workArea; return b.x < e.x + e.width - 80 && b.x + b.width > e.x + 80 && b.y >= e.y - 20 && b.y < e.y + e.height - 80 ? b : null; }
+let pokazane = false;
+/** Po aktualizacji okno pojawia się dopiero narysowane i dopiero wtedy znika okno zastępcze. */
+function pokaz() {
+  if (pokazane || !poAktualizacji || !okno || okno.isDestroyed()) return; pokazane = true;
+  if (!UKRYTE) { powieksz(); if (powrot.pelny) okno.setFullScreen(true); else if (powrot.maks) okno.maximize(); okno.setOpacity(0); okno.show(); setTimeout(() => { if (okno && !okno.isDestroyed()) okno.setOpacity(1); }, 250); }     // przezroczyste do pierwszego obrazu, inaczej mignęłoby puste
+  setTimeout(() => { przesiadka.jestem(); if (!UKRYTE) setTimeout(() => { if (okno && !okno.isDestroyed()) okno.focus(); }, 400); }, 450); setTimeout(() => przesiadka.sprzatnij().catch(e => dziennik('nie sprzątnięto po aktualizacji', e.message)), 8000);
+}
+const pracujace = () => [...projekty.keys()].map(wiersz).filter(p => p.faza === 'praca');
+let aktualizuje = false, oddany = false;
+/** Tylko pierwsze narysowanie okna wraca na miejsce. Ponowne wczytanie widoku ma być zwyczajne. */
+const oddajPowrot = () => { const p = oddany ? null : powrot; oddany = true; return p; };
+/** Najpierw zapis i okno zastępcze, potem zwykłe zamknięcie i instalator. Gdy zespół pracuje, nic nie robi: okno poczeka i zapyta drugi raz. */
+async function aktualizuj(d) {
+  if (aktualizuje) return 'trwa'; if (!zainstaluj || !nowaWersja) return 'brak'; if (pracujace().length) return 'praca'; aktualizuje = true;
+  const maks = okno.isMaximized(), pelny = okno.isFullScreen(), miejsce = okno.getNormalBounds(), szkice = Array.isArray(d?.szkice) ? d.szkice : [], aktywny = d?.aktywny ?? null;
+  try {
+    przesiadka.zapamietaj({ z: app.getVersion(), na: nowaWersja, miejsce, maks, pelny, aktywny, szkice });
+    const zastepcze = !UKRYTE && await przesiadka.otworz({ miejsce, maks, pelny, rozmiar: ustawienia.rozmiar, motyw: nativeTheme.themeSource, tlo: TLO(), belka: BELKA(), dziennik: path.join(KORZEN, 'dziennik.log'), dlaOkna: { na: nowaWersja, jezyk: oJezyku(), modele: MODELE, agenci: agenci.dlaOkna(), ustawienia: { animacje: ustawienia.animacje } } });
+    if (pracujace().length || !okno || okno.isDestroyed()) { if (zastepcze) przesiadka.zamknij(); przesiadka.zapomnij(); return 'praca'; }
+    zainstaluj.teraz = true; okno.close(); if (okno && !zamykanie) { zainstaluj.teraz = false; przesiadka.zamknij(); przesiadka.zapomnij(); return 'praca'; }
+    return 'trwa';
+  } catch (e) { dziennik('aktualizacja nie ruszyła', e.message); przesiadka.zamknij(); return 'blad'; } finally { aktualizuje = false; }
+}
+
 // Drugie uruchomienie pokazuje już otwarte okno.
 if (!UKRYTE && !app.requestSingleInstanceLock()) app.exit(0);
 app.on('second-instance', () => { if (okno?.isMinimized()) okno.restore(); okno?.focus(); });
@@ -196,16 +227,17 @@ app.whenReady().then(() => {
   obsluz(session.defaultSession);
   session.defaultSession.setPermissionRequestHandler((_w, _p, ok) => ok(false));
   okno = new BrowserWindow({
-    width: 1360, height: 860, minWidth: 900, minHeight: 580, show: !UKRYTE, title: 'OpenBlips', backgroundColor: TLO(),
+    width: 1360, height: 860, ...(poAktualizacji && naEkranie(powrot.miejsce)), minWidth: 900, minHeight: 580, show: !UKRYTE && !poAktualizacji, title: 'OpenBlips', backgroundColor: TLO(),
     titleBarStyle: 'hidden', titleBarOverlay: BELKA(),
     webPreferences: { preload: path.join(TU, 'okno', 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: !UKRYTE },
   });
-  okno.webContents.on('did-finish-load', powieksz);
+  if (poAktualizacji && naEkranie(powrot.miejsce)) ustawMiejsce(okno, powrot.miejsce);
+  okno.webContents.on('did-finish-load', powieksz); if (poAktualizacji) setTimeout(pokaz, 10000); else setTimeout(() => przesiadka.sprzatnij().catch(() => {}), 20000).unref();
   okno.on('focus', () => okno.flashFrame(false));
   okno.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   okno.webContents.on('will-navigate', e => { if (e.url !== okno.webContents.getURL()) e.preventDefault(); });     // wolno tylko wczytać to samo okno jeszcze raz
   okno.on('close', e => {
-    const pracuja = [...projekty.keys()].map(wiersz).filter(p => p.faza === 'praca');
+    const pracuja = pracujace();
     if (pracuja.length && !UKRYTE && dialog.showMessageBoxSync(okno, { type: 'question', title: 'OpenBlips', message: pracuja.length === 1 ? T().jeszczePracuje(pracuja[0].nazwa) : T().jeszczePracuja(pracuja.length), detail: T().poZamknieciu, buttons: [T().zamknijO, T().zostaje], defaultId: 1, cancelId: 1, noLink: true })) return e.preventDefault();
     // Zapis musi pokazywać pracę w toku, dopiero potem zatrzymujemy agentów.
     for (const p of pracuja) magazyn.zapisz(p.id, () => projekty.get(p.id).zespol.zapis());
@@ -213,7 +245,9 @@ app.whenReady().then(() => {
     for (const { zespol, przegladarka } of projekty.values()) { zespol.stop(); przegladarka.zamknij(); }
   });
   nativeTheme.on('updated', () => { if (okno && !okno.isDestroyed()) { okno.setTitleBarOverlay(BELKA()); okno.setBackgroundColor(TLO()); } });
-  okno.on('closed', () => { okno = null; if (zainstaluj?.teraz) zainstaluj(); else app.quit(); });
+  okno.on('closed', () => { okno = null; if (!zainstaluj?.teraz) return app.quit();
+    zainstaluj(); setTimeout(() => { dziennik('instalator nie ruszył, otwieram aplikację z powrotem'); app.relaunch(); app.exit(0); }, 15000);     // gdy się uda, tego programu już wtedy nie ma
+  });
   okno.loadFile(path.join(TU, 'okno', 'dist', 'index.html'), UKRYTE ? { query: { spokoj: '1' } } : undefined);     // w testach bez animacji
 
   pilnujAktualizacji({ log: dziennik, gotowa: n => { nowaWersja = n; okno?.webContents.send('zdarzenie', 'aktualizacja', n, null); } }).then(f => { zainstaluj = f; }).catch(e => dziennik('aktualizacje nie działają', e.message));
@@ -221,7 +255,8 @@ app.whenReady().then(() => {
   const dlaOkna = () => Object.fromEntries(['wyglad', 'rozmiar', 'animacje', 'wysylanie', 'powiadomienia', 'dzwiek', 'zapasowy', 'powitane', 'tryb', 'limit'].map(k => [k, ustawienia[k]]));
   const z = id => (wTrakcieUsuwania.has(String(id)) ? null : projekty.get(String(id))), tresc = t => String(t).trim().slice(0, 4000);
   const obsluga = {
-    start: async () => ({ claude: await sprawdzClaude(), modele: MODELE, zestawy: Object.fromEntries(Object.entries(ZESTAWY).map(([k, x]) => [k, x.etapy.map(e => e.rola)])), agenci: agenci.dlaOkna(), jezyk: oJezyku(), ustawienia: dlaOkna(), wersja: app.getVersion(), projekty: [...projekty.keys()].map(wiersz), nowaWersja, folder: PROJEKTY }),
+    start: async () => ({ claude: await sprawdzClaude(), modele: MODELE, zestawy: Object.fromEntries(Object.entries(ZESTAWY).map(([k, x]) => [k, x.etapy.map(e => e.rola)])), agenci: agenci.dlaOkna(), jezyk: oJezyku(), ustawienia: dlaOkna(), wersja: app.getVersion(), projekty: [...projekty.keys()].map(wiersz), nowaWersja, folder: PROJEKTY, powrot: oddajPowrot() && { z: powrot.z, swieze: powrot.swieze, udana: powrot.udana, aktywny: powrot.aktywny ?? null, szkice: powrot.szkice ?? [] } }),
+    narysowane: pokaz,
     claude: sprawdzClaude, zainstalujClaude,
     ustaw: (k, v) => ustaw(String(k), v),
     // Każda zmiana zespołu zwraca całą listę agentów, więc okno nigdy nie zgaduje, co się zapisało.
@@ -253,8 +288,7 @@ app.whenReady().then(() => {
     archiwum: () => archiwum.lista(),
     podglad: id => { const p = z(id); return p && fs.existsSync(path.join(p.zespol.folder, 'index.html')) ? p.adres : null; },
     wPrzegladarce: id => z(id) && shell.openPath(path.join(z(id).zespol.folder, 'index.html')),
-    // Najpierw zwykłe zamknięcie okna (pyta, gdy zespół pracuje, i zapisuje rozmowy), instalacja dopiero po nim.
-    aktualizuj: () => { if (!zainstaluj || !nowaWersja) return; zainstaluj.teraz = true; okno.close(); if (okno && !zamykanie) zainstaluj.teraz = false; },
+    aktualizuj,
     jezyk: zmienJezyk,
     zaloguj,
     folder: id => z(id) && shell.openPath(z(id).zespol.folder),

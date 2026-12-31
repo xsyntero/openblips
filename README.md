@@ -25,7 +25,7 @@ OpenBlips runs the official Claude Code already on your computer, under your own
 3. The first start shows how the team works and checks Claude Code. If it is missing or signed out, the app walks you through it.
 4. Write what you want to build.
 
-New versions download on their own. The app tells you when one is ready.
+New versions download on their own. When one is ready, choose **Update**: the window stays where it is, the agents pass a package along for a moment, and you are back in the same project with your unsent text in place. If the team is working, the update waits until it finishes.
 
 ## What it can make
 

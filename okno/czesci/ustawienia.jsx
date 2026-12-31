@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Dialog } from 'radix-ui';
 import { ArrowLeft, ChevronRight, Info, Palette, Plus, RotateCw, SlidersHorizontal, UsersRound } from 'lucide-react';
-import { uzyj, ustaw, zamknijUstawienia, zmienJezyk, zmienTryb, zmienUstawienie, sprawdzClaude, sprawdzAktualizacje, folderProjektow, strona, zaloguj, aktualizuj } from '../dane.js';
+import { uzyj, ustaw, zamknijUstawienia, zmienJezyk, zmienTryb, zmienUstawienie, sprawdzClaude, sprawdzAktualizacje, folderProjektow, strona, zaloguj, zaktualizuj, nieCzekaj } from '../dane.js';
+import { odPrzycisku } from './aktualizacja.jsx';
 import { chwila, duza, lokal, T } from '../teksty.js';
 import { JEZYKI } from '../../src/jezyki.mjs';
 import { ROZMIARY, MOTYWY } from '../../src/wyglad.mjs';
@@ -49,9 +50,9 @@ function Claude() {
     <div className="mt-6 border-t border-linia"><Wlacznik k="zapasowy" tytul={T.zapasowy} opis={T.zapasowyOpis} /></div></>;
 }
 function OAplikacji() {
-  const wersja = uzyj(s => s.wersja), folder = uzyj(s => s.folder), nowa = uzyj(s => s.nowaWersja), [stan, setStan] = useState(null), sprawdz = async () => { setStan('trwa'); setStan(await sprawdzAktualizacje()); };
+  const wersja = uzyj(s => s.wersja), folder = uzyj(s => s.folder), nowa = uzyj(s => s.nowaWersja), czeka = uzyj(s => s.akt === 'czeka'), [stan, setStan] = useState(null), sprawdz = async () => { setStan('trwa'); setStan(await sprawdzAktualizacje()); };
   return <><div className="flex items-center gap-4 pb-5"><Znaczek size={60} /><div><p className="text-[22px] leading-tight font-semibold tracking-[-.02em]">OpenBlips</p><p className="text-cichy">{T.wersja} {wersja}</p></div></div>
-    <Rzad tytul={T.aktualizacje} opis={<span role="status">{nowa ? T.stanAkt.gotowa : T.stanAkt[stan] ?? T.aktOpis}</span>}><button type="button" className="lacze" onClick={() => strona('nowosci')}>{T.coNowego}</button>{nowa ? <button type="button" className="guzik glowny" onClick={aktualizuj}>{T.uruchomPonownie}</button> : <button type="button" id="sprawdzAkt" className="guzik" disabled={stan === 'trwa'} onClick={sprawdz}>{stan === 'trwa' ? T.sprawdzam : T.sprawdzAkt}</button>}</Rzad>
+    <Rzad tytul={T.aktualizacje} opis={<span role="status">{czeka ? T.akt.czeka : nowa ? T.akt.jest(nowa) : T.stanAkt[stan] ?? T.aktOpis}</span>}><button type="button" className="lacze" onClick={() => strona('nowosci')}>{T.coNowego}</button>{czeka ? <button type="button" className="guzik" onClick={nieCzekaj}>{T.anuluj}</button> : nowa ? <button type="button" id="zaktualizujUst" className="guzik glowny" onClick={e => zaktualizuj(odPrzycisku(e))}>{T.akt.zrob}</button> : <button type="button" id="sprawdzAkt" className="guzik" disabled={stan === 'trwa'} onClick={sprawdz}>{stan === 'trwa' ? T.sprawdzam : T.sprawdzAkt}</button>}</Rzad>
     <Rzad tytul={T.folderProjektow} opis={<span className="czytaj">{folder}</span>}><button type="button" className="guzik" onClick={folderProjektow}>{T.otworzFolder}</button></Rzad>
     <Rzad tytul={T.wprowadzenie} opis={T.wprowadzenieOpis}><button type="button" id="pokazWstep" className="guzik" onClick={() => ustaw({ dzial: null, wstep: true })}>{T.pokaz}</button></Rzad>
     <Rzad tytul={T.kod} opis={T.kodOpis}><button type="button" className="guzik" onClick={() => strona('github')}>{T.github}</button></Rzad></>;
