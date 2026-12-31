@@ -83,7 +83,8 @@ export class Przegladarka {
     const r = await this.cdp('Page.captureScreenshot', { format: 'jpeg', quality: 72, captureBeyondViewport: cala, ...(clip && { clip }) });
     return r.data;
   }
-  async miniatura() { await this.otworz(1280); const r = await this.cdp('Page.captureScreenshot', { format: 'jpeg', quality: 82, clip: { x: 0, y: 0, width: 1280, height: 800, scale: .75 } }); return `data:image/jpeg;base64,${r.data}`; }
+  /** Zrzut góry projektu na szerokości komputera. Mały (skala .34) trafia do dymków agentów, duży do karty wyniku. */
+  async miniatura(skala = .75, jakosc = 82) { await this.otworz(1280); const r = await this.cdp('Page.captureScreenshot', { format: 'jpeg', quality: jakosc, clip: { x: 0, y: 0, width: 1280, height: 800, scale: skala } }); return `data:image/jpeg;base64,${r.data}`; }
 
   async punkt(co) {
     const p = await this.js(`(async () => { const e = (${ZNAJDZ})(${JSON.stringify(co)}); if (!e) return null;

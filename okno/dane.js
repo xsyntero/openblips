@@ -5,7 +5,9 @@ import { T, ustawJezyk, ustawImiona } from './teksty.js';
 import { KOLORY } from '../src/wyglad.mjs';
 import { przygotuj } from './zdjecia.js';
 const api = window.zespol, sluchacze = new Set(), szkice = new Map(), usuwane = new Set();
-let s = { gotowe: false, role: {}, agenci: {}, modele: {}, zestawy: {}, jezyk: null, wersja: '', folder: '', ustawienia: {}, dzial: null, agent: null, wstep: false, claude: { ok: true }, sprawdza: false, projekty: {}, aktywny: null, wpisy: [], stan: null, mysli: null, nieczytane: {}, archiwum: [], archiwumOtwarte: false, toast: null, podglad: null, watek: null, panel: true, edytowany: null, swieze: null, nowaWersja: null, akt: null, aktNa: null, aktSkad: null, aktPozniej: false, zaktualizowano: null, zdjecia: [] };
+/** Panel po prawej pamięta, czy był otwarty, którą zakładkę pokazywał i jak był szeroki. */
+const PANEL = (() => { try { const d = JSON.parse(localStorage.getItem('panel')) ?? {}; return { panel: d.panel === true, karta: ['podglad', 'postep', 'pliki'].includes(d.karta) ? d.karta : 'postep', szerPanelu: Number.isFinite(d.szerPanelu) ? d.szerPanelu : 440 }; } catch { return { panel: false, karta: 'postep', szerPanelu: 440 }; } })();
+let s = { gotowe: false, role: {}, agenci: {}, modele: {}, zestawy: {}, jezyk: null, wersja: '', folder: '', ustawienia: {}, dzial: null, agent: null, wstep: false, claude: { ok: true }, sprawdza: false, projekty: {}, aktywny: null, wpisy: [], stan: null, mysli: null, nieczytane: {}, archiwum: [], archiwumOtwarte: false, toast: null, podglad: null, czat: null, ...PANEL, edytowany: null, swieze: null, nowaWersja: null, akt: null, aktNa: null, aktSkad: null, aktPozniej: false, zaktualizowano: null, zdjecia: [] };
 const ustaw = z => { s = { ...s, ...(typeof z === 'function' ? z(s) : z) }; sluchacze.forEach(f => f()); };
 const sub = f => { sluchacze.add(f); return () => sluchacze.delete(f); };
 export const uzyj = f => useSyncExternalStore(sub, () => f(s));
@@ -20,7 +22,7 @@ const bez = (o, k) => { const { [k]: _, ...r } = o; return r; };
 /** Zapamiętuje niewysłany tekst i zdjęcia starego projektu i wstawia te z nowego. */
 function przelacz(id, reszta) {
   const szkic = szkice.get(id); if (pole()) { szkice.set(s.aktywny, { tekst: pole().value, zdjecia: s.zdjecia }); pole().value = szkic?.tekst ?? ''; }
-  ustaw({ aktywny: id, zdjecia: szkic?.zdjecia ?? [], podglad: null, watek: null, mysli: null, swieze: null, ...reszta }); fokus();
+  ustaw({ aktywny: id, zdjecia: szkic?.zdjecia ?? [], podglad: null, czat: null, mysli: null, swieze: null, ...reszta }); fokus();
 }
 let proba = 0;
 export async function otworz(id) {
@@ -30,7 +32,7 @@ export async function otworz(id) {
 export function nowy() { proba++; przelacz(null, { wpisy: [], stan: NOWY() }); }
 let tworzy = false;
 export async function napisz(t, cel) {
-  const zdjecia = cel ? [] : s.zdjecia, d = { zdjecia: zdjecia.map(({ nazwa, dane, szer, wys, mini }) => ({ nazwa, dane, szer, wys, mini })), cel };
+  const zdjecia = cel ? [] : s.zdjecia, d = { zdjecia: zdjecia.map(({ nazwa, dane, szer, wys, mini }) => ({ nazwa, dane, szer, wys, mini })), cel, czat: s.czat };
   if (s.aktywny) { if (!cel) ustaw({ zdjecia: [] }); return void api.napisz(s.aktywny, t, d); }
   if (tworzy) return; tworzy = true; ustaw({ zdjecia: [] });
   try { const id = await api.utworz(t); await otworz(id); szkice.delete(null); api.napisz(id, t, d); } catch { if (pole()) pole().value = t; ustaw({ zdjecia }); } finally { tworzy = false; }
@@ -45,6 +47,11 @@ export async function dodajZdjecia(pliki) {
   if (zly !== null) powiadom(T.zlyPlik(zly)); fokus();
 }
 export const usunZdjecie = id => { ustaw({ zdjecia: s.zdjecia.filter(z => z.id !== id) }); fokus(); };
+/** Rozmowa z jednym agentem albo, dla null, rozmowa całego zespołu. */
+export const otworzCzat = k => { ustaw({ czat: k }); fokus(); };
+export function ustawPanel(z) { ustaw(z); try { localStorage.setItem('panel', JSON.stringify({ panel: s.panel, karta: s.karta, szerPanelu: s.szerPanelu })); } catch {} }
+export const pokazKarte = karta => ustawPanel({ panel: true, karta });
+export const plikiProjektu = () => api.plikiProjektu(s.aktywny), pokazPlik = p => api.pokazPlik(s.aktywny, p), adresPodgladu = () => api.podglad(s.aktywny);
 export const wskaz = () => api.wskaz(s.aktywny), nieWskazuj = () => api.nieWskazuj(s.aktywny);
 export async function wrocDoWersji(nr) { const r = await api.wersja(s.aktywny, nr); if (!r.ok) powiadom(T.wersjaZajeta); }
 export async function zip(id) { const r = await api.zip(id ?? s.aktywny); if (r !== null) powiadom(r ? T.zipGotowy : T.zipBlad); }

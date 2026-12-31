@@ -7,7 +7,8 @@ export default async ({ w, js, spij, klik, menu, czekaj }) => {
   const badaj = async co => { const r = await js(`axe.run(document, { resultTypes: ['violations'], runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa'] }).then(r => r.violations.map(v => v.id + ' x' + v.nodes.length + ': ' + v.nodes.slice(0, 3).map(n => n.target[0] + ' ' + (n.any[0]?.data?.contrastRatio ?? '') + ' ' + n.html.slice(0, 130)).join('\\n      ')))`); console.log(nativeTheme.themeSource, co, r.length ? `\n   ${r.join('\n   ')}` : 'czysto'); };
   for (const m of ['dark', 'light']) {
     nativeTheme.themeSource = m; await spij(400); await klik('.wiersz-p', 0); await spij(400); await badaj('rozmowa');
-    await klik('.stacja .agent', 1); await spij(300); await badaj('wątek'); await klik('#wrocZespol'); await spij(200);
+    await klik('.czat-a', 1); await spij(300); await badaj('rozmowa z agentem'); await klik('#czat-zespol'); await spij(200);
+    for (const k of ['postep', 'pliki', 'podglad']) { await klik(k === 'postep' ? '#listwa-postep' : `#karta-${k}`); await spij(700); await badaj(`panel: ${k}`); } await klik('#zwinPanel'); await spij(300);
     await menu(0); await spij(200); await badaj('menu'); await js(`document.getElementById('menu').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await spij(200);
     await klik('#nowy'); await spij(300); await badaj('nowy projekt');
     // Animacje wejścia rozjaśniają napisy, więc badanie czeka, aż się skończą.

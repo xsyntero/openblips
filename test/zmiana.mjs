@@ -12,5 +12,5 @@ export default async ({ js, zrzut, czekaj, napisz, klik, faza, spij }) => {
   const ile = await js(`document.querySelectorAll('.final').length`);
   await napisz('Zmień kolor przycisku na ciemnozielony i dopisz pod godzinami: Zapraszam bez zapisów');
   await czekaj(`document.querySelectorAll('.final').length > ${ile}`, 300000); await faza('wolne'); await spij(800); await zrzut('po-zmianie');
-  console.log('PRZEKAZAŃ:', await js(`document.querySelectorAll('.przekazanie').length`), 'SKŁAD:', await js(`document.querySelectorAll('.agent').length`));
+  console.log('PRZEKAZAŃ:', await js(`document.querySelectorAll('.przekazanie').length`), 'SKŁAD:', await js(`document.querySelectorAll('.czat-a').length`));
 };

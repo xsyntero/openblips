@@ -1,10 +1,10 @@
-// Lewa kolumna: projekty i kto przy nich pracuje.
+// Lewa kolumna: projekty, a pod otwartym projektem jego zespół i rozmowy z agentami.
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Archive, Ellipsis, FileArchive, FolderOpen, PencilLine, Plus, Settings } from 'lucide-react';
-import { uzyj, ustaw, otworz, nowy, usun, pliki, nazwij, przywroc, poKolei, zip, otworzUstawienia } from '../dane.js';
+import { Archive, Check, Ellipsis, FileArchive, FolderOpen, PencilLine, Plus, Settings, UsersRound } from 'lucide-react';
+import { uzyj, ustaw, otworz, nowy, usun, pliki, nazwij, przywroc, poKolei, zip, otworzUstawienia, otworzCzat } from '../dane.js';
 import { kiedy, opisProjektu, T } from '../teksty.js';
-import { clsx, Menu, Okienko, Pozycja, Twarz } from './podstawy.jsx';
+import { clsx, Menu, Okienko, Podpowiedz, Pozycja, Twarz } from './podstawy.jsx';
 import { KartaWersji } from './aktualizacja.jsx';
 
 function Zmiana({ p }) {
@@ -13,21 +13,38 @@ function Zmiana({ p }) {
   return <input ref={r} defaultValue={p.nazwa} maxLength={60} aria-label={T.nazwaProjektu} className="nazwa-pole my-1 h-10 w-full rounded-xl bg-okno px-3 font-medium shadow-[inset_0_0_0_1.5px_var(--tekst)] outline-none"
     onBlur={() => zamknij(true)} onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); zamknij(e.key === 'Enter'); } }} />;
 }
+const ROZMOWA = 'flex h-[34px] w-full items-center gap-2.5 rounded-[10px] pr-2 pl-2 text-left text-[14px] transition-colors', WYBRANA = 'bg-[color-mix(in_srgb,var(--tekst)_9%,transparent)]';
+/** Rozmowy otwartego projektu: cały zespół i każdy agent z osobna. */
+function Rozmowy({ nazwa }) {
+  const sklad = uzyj(s => s.stan.sklad), agenci = uzyj(s => s.stan.agenci), zrobione = uzyj(s => s.stan.zrobione), role = uzyj(s => s.role), czat = uzyj(s => s.czat);
+  if (sklad.length < 2) return null;
+  return <ul id="rozmowy" aria-label={T.czaty(nazwa)} className="mt-0.5 mb-1.5 ml-[18px] grid gap-px border-l border-linia pl-2">
+    <li><button type="button" id="czat-zespol" className={clsx(ROZMOWA, czat === null ? WYBRANA : 'text-cichy hover:bg-dotyk hover:text-tekst')} aria-current={czat === null || undefined} onClick={() => otworzCzat(null)}><span className="grid size-[22px] flex-none place-items-center"><UsersRound size={16} /></span><span className={clsx('truncate', czat === null && 'font-medium text-tekst')}>{T.calyZespol}</span></button></li>
+    {sklad.map(k => { const a = agenci[k], stan = a?.stan ?? 'czeka', wybrany = czat === k; return <li key={k} className={`ag-${k} group/a relative`}>
+      <button type="button" className={clsx('czat-a', ROZMOWA, wybrany ? WYBRANA : 'hover:bg-dotyk')} data-k={k} aria-current={wybrany || undefined} aria-label={T.kartaAgenta(role[k].nazwa, T.stan[stan])} onClick={() => otworzCzat(k)}>
+        <Twarz k={k} size={22} stan={stan} teraz={a?.teraz} /><span className={clsx('min-w-0 flex-1 truncate', wybrany ? 'font-medium text-tekst' : stan !== 'czeka' ? 'font-medium text-at' : 'text-cichy group-hover/a:text-tekst')}>{role[k].nazwa}</span>
+        <span className="flex flex-none items-center group-hover/a:invisible group-focus-within/a:invisible">{stan === 'pracuje' ? <span className="kropki"><i /><i /><i /></span> : stan === 'pyta' ? <span className="rounded-full bg-pelny px-2 text-[12px] font-semibold text-na-pelnym">{T.stan.pyta}</span> : zrobione.includes(k) ? <Check size={15} strokeWidth={2.6} className="text-dobrze" /> : null}</span>
+      </button>
+      {!role[k].usuniety && <Podpowiedz t={T.edytujAgenta} side="right"><button type="button" className="edytuj kolko absolute! top-[3px] right-1 size-7! opacity-0 group-hover/a:opacity-100 focus-visible:opacity-100" aria-label={`${T.edytujAgenta}: ${role[k].nazwa}`} onClick={() => otworzUstawienia('zespol', k)}><PencilLine size={14} /></button></Podpowiedz>}
+    </li>; })}
+  </ul>;
+}
 function Wiersz({ p }) {
   const role = uzyj(s => s.role), aktywny = uzyj(s => s.aktywny === p.id), nowe = uzyj(s => !!s.nieczytane[p.id]), edycja = uzyj(s => s.edytowany === p.id), [menu, setMenu] = useState(false), zmiana = useRef(false);
   if (edycja) return <li><Zmiana p={p} /></li>;
   const t = opisProjektu(p, role), sklad = p.sklad ?? ['planista'];
   return <motion.li layout="position" className="group relative" onContextMenu={e => { e.preventDefault(); setMenu(true); }}>
-    <button type="button" className={clsx('wiersz-p block w-full rounded-xl px-3 py-2.5 text-left transition-colors', aktywny ? 'bg-[color-mix(in_srgb,var(--tekst)_9%,transparent)]' : 'hover:bg-dotyk')} data-id={p.id} aria-current={aktywny || undefined} aria-label={nowe ? `${p.nazwa}, ${t}, ${T.nowe}` : undefined} title={p.nazwa} onClick={() => otworz(p.id)}>
+    <button type="button" className={clsx('wiersz-p block w-full rounded-xl px-3 py-2.5 text-left transition-colors', aktywny && sklad.length < 2 ? 'bg-[color-mix(in_srgb,var(--tekst)_9%,transparent)]' : 'hover:bg-dotyk')} data-id={p.id} aria-current={aktywny || undefined} aria-label={nowe ? `${p.nazwa}, ${t}, ${T.nowe}` : undefined} title={p.nazwa} onClick={() => otworz(p.id)}>
       <span className="flex items-baseline gap-2"><b className="min-w-0 flex-1 truncate font-medium">{p.nazwa}</b><time className="text-xs text-cichy group-hover:invisible group-has-[.wiecej[data-state=open]]:invisible">{kiedy(p.zmieniono)}</time></span>
       <span className="mt-1 flex items-center gap-2"><small className={clsx('min-w-0 flex-1 truncate text-[13px]', p.pyta ? 'font-semibold text-tekst' : p.kto ? `ag-${p.kto} text-at` : 'text-cichy')}>{t}</small>
         {nowe && <i className="size-2 rounded-full bg-tekst" />}
-        <span className="flex">{sklad.map((k, i) => <Twarz key={k} k={k} size={18} stan={p.kto === k ? (p.pyta ? 'pyta' : 'pracuje') : 'czeka'} className={clsx(i && '-ml-1', p.faza === 'praca' && p.kto !== k && 'opacity-40')} />)}</span></span>
+        {!(aktywny && sklad.length > 1) && <span className="flex">{sklad.map((k, i) => <Twarz key={k} k={k} size={18} stan={p.kto === k ? (p.pyta ? 'pyta' : 'pracuje') : 'czeka'} className={clsx(i && '-ml-1', p.faza === 'praca' && p.kto !== k && 'opacity-40')} />)}</span>}</span>
     </button>
     <Menu open={menu} onOpenChange={setMenu} onCloseAutoFocus={e => { if (zmiana.current) { e.preventDefault(); zmiana.current = false; ustaw({ edytowany: p.id }); } }}
       trigger={<button type="button" className="wiecej kolko absolute! top-1.5 right-1.5 size-7! opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100" aria-label={T.opcje(p.nazwa)}><Ellipsis size={17} /></button>}>
       <Pozycja id="mNazwa" Znak={PencilLine} onSelect={() => { zmiana.current = true; }}>{T.zmienNazwe}</Pozycja><Pozycja id="mPliki" Znak={FolderOpen} onSelect={() => pliki(p.id)}>{T.pokazPliki}</Pozycja><Pozycja id="mZip" Znak={FileArchive} onSelect={() => zip(p.id)}>{T.zapiszZip}</Pozycja><Pozycja id="mUsun" Znak={Archive} onSelect={() => usun(p.id)}>{T.usunProjekt}</Pozycja>
     </Menu>
+    {aktywny && <Rozmowy nazwa={p.nazwa} />}
   </motion.li>;
 }
 const STOPKA = 'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-cichy hover:bg-dotyk hover:text-tekst';

@@ -117,7 +117,7 @@ function wiersz(id) {
 function powiadom(id) {
   if (!ustawienia.powiadomienia || !okno || okno.isDestroyed() || (okno.isFocused() && !UKRYTE)) return;
   const { stan, wpisy } = projekty.get(id).zespol, w = wiersz(id), ost = wpisy.findLast(x => !['info', 'kroki'].includes(x.t));
-  const body = w.pyta ? T().powPyta : stan.faza === 'limit' ? T().limitTytul : stan.faza === 'blad' ? T().przerwaneTytul : ost?.t === 'final' ? T().powGotowe : T().powOdpowiedz;
+  const body = w.pyta ? T().powPyta : stan.faza === 'limit' ? T().limitTytul : stan.faza === 'blad' ? T().przerwaneTytul : ost?.t === 'final' ? T().powGotowe : ost?.kto && ost.kto !== 'planista' ? T().powOdpowiedzZespolu : T().powOdpowiedz;
   dziennik('powiadomienie', id, body); if (UKRYTE) return;
   okno.flashFrame(true); if (!Notification.isSupported()) return;
   const n = new Notification({ title: w.nazwa, body, silent: !ustawienia.dzwiek }); powiadomienia.add(n);
@@ -178,6 +178,13 @@ async function zip(id) {
   const { canceled, filePath } = await dialog.showSaveDialog(okno, { defaultPath: path.join(app.getPath('downloads'), `${nazwa}.zip`), filters: [{ name: 'ZIP', extensions: ['zip'] }] });
   if (canceled || !filePath) return null;
   try { await zapiszZip(p.zespol.folder, filePath); shell.showItemInFolder(filePath); return true; } catch (e) { dziennik('nie zapisano ZIP', id, e.message); return false; }
+}
+/** Pliki projektu do zakładki „Pliki": ścieżki względne, bez ukrytych, najwyżej 500. */
+function plikiProjektu(folder) {
+  const w = [], idz = (gdzie, ile) => { let lista; try { lista = fs.readdirSync(path.join(folder, gdzie), { withFileTypes: true }); } catch { return; }
+    for (const e of lista.sort((a, b) => a.isDirectory() - b.isDirectory() || a.name.localeCompare(b.name))) { if (w.length >= 500 || e.name.startsWith('.') || e.isSymbolicLink()) continue; const s = gdzie ? `${gdzie}/${e.name}` : e.name;
+      if (e.isDirectory()) { if (ile < 6) idz(s, ile + 1); } else try { const st = fs.statSync(path.join(folder, s)); w.push({ sciezka: s, rozmiar: st.size, zmieniono: st.mtimeMs }); } catch {} } };
+  idz('', 0); return w;
 }
 /** Projekt ze starszej aplikacji nie ma zapisanych wersji. Zapisujemy go przed pierwszą zmianą, żeby było do czego wrócić. */
 async function zapiszStary(id) {
@@ -274,7 +281,7 @@ app.whenReady().then(() => {
     otworz: id => { const p = z(id); return p ? { stan: p.zespol.stan, wpisy: p.zespol.wpisy, mysli: p.zespol.mysli } : null; },
     napisz: async (id, t, d) => {
       if (z(id)) await zapiszStary(String(id)); const p = z(id); if (!p) return; const zdjecia = zapiszZdjecia(p.zespol.folder, d?.zdjecia), cel = typeof d?.cel?.opis === 'string' ? { nazwa: String(d.cel.nazwa).slice(0, 40), opis: d.cel.opis.slice(0, 500) } : null;
-      if (tresc(t) || zdjecia.length) p.zespol.napisz(tresc(t), { zdjecia, cel });
+      if (tresc(t) || zdjecia.length) p.zespol.napisz(tresc(t), { zdjecia, cel, czat: typeof d?.czat === 'string' ? d.czat.slice(0, 40) : null });
     },
     wskaz: id => (z(id) ? wskaz(okno, z(id).adres) : null), nieWskazuj: id => { if (z(id)) przerwijWskazywanie(okno, z(id).adres); },
     wersja: (id, nr) => wrocDoWersji(String(id), String(nr)),
@@ -292,6 +299,8 @@ app.whenReady().then(() => {
     jezyk: zmienJezyk,
     zaloguj,
     folder: id => z(id) && shell.openPath(z(id).zespol.folder),
+    plikiProjektu: id => (z(id) ? { adres: z(id).adres, pliki: plikiProjektu(z(id).zespol.folder) } : null),
+    pokazPlik: (id, s) => { const p = z(id), cel = p && path.join(p.zespol.folder, String(s)); if (cel && wFolderze(p.zespol.folder, cel) && fs.existsSync(cel)) shell.showItemInFolder(cel); },
   };
   for (const [n, fn] of Object.entries(obsluga)) ipcMain.handle(n, (e, ...a) => { if (e.senderFrame !== okno?.webContents.mainFrame) throw new Error('Niedozwolone.'); return fn(...a); });
 });

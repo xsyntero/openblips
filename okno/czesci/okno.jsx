@@ -1,13 +1,13 @@
 // Układ okna: projekty, rozmowa, zespół oraz ekrany na wierzchu.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, ArrowUp, ExternalLink, FileArchive, FolderOpen, Monitor, MousePointerClick, RotateCw, Smartphone, Users, X } from 'lucide-react';
-import { uzyjAkt, uzyj, ustaw, nowy as nowyProjekt, otworzUstawienia, wPrzegladarce, pliki, fokus, napisz, wskaz, nieWskazuj, zip } from '../dane.js';
+import { ArrowLeft, ArrowUp, ExternalLink, FileArchive, FolderOpen, Monitor, MousePointerClick, RotateCw, Smartphone, X } from 'lucide-react';
+import { uzyjAkt, uzyj, ustaw, ustawPanel, nowy as nowyProjekt, otworzUstawienia, wPrzegladarce, pliki, fokus, napisz, wskaz, nieWskazuj, zip } from '../dane.js';
 import { opisStanu, T } from '../teksty.js';
-import { clsx, Podpowiedz, Podpowiedzi } from './podstawy.jsx';
+import { clsx, Imie, Podpowiedz, Podpowiedzi, Twarz } from './podstawy.jsx';
 import { Projekty } from './projekty.jsx';
 import { Rozmowa } from './rozmowa.jsx';
-import { Zespol } from './zespol.jsx';
+import { Listwa, Panel } from './zespol.jsx';
 import { Ustawienia } from './ustawienia.jsx';
 import { Przeszkoda, Wstep } from './wstep.jsx';
 import { Zaslona } from './aktualizacja.jsx';
@@ -34,19 +34,20 @@ function Podglad({ adres }) {
   </motion.section>;
 }
 export function Okno() {
-  const gotowe = uzyj(s => s.gotowe && !!s.stan), nowy = uzyj(s => s.aktywny === null), przeszkoda = uzyj(s => !s.claude.ok && !s.dzial), wstep = uzyj(s => s.wstep), dzial = uzyj(s => s.dzial), stan = uzyj(s => s.stan), role = uzyj(s => s.role), adres = uzyj(s => s.podglad), panel = uzyj(s => s.panel), watek = uzyj(s => s.watek), szeroko = uzyjSzeroko(), [wysuniety, setWysuniety] = useState(false);
+  const gotowe = uzyj(s => s.gotowe && !!s.stan), nowy = uzyj(s => s.aktywny === null), przeszkoda = uzyj(s => !s.claude.ok && !s.dzial), wstep = uzyj(s => s.wstep), dzial = uzyj(s => s.dzial), stan = uzyj(s => s.stan), role = uzyj(s => s.role), adres = uzyj(s => s.podglad), panel = uzyj(s => s.panel), szer = uzyj(s => s.szerPanelu), czat = uzyj(s => s.czat), szeroko = uzyjSzeroko();
   const nazwa = stan?.nazwa || stan?.tytul; useEffect(() => { document.title = nazwa ? `${nazwa} – OpenBlips` : 'OpenBlips'; }, [nazwa]);
-  useEffect(() => { if (watek) setWysuniety(true); }, [watek]);
   const skroty = useRef(); useEffect(() => { const f = e => skroty.current?.(e); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
   if (!gotowe) return <div className="ciagnij h-full" />;
-  const widac = szeroko ? panel : wysuniety, przelacz = () => (szeroko ? ustaw({ panel: !panel, watek: null }) : (setWysuniety(!wysuniety), ustaw({ watek: null })));
-  skroty.current = e => { if (!e.ctrlKey || e.altKey || e.shiftKey || wstep || przeszkoda || adres || uzyjAkt()) return; const co = { n: () => { ustaw({ dzial: null, agent: null }); nowyProjekt(); }, ',': () => otworzUstawienia(), b: () => dzial || przelacz() }[e.key.toLowerCase()]; if (co) { e.preventDefault(); co(); } };
-  return <Podpowiedzi><div id="okno" className={clsx('grid h-full grid-cols-[272px_minmax(0,1fr)]', szeroko && panel && 'grid-cols-[272px_minmax(0,1fr)_348px]')}>
+  const obok = szeroko && panel, a = czat && stan.agenci[czat];
+  skroty.current = e => { if (!e.ctrlKey || e.altKey || e.shiftKey || wstep || przeszkoda || adres || uzyjAkt()) return; const co = { n: () => { ustaw({ dzial: null, agent: null }); nowyProjekt(); }, ',': () => otworzUstawienia(), b: () => dzial || ustawPanel({ panel: !panel }) }[e.key.toLowerCase()]; if (co) { e.preventDefault(); co(); } };
+  return <Podpowiedzi><div id="okno" className="grid h-full" style={{ gridTemplateColumns: `272px minmax(0,1fr) ${obok ? `clamp(320px, ${szer}px, calc(100vw - 672px))` : '52px'}` }}>
     <Projekty />
-    <div className="flex min-h-0 min-w-0 flex-col [--spod:var(--okno)]"><header className={clsx('ciagnij flex h-13 flex-none items-center gap-3 pl-7', widac && szeroko ? 'pr-3' : 'pr-[150px]')}><h2 id="nazwa" className="min-w-0 truncate text-[15px] font-semibold tracking-[-.01em]">{nazwa || T.nowyProjekt}</h2><p id="zdanie" role="status" className="flex-none text-[13.5px] text-cichy">{nowy ? '' : opisStanu(stan, role)}</p>
-      <Podpowiedz t={widac ? T.ukryjZespol : T.pokazZespol}><button type="button" id="przelaczZespol" className="kolko trzymaj ml-auto" aria-pressed={widac} aria-label={widac ? T.ukryjZespol : T.pokazZespol} onClick={przelacz}><Users size={17} /></button></Podpowiedz></header><Rozmowa /></div>
-    {szeroko && panel && <Zespol />}
-    <AnimatePresence>{!szeroko && wysuniety && <motion.div key="panel" className="fixed inset-y-0 right-0 z-10 w-[356px] shadow-[-12px_0_32px_-12px_rgb(0_0_0/.3)]" initial={{ x: 380 }} animate={{ x: 0 }} exit={{ x: 380 }}><Zespol zamknij={() => { setWysuniety(false); ustaw({ watek: null }); }} /></motion.div>}</AnimatePresence>
+    <div className="flex min-h-0 min-w-0 flex-col [--spod:var(--okno)]"><header className={clsx('ciagnij flex h-13 flex-none items-center gap-3 pl-7', obok ? 'pr-4' : 'pr-[102px]')}>
+      {czat ? <><Twarz k={czat} stan={a?.stan ?? 'czeka'} teraz={a?.teraz} size={28} /><h2 id="nazwa" className="min-w-0 truncate text-[15px] tracking-[-.01em]"><Imie k={czat} /></h2><p id="zdanie" role="status" className="min-w-0 truncate text-[13.5px] text-cichy">{nazwa}</p></>
+        : <><h2 id="nazwa" className="min-w-0 truncate text-[15px] font-semibold tracking-[-.01em]">{nazwa || T.nowyProjekt}</h2><p id="zdanie" role="status" className="flex-none text-[13.5px] text-cichy">{nowy ? '' : opisStanu(stan, role)}</p></>}
+    </header><Rozmowa /></div>
+    {obok ? <Panel /> : <Listwa />}
+    <AnimatePresence>{!szeroko && panel && <motion.div key="panel" className="fixed inset-y-0 right-0 z-10 w-[min(420px,calc(100vw-120px))] shadow-[-12px_0_32px_-12px_rgb(0_0_0/.3)]" initial={{ x: 440 }} animate={{ x: 0 }} exit={{ x: 440 }}><Panel nakladka /></motion.div>}</AnimatePresence>
     <AnimatePresence>{adres && <Podglad key="podglad" adres={adres} />}</AnimatePresence>
     <Ustawienia />
     {wstep ? <Wstep /> : przeszkoda && <Przeszkoda />}
