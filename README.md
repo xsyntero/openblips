@@ -22,7 +22,8 @@ OpenBlips runs the official Claude Code already on your computer, under your own
 
 1. Open the [latest release](https://github.com/xsyntero/openblips/releases/latest) and download the `OpenBlips-Setup` file.
 2. Run it. Windows may show "Windows protected your PC", because the installer is not signed yet. Choose **More info**, then **Run anyway**.
-3. Write what you want to build.
+3. The first start shows how the team works and checks Claude Code. If it is missing or signed out, the app walks you through it.
+4. Write what you want to build.
 
 New versions download on their own. The app tells you when one is ready.
 
@@ -46,6 +47,19 @@ New versions download on their own. The app tells you when one is ready.
 - **Save it as a ZIP** to send it to someone or put it online.
 
 ![Clicking the heading of the website to change it](images/point.png)
+
+## Your own team
+
+The recommended team works right away, so you don't have to set anything up. When you want to change it, open **Settings**, then **Team**:
+
+- **Edit an agent.** Give them a name, a color and a head, choose the Claude model and how long they think.
+- **Lasting instructions.** Write something once, such as "add my signature at the bottom of every page", and the agent remembers it in every project.
+- **Add your own agent.** Up to six, for example someone who only looks after the texts.
+- **Restore recommended** brings the original agent back.
+
+Settings also have text size, light and dark theme, sounds, and how much of your Claude limit is left.
+
+![Editing an agent: name, color, head, lasting instructions and model](images/agent.png)
 
 ## Your files
 
@@ -99,6 +113,8 @@ OpenBlips to mały zespół agentów AI, który buduje z Tobą strony i gry na T
 Potrzebujesz Windowsa 10 lub 11, zainstalowanego [Claude Code](https://claude.com/claude-code) i subskrypcji Claude, która go obejmuje. Praca zespołu zużywa Twoje własne limity.
 
 W podglądzie klikniesz to, co chcesz zmienić, i napiszesz, jak ma wyglądać. Możesz dodać własne zdjęcia, wrócić do wcześniejszej wersji i zapisać projekt jako ZIP.
+
+W ustawieniach zmienisz imię, wygląd i model każdego agenta, dasz mu stałe wskazówki i dodasz do zespołu własnych agentów. Przy pierwszym uruchomieniu aplikacja pokaże, jak pracuje zespół, i pomoże podłączyć Claude.
 
 Przy instalacji Windows może pokazać ostrzeżenie, bo instalator nie jest jeszcze podpisany. Wybierz **Więcej informacji**, potem **Uruchom mimo to**. Aplikacja sama włącza polski, gdy Windows jest po polsku. Język zmienisz w ustawieniach.
 
