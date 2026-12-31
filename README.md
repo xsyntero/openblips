@@ -66,7 +66,7 @@ npm run okno
 npm start
 ```
 
-`npm run okno` builds the window, and `npm run instalator` builds the installer. Names and comments in the code are in Polish. The agents' instructions, in `src/zestawy.mjs`, are in English.
+The first start downloads Electron. `npm run okno` builds the window, and `npm run instalator` builds the installer. Names and comments in the code are in Polish. The agents' instructions, in `src/zestawy.mjs`, are in English.
 
 | Folder | What is inside |
 |---|---|
