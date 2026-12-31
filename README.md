@@ -34,6 +34,8 @@ New versions download on their own. The app tells you when one is ready.
 
 ![The finished bakery website, opened inside OpenBlips](images/website.png)
 
+![Snail Mail, a small game made from one sentence](images/game.png)
+
 ## Your files
 
 Projects are ordinary files in `Documents\OpenBlips`. Agents work freely inside the project folder and ask you before touching anything outside it. Deleted projects go to an archive, and you can restore them.
