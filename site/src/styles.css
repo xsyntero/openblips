@@ -82,6 +82,8 @@
 .window{position:relative;padding:8px;border-radius:22px;background:var(--color-night);box-shadow:0 0 0 1px rgb(255 255 255/.13)}
 .window-side,.window-chat{display:none}
 .window-sheet{display:grid;min-height:clamp(200px,64vw,390px);border-radius:15px;overflow:hidden;font-size:clamp(.78rem,3.46vw,1rem)}
+.window-pause{position:absolute;right:18px;bottom:18px;display:grid;place-items:center;width:36px;height:36px;border-radius:99px;background:rgb(27 26 31/.78);color:#fff;transition:background-color .15s}
+.window-pause:hover{background:var(--color-dark)}
 
 /* The sheet: every stage lies in the same place. The plan decides about the height, the rest covers it. */
 .sheet{position:relative;display:grid;min-width:0;border-radius:inherit;overflow:hidden;background:#fff;color:var(--color-dark)}
@@ -91,8 +93,9 @@
 .sheet-plan p{font-weight:700;font-size:1.35em;line-height:1.2;letter-spacing:-.02em;margin-bottom:.7em;text-wrap:balance}
 .sheet-plan li{position:relative;padding:.3em 0 .3em 1.5em;line-height:1.35}
 .sheet-plan li::before{content:"";position:absolute;left:0;top:.56em;width:.8em;height:.8em;border-radius:.25em;border:2px solid #b9b5c2}
-.sheet-code{position:absolute;inset:0;overflow:hidden;padding:5% 6%;background:var(--color-dark);color:#cfcbd6;font:400 .74em/1.75 ui-monospace,Consolas,monospace;white-space:pre;opacity:0;transition:opacity .4s}
-.sheet-code span{display:block}
+.sheet-code{position:absolute;inset:0;overflow:hidden;padding:5% 0 5% 6%;background:var(--color-dark);color:#cfcbd6;font:400 .74em/1.75 ui-monospace,Consolas,monospace;white-space:pre;opacity:0;transition:opacity .4s}
+/* Long lines fade out at the edge instead of ending in half a letter. */
+.sheet-code span{display:block;overflow:hidden;mask-image:linear-gradient(to left,transparent,#000 6em)}
 .sheet:not([data-stage="1"]) .sheet-code{opacity:1}
 .sheet[data-stage="2"] .sheet-code span{animation:type .5s steps(24) calc(var(--i)*.13s) backwards}
 @keyframes type{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
@@ -106,16 +109,19 @@
 .sheet-checks li>span{display:block}
 .sheet[data-stage="4"] .sheet-checks li{opacity:1;transform:none;transition-delay:calc(var(--i)*.45s)}
 
+/* From here on the sizes also follow the height of the screen, so a low laptop shows the button, the blips and the top of the window.
+   100vh - 900px is the room left over compared with the 1440 × 900 design: negative on a low screen, positive on a tall one. */
 @media (min-width:640px){
-  .hero-words{text-align:center}
-  .hero h1{font-size:clamp(3.4375rem,6.53vw,5.875rem);letter-spacing:-.045em}
-  .hero-lead{margin:20px auto 0;font-size:1.15625rem;line-height:1.45}
-  .hero-buttons{justify-content:center;margin-top:24px}
+  .hero{--gap:clamp(.6px,.1111vh,1px);--blip:clamp(76px,11.6vh,104px)}
+  .hero-words{text-align:center;padding-top:clamp(4px,14px + (100vh - 900px)*.25,90px)}
+  .hero h1{font-size:clamp(3.4375rem,min(6.53vw,10.45vh),5.875rem);letter-spacing:-.045em}
+  .hero-lead{margin:calc(20*var(--gap)) auto 0;font-size:1.15625rem;line-height:1.45}
+  .hero-buttons{justify-content:center;margin-top:calc(24*var(--gap))}
   /* The light is strongest here, the quiet color would be too weak on it. */
   .hero-terms{font-size:.875rem;color:var(--color-ink)}
-  .scene{margin-top:118px}
+  .scene{margin-top:calc(var(--blip) + 14px)}
   .scene-crew{inset-inline:44px;margin-bottom:-7px}
-  .scene-crew button{width:104px}
+  .scene-crew button{width:var(--blip)}
   .scene-light{background:radial-gradient(760px 330px at 50% 566px,color-mix(in oklab,var(--light) 62%,transparent),transparent 72%),radial-gradient(1300px 620px at 50% 616px,color-mix(in oklab,var(--light) 26%,transparent),transparent 70%)}
 }
 @media (min-width:900px){
@@ -124,7 +130,7 @@
   .scene-crew button:nth-child(3){margin-right:60px}
   .window{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:10px;border-radius:26px}
   .window-chat{display:block;container-type:inline-size;min-width:0;border-radius:20px;background:var(--color-surface);box-shadow:inset 0 0 0 1px rgb(255 255 255/.08);overflow:hidden}
-  .window-sheet{min-height:296px;border-radius:20px;font-size:.9375rem}
+  .window-sheet{min-height:clamp(296px,33vh,400px);border-radius:20px;font-size:.9375rem}
   .window-relay{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid rgb(255 255 255/.08)}
   .window-relay>span{display:flex;align-items:center;gap:5px;padding:3px 8px 3px 4px;border-radius:99px;font-size:.78125rem;color:var(--a);transition:opacity .4s,background-color .4s}
   .window-relay>span[data-state=waiting]{opacity:.5}

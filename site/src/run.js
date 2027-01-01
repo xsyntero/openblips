@@ -85,13 +85,15 @@ export const CREW = STEPS.filter(s => s.role).map(s => s.role);
 const LAST = STEPS.length - 1, STEP_MS = 3200, HOLD_MS = 10000;
 
 /** Plays the run in a loop. It starts at the last step, as in the HTML from the server, and goes to the first one as soon as it isn't paused.
- *  After a pause the current step gets its full time again, so nothing is skipped. `select` shows a step and holds it for 10 seconds. */
+ *  After a pause the current step gets its full time again, so nothing is skipped. `select` shows a step and holds it for 10 seconds,
+ *  `toggle` stops the loop until the next `toggle`. */
 export const useRun = ({ paused }) => {
-  const [now, setNow] = useState({ step: LAST, wait: 0 });
+  const [now, setNow] = useState({ step: LAST, wait: 0 }), [stopped, setStopped] = useState(false);
   useEffect(() => {
-    if (paused) return;
+    if (paused || stopped) return;
     const timer = setTimeout(() => setNow({ step: (now.step + 1) % STEPS.length, wait: STEP_MS }), now.wait);
     return () => clearTimeout(timer);
-  }, [paused, now]);
-  return { step: now.step, select: step => setNow({ step, wait: HOLD_MS }) };
+  }, [paused, stopped, now]);
+  const toggle = () => { setStopped(!stopped); setNow({ step: now.step, wait: STEP_MS }); };
+  return { step: now.step, select: step => setNow({ step, wait: HOLD_MS }), stopped, toggle };
 };
