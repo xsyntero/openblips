@@ -16,6 +16,15 @@ These keep their own licenses:
 
 The installed app also includes [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0, `src/assets/sherpa-onnx-LICENSE.txt`) with ONNX Runtime by Microsoft (MIT, `src/assets/onnxruntime-LICENSE.txt`). For dictation it downloads, when the user agrees, the model [Parakeet TDT 0.6b v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and converted to ONNX int8 by the sherpa-onnx project.
 
+The ready-made page elements in `effects/` contain code adapted from two libraries under the MIT License. Their license texts are in `effects/licenses/`:
+
+| Files | Adapted from |
+|---|---|
+| `gallery.jsx`, `pricing.jsx`, `faq.jsx`, `player.jsx` | Radial Carousel, Changeable Pricing Section, Card Split Accordion and Waveform Scrub from [Watermelon UI](https://github.com/WatermelonCorp/watermelon-platform), Copyright (c) 2026 Watermelon Platform Contributors |
+| `globe.js`, `words.js` | Globe and Text Reveal from [Magic UI](https://github.com/magicuidesign/magicui), Copyright (c) Magic UI |
+
+`metal.js`, `water.js`, `glass.js`, `print.js` and `smoke.js` use [Paper Shaders](https://shaders.paper.design) (Copyright 2026 Paper, Apache-2.0), and `globe.js` uses [cobe](https://github.com/shuding/cobe) (MIT). `npm run build` puts the finished scripts in `src/assets/effects/` with the licenses of everything inside them in `LICENSES.txt`, and that file goes into every project that uses one.
+
 Some interface patterns in `renderer/components/primitives.jsx` come from [shadcn/ui](https://github.com/shadcn-ui/ui), used under the MIT License:
 
 > Copyright (c) 2023 shadcn
@@ -25,5 +34,7 @@ Some interface patterns in `renderer/components/primitives.jsx` come from [shadc
 > The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 >
 > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+The built-in skills in `src/skills/` are written for OpenBlips in our own words. Ideas for `landing-page`, `color-and-type`, `motion` and `look-check` came from three projects published under the MIT License: [unslop-anything](https://github.com/erkamyaman/unslop-anything) by erkamyaman, [Hallmark](https://github.com/Nutlope/hallmark) by Together AI and [motion-design-skill](https://github.com/LottieFiles/motion-design-skill) by LottieFiles.
 
 Packages installed from npm, including the proprietary Claude Agent SDK by Anthropic, are not part of this repository and have their own terms.

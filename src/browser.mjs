@@ -14,22 +14,34 @@ const KEYS = {
   w: ['w', 'KeyW', 87, 'w'], a: ['a', 'KeyA', 65, 'a'], s: ['s', 'KeyS', 83, 's'], d: ['d', 'KeyD', 68, 'd'], p: ['p', 'KeyP', 80, 'p'], r: ['r', 'KeyR', 82, 'r'],
 };
 
+// Runs inside the page: all elements that match, also inside open shadow roots, where the ready-made elements from the "effect" tool live.
+const DEEP = `((s, from = document) => { const all = r => [...r.querySelectorAll('*')].flatMap(e => [...(e.matches(s) ? [e] : []), ...(e.shadowRoot ? all(e.shadowRoot) : [])]); return all(from); })`;
 // Runs inside the page: finds an element by visible text, label or CSS selector.
 const FIND = `(what) => {
   const n = s => (s ?? '').replace(/\\s+/g, ' ').trim().toLowerCase(), c = n(what);
   const visible = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden'; };
   const name = e => n(e.getAttribute('aria-label') || (e.labels?.[0]?.innerText) || (/^(submit|button)$/.test(e.type) && e.value) || e.innerText || e.placeholder || e.name || e.title);
-  const click = [...document.querySelectorAll('a,button,input,select,textarea,summary,label,canvas,[role],[onclick],[tabindex]')].filter(visible);
-  let e = click.find(x => name(x) === c) ?? click.find(x => c && name(x).includes(c));
-  if (!e) { try { e = document.querySelector(what); } catch {} }
-  if (!e) e = [...document.querySelectorAll('body *')].filter(x => visible(x) && n(x.innerText).includes(c)).at(-1);
+  const click = ${DEEP}('a,button,input,select,textarea,summary,label,canvas,[role],[onclick],[tabindex]').filter(visible);
+  const part = click.filter(x => c && name(x).includes(c));     // of a group and a button inside it, the button
+  let e = click.find(x => name(x) === c) ?? part.find(x => !part.some(y => y !== x && x.contains(y)));
+  if (!e) { try { e = document.querySelector(what) ?? ${DEEP}(what)[0]; } catch {} }
+  if (!e) e = ${DEEP}('*', document.body).filter(x => visible(x) && n(x.innerText).includes(c)).at(-1);
   if (e?.tagName === 'LABEL' && e.control && visible(e.control)) e = e.control;
   return e;
 }`;
 const LIST = `(() => {
-  const w = [...document.querySelectorAll('a,button,input,select,textarea,summary,canvas')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; });
+  const w = ${DEEP}('a,button,input,select,textarea,summary,canvas').filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; });
   const what = e => ({ A: 'link', BUTTON: 'button', SELECT: 'list', TEXTAREA: 'field', SUMMARY: 'expandable', CANVAS: 'canvas' })[e.tagName] ?? (/^(submit|button)$/.test(e.type) ? 'button' : 'field ' + e.type);
   return w.slice(0, 60).map(e => what(e) + ': ' + (e.getAttribute('aria-label') || e.labels?.[0]?.innerText || e.innerText || e.placeholder || e.value || e.name || e.id || '(no name)').replace(/\\s+/g, ' ').trim().slice(0, 70)).join('\\n');
+})()`;
+
+// Before a picture of the whole page. What appears or is drawn only in view gets its chance, and every WebGL canvas gets a copy of its drawing as a background, because the browser leaves canvases out of sight blank.
+const KEEP_DRAWINGS = `{ const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (type, options) { const gl = /webgl/.test(type), c = get.call(this, type, gl ? { ...options, preserveDrawingBuffer: true } : options); if (gl && c) this.testerWebgl = true; return c; }; }`;
+const SCROLL_THROUGH = `(async () => {
+  const was = scrollY, end = Math.min(document.documentElement.scrollHeight, 5000), wait = ms => new Promise(r => setTimeout(r, ms));
+  for (let y = 0; y < end; y += innerHeight * .8) { scrollTo({ top: y, behavior: 'instant' }); await wait(90); }
+  scrollTo({ top: was, behavior: 'instant' }); await wait(60); window.testerPictures = [];
+  for (const c of ${DEEP}('canvas').slice(0, 12)) { try { if (!c.testerWebgl || c.style.backgroundImage) continue; const i = new Image(); i.src = c.toDataURL('image/webp', .8); await i.decode(); c.style.backgroundSize = '100% 100%'; c.style.backgroundImage = 'url(' + i.src + ')'; testerPictures.push(c); } catch {} }
 })()`;
 
 export class Browser {
@@ -59,6 +71,7 @@ export class Browser {
       if (m === 'Log.entryAdded' && p.entry.level === 'error' && !/favicon/.test(p.entry.url ?? '')) this.errors.push(`${p.entry.text} ${p.entry.url ?? ''}`.slice(0, 300));
     });
     for (const x of ['Runtime.enable', 'Log.enable', 'Page.enable']) await this.cdp(x);
+    await this.cdp('Page.addScriptToEvaluateOnNewDocument', { source: KEEP_DRAWINGS });
     await this.cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
     return w;
   }
@@ -79,8 +92,9 @@ export class Browser {
   }
   async screenshot(wholePage = false) {
     let clip;
-    if (wholePage) { const h = await this.js('document.documentElement.scrollHeight'); clip = { x: 0, y: 0, width: this.width, height: Math.min(h, 5000), scale: this.width > 600 ? .6 : .8 }; }
+    if (wholePage) { await this.js(SCROLL_THROUGH); const h = await this.js('document.documentElement.scrollHeight'); clip = { x: 0, y: 0, width: this.width, height: Math.min(h, 5000), scale: this.width > 600 ? .6 : .8 }; }
     const r = await this.cdp('Page.captureScreenshot', { format: 'jpeg', quality: 72, captureBeyondViewport: wholePage, ...(clip && { clip }) });
+    if (wholePage) await this.js(`for (const c of window.testerPictures ?? []) c.style.backgroundImage = ''; 1`);
     return r.data;
   }
   /** A screenshot of the top of the project at desktop width. The small one (scale .34) goes to agents' bubbles, the big one to the result card. */
@@ -89,7 +103,7 @@ export class Browser {
   async point(what) {
     const p = await this.js(`(async () => { const e = (${FIND})(${JSON.stringify(what)}); if (!e) return null;
       e.scrollIntoView({ block: 'center', behavior: 'instant' }); await new Promise(r => setTimeout(r, 150));
-      const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, g = document.elementFromPoint(x, y);
+      const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2; let g = document.elementFromPoint(x, y); while (g?.shadowRoot) { const d = g.shadowRoot.elementFromPoint(x, y); if (!d || d === g) break; g = d; }
       return { x, y, tag: e.tagName, type: e.type, disabled: !!e.disabled, hiddenBehind: !!g && g !== e && !e.contains(g) && !g.contains(e) && ![...(e.labels ?? [])].some(l => l.contains(g)) ? (g.id || g.className || g.tagName).toString().slice(0, 60) : null }; })()`);
     if (!p) throw new Error(`I can't see an element "${what}" on the screen.`);
     return p;
@@ -101,11 +115,11 @@ export class Browser {
   async type_text(what, t) {
     const p = await this.point(what);
     if (p.tag === 'SELECT') return this.js(`(() => { const e = (${FIND})(${JSON.stringify(what)}), o = [...e.options].find(o => o.text.toLowerCase().includes(${JSON.stringify(t.toLowerCase())}) || o.value === ${JSON.stringify(t)}); if (!o) throw new Error('There is no such item on the list. Available: ' + [...e.options].map(o => o.text).join(', ')); e.value = o.value; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return 'Selected: ' + o.text; })()`);
-    // Date and time fields do not accept normal typing, so the value goes in through events.
-    if (/^(date|time|datetime-local|month|week|color|range)$/.test(p.type)) return this.js(`(() => { const e = (${FIND})(${JSON.stringify(what)}); e.value = ${JSON.stringify(t)}; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return 'Field value: ' + (e.value || '(empty, wrong format)'); })()`);
+    // Date and time fields do not accept normal typing, so the value goes in through events. The browser's own setter, because React watches the element's.
+    if (/^(date|time|datetime-local|month|week|color|range)$/.test(p.type)) return this.js(`(() => { const e = (${FIND})(${JSON.stringify(what)}); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, ${JSON.stringify(t)}); e.dispatchEvent(new Event('input', { bubbles: true, composed: true })); e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); return 'Field value: ' + (e.value || '(empty, wrong format)'); })()`);
     await this.js(`(() => { const e = (${FIND})(${JSON.stringify(what)}); e.focus(); e.select?.(); })()`);
     if (t) await this.cdp('Input.insertText', { text: t }); else await this.press('delete');
-    return this.js(`'Field value: ' + (document.activeElement?.value ?? '(this is not a field)')`);
+    return this.js(`'Field value: ' + ((() => { let e = document.activeElement; while (e?.shadowRoot?.activeElement) e = e.shadowRoot.activeElement; return e?.value; })() ?? '(this is not a field)')`);
   }
   async press(k, ms = 40) {
     const [key, code, vk, text] = k === 'delete' ? ['Delete', 'Delete', 46] : KEYS[k], b = { key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk };
@@ -117,7 +131,7 @@ export class Browser {
   async readability() {
     researcher ??= `if (!window.axe) { ${asset('axe.min.js')} }`;
     await this.js(`(() => { ${researcher} })()`);
-    const w = await this.js(`axe.run(document, { resultTypes: ['violations'], runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa'] }).then(r => r.violations.map(v => ({ what: v.help, impact: v.impact, count: v.nodes.length, where: v.nodes.slice(0, 4).map(n => { const e = document.querySelector(n.target[0]), k = n.any.find(a => a.data?.contrastRatio)?.data; return (e?.innerText || e?.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim().slice(0, 40) + ' [' + n.target[0] + ']' + (k ? ' contrast ' + k.contrastRatio + ', needs ' + parseFloat(k.expectedContrastRatio) : ''); }) })))`);
+    const w = await this.js(`axe.run(document, { resultTypes: ['violations'], runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa'] }).then(r => r.violations.map(v => ({ what: v.help, impact: v.impact, count: v.nodes.length, where: v.nodes.slice(0, 4).map(n => { const way = [n.target[0]].flat(), e = way.reduce((r, s) => (r?.shadowRoot ?? r)?.querySelector(s), document), k = n.any.find(a => a.data?.contrastRatio)?.data; return (e?.innerText || e?.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim().slice(0, 40) + ' [' + way.join(' ') + ']' + (k ? ' contrast ' + k.contrastRatio + ', needs ' + parseFloat(k.expectedContrastRatio) : ''); }) })))`);
     return w.length ? `Problems found:\n${w.map(v => `- ${v.what} (${v.impact}, places: ${v.count})\n  ${v.where.join('\n  ')}`).join('\n')}` : 'No readability problems found.';
   }
   close() { if (this.w && !this.w.isDestroyed()) this.w.destroy(); }

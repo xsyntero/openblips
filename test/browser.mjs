@@ -3,7 +3,7 @@ import { app, protocol } from 'electron';
 import fs from 'node:fs'; import path from 'node:path';
 import { Browser } from '../src/browser.mjs';
 const where = process.argv.at(-1); fs.mkdirSync(where, { recursive: true });
-protocol.registerSchemesAsPrivileged([{ scheme: 'project', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: 'projekt', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 app.whenReady().then(async () => {
   const html = fs.readFileSync(path.join(import.meta.dirname, '../projekty/pulapka/index.html'));
   const p = new Browser({ address: 'projekt://p-pulapka/', serve: s => s.protocol.handle('projekt', z => (new URL(z.url).pathname.length < 13 ? new Response(html, { headers: { 'content-type': 'text/html' } }) : new Response('', { status: 404 }))) });

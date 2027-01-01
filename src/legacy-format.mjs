@@ -79,7 +79,7 @@ export const readBackup = d => (d?.openblips === 1 && isPlain(d.ustawienia) ? { 
 /** Where the user was before the update, written by the previous version. */
 export const readHandover = d => { if (!isPlain(d) || !('kiedy' in d)) return d; const { z, ...rest } = d; return { fromVersion: z, ...convert(rest) }; };
 export const readModels = d => ({ when: d.when ?? d.kiedy, answer: d.answer ?? d.odp });
-export const readSkillInfo = d => ({ folder: d.folder, addedAt: d.addedAt ?? d.dodano });
+export const readSkillInfo = d => ({ folder: d.folder, addedAt: d.addedAt ?? d.dodano, ...(isPlain(d.source) && { source: { ...d.source, repo: String(d.source.repo ?? '').slice(0, 140) } }) });
 
 /** Keeps the original next to the new file, in case someone goes back to an older version of the app. Never overwrites an earlier copy. */
 export function keepOriginal(file, copy) { try { fs.copyFileSync(file, copy, fs.constants.COPYFILE_EXCL); } catch (e) { if (e.code !== 'EEXIST') throw e; } }

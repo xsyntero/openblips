@@ -2,7 +2,7 @@
 import { app, protocol } from 'electron'; import fs from 'node:fs'; import path from 'node:path';
 import { Browser } from '../src/browser.mjs';
 const [project, where] = process.argv.slice(-2), f = path.join(import.meta.dirname, '../projekty', project); fs.mkdirSync(where, { recursive: true }); app.setPath('userData', path.join(where, 'data'));
-protocol.registerSchemesAsPrivileged([{ scheme: 'project', privileges: { standard: true, secure: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: 'projekt', privileges: { standard: true, secure: true } }]);
 app.whenReady().then(async () => {
   const p = new Browser({ address: 'projekt://x/', serve: s => s.protocol.handle('projekt', z => { const c = path.join(f, new URL(z.url).pathname); return new Response(fs.readFileSync(c), { headers: { 'content-type': { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' }[path.extname(c)] ?? '' } }); }) });
   const t = Object.fromEntries(p.tools({}).map(x => [x.name, x.handler])); let n = 0; const snapshot = o => { console.log(o.content[0].text.split('\n').slice(0, 12).join(' / ')); if (o.content[1]) fs.writeFileSync(path.join(where, `${++n}.jpg`), Buffer.from(o.content[1].data, 'base64')); };

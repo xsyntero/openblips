@@ -222,7 +222,7 @@ npm run build
 npm start
 ```
 
-The first start downloads Electron. `npm run build` builds the window, and `npm run dist` builds the installer.
+The first start downloads Electron. `npm run build` builds the window and the ready-made page elements, and `npm run dist` builds the installer.
 
 | Folder | What is inside |
 |---|---|
