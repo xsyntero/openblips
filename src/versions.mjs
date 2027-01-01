@@ -1,39 +1,39 @@
-// Wersje projektu: po każdym ogłoszonym wyniku kopia folderu. Powrót też nic nie kasuje, bo stan sprzed powrotu zostaje jako osobna wersja.
+// Project versions: a copy of the folder after every announced result. Going back erases nothing either, because the state before it stays as a separate version.
 import fs from 'node:fs';
 import path from 'node:path';
-import { przenies } from './archive.mjs';
+import { move } from './archive.mjs';
 
-const ILE = 15, NUMER = /^(w\d+|przed-\d+)$/;
-export class Wersje {
-  /** Folder musi leżeć na tym samym dysku co projekty, bo powrót to dwie zamiany nazw. */
-  constructor(folder, { proby } = {}) { this.folder = folder; this.proby = proby; }
-  gdzie(id) { return path.join(this.folder, id); }
-  jest(id) { return fs.existsSync(this.gdzie(id)); }
-  /** Kolejność wersji to data folderu. Ustawiamy ją sami, bo przeniesiony folder projektu ma starą. */
-  data(id, nr) { const t = new Date(); fs.utimesSync(path.join(this.gdzie(id), nr), t, t); }
-  /** Numery zapisanych wersji, od najstarszej. */
-  lista(id) {
-    let n = []; try { n = fs.readdirSync(this.gdzie(id)); } catch {}
-    return n.filter(x => NUMER.test(x)).map(x => [x, fs.statSync(path.join(this.gdzie(id), x)).mtimeMs]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+const KEEP = 15, NUMBER = /^(w\d+|przed-\d+)$/;
+export class Versions {
+  /** The folder must be on the same drive as the projects, because going back is two renames. */
+  constructor(folder, { attempts } = {}) { this.folder = folder; this.attempts = attempts; }
+  where(id) { return path.join(this.folder, id); }
+  has(id) { return fs.existsSync(this.where(id)); }
+  /** The order of versions is the folder date. We set it ourselves, because a moved project folder has an old one. */
+  stamp(id, nr) { const t = new Date(); fs.utimesSync(path.join(this.where(id), nr), t, t); }
+  /** The numbers of the saved versions, oldest first. */
+  list(id) {
+    let n = []; try { n = fs.readdirSync(this.where(id)); } catch {}
+    return n.filter(x => NUMBER.test(x)).map(x => [x, fs.statSync(path.join(this.where(id), x)).mtimeMs]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
   }
-  async kopiuj(z, na) { fs.rmSync(na, { recursive: true, force: true }); await fs.promises.cp(z, na, { recursive: true }); }
-  async zapisz(id, nr, projekt) {
-    if (!NUMER.test(nr)) throw new Error('zły numer wersji');
-    // Najpierw pod nazwą roboczą: przerwana kopia nie udaje całej wersji.
-    const robocza = path.join(this.gdzie(id), '_robocza'), cel = path.join(this.gdzie(id), nr);
-    fs.mkdirSync(this.gdzie(id), { recursive: true }); await this.kopiuj(projekt, robocza);
-    fs.rmSync(cel, { recursive: true, force: true }); await przenies(robocza, cel, this.proby);
-    this.data(id, nr); this.odchudz(id);
+  async copy(z, target) { fs.rmSync(target, { recursive: true, force: true }); await fs.promises.cp(z, target, { recursive: true }); }
+  async save(id, nr, project) {
+    if (!NUMBER.test(nr)) throw new Error('bad version number');
+    // Under a temporary name first: an interrupted copy does not pretend to be a whole version.
+    const draftPath = path.join(this.where(id), '_robocza'), target = path.join(this.where(id), nr);
+    fs.mkdirSync(this.where(id), { recursive: true }); await this.copy(project, draftPath);
+    fs.rmSync(target, { recursive: true, force: true }); await move(draftPath, target, this.attempts);
+    this.stamp(id, nr); this.prune(id);
   }
-  odchudz(id) { for (const n of this.lista(id).slice(0, -ILE)) fs.rmSync(path.join(this.gdzie(id), n), { recursive: true, force: true }); }
-  /** Podmienia folder projektu na zapisaną wersję. Zwraca numer, pod którym leży stan sprzed powrotu. */
-  async przywroc(id, nr, projekt) {
-    if (!NUMER.test(nr) || !this.lista(id).includes(nr)) throw new Error('nie ma takiej wersji');
-    const nowy = path.join(this.gdzie(id), '_nowy'); let n = Date.now(); while (fs.existsSync(path.join(this.gdzie(id), `przed-${n}`))) n++;
-    const przed = `przed-${n}`, stary = path.join(this.gdzie(id), przed);
-    await this.kopiuj(path.join(this.gdzie(id), nr), nowy);
-    await przenies(projekt, stary, this.proby);
-    try { await przenies(nowy, projekt, this.proby); } catch (e) { await przenies(stary, projekt, this.proby); throw e; }
-    this.data(id, przed); this.odchudz(id); return przed;
+  prune(id) { for (const n of this.list(id).slice(0, -KEEP)) fs.rmSync(path.join(this.where(id), n), { recursive: true, force: true }); }
+  /** Replaces the project folder with a saved version. Returns the number under which the state before going back is kept. */
+  async restoreItem(id, nr, project) {
+    if (!NUMBER.test(nr) || !this.list(id).includes(nr)) throw new Error('no such version');
+    const incoming = path.join(this.where(id), '_nowy'); let n = Date.now(); while (fs.existsSync(path.join(this.where(id), `przed-${n}`))) n++;
+    const before = `przed-${n}`, oldPath = path.join(this.where(id), before);
+    await this.copy(path.join(this.where(id), nr), incoming);
+    await move(project, oldPath, this.attempts);
+    try { await move(incoming, project, this.attempts); } catch (e) { await move(oldPath, project, this.attempts); throw e; }
+    this.stamp(id, before); this.prune(id); return before;
   }
 }

@@ -1,196 +1,197 @@
-// Stan okna i rozmowa z głównym procesem. Komponenty tylko czytają stan i wywołują akcje.
+// The state of the window and the connection with the main process. Components only read the state and call actions.
 import { useSyncExternalStore } from 'react';
 import { MotionGlobalConfig } from 'motion/react';
-import { T, ustawJezyk, ustawImiona, ustawZegar } from './text.js';
-import { KOLORY } from '../src/appearance.mjs';
-import { nazwaModelu } from '../src/model-names.mjs';
-import { przygotuj } from './photos.js';
-import { poKolei } from './order.js';
-const api = window.zespol, sluchacze = new Set(), szkice = new Map(), usuwane = new Set();
-/** Panel po prawej pamięta, czy był otwarty, którą zakładkę pokazywał i jak był szeroki. */
-const PANEL = (() => { try { const d = JSON.parse(localStorage.getItem('panel')) ?? {}; return { panel: d.panel === true, karta: ['podglad', 'postep', 'pliki'].includes(d.karta) ? d.karta : 'postep', szerPanelu: Number.isFinite(d.szerPanelu) ? d.szerPanelu : 440 }; } catch { return { panel: false, karta: 'postep', szerPanelu: 440 }; } })();
-let s = { gotowe: false, role: {}, agenci: {}, agenciP: {}, modele: [], skille: [], jezyk: null, wersja: '', folder: '', ustawienia: {}, dzial: null, agent: null, zakres: 'wszedzie', wstep: false, claude: { ok: true }, sprawdza: false, projekty: {}, aktywny: null, wpisy: [], stan: null, mysli: null, nieczytane: {}, archiwum: [], archiwumOtwarte: false, toast: null, rutynyProjektu: null, spoznione: [], podglad: null, czat: null, ...PANEL, edytowany: null, swieze: null, nowaWersja: null, akt: null, aktNa: null, aktSkad: null, aktPozniej: false, zaktualizowano: null, zdjecia: [] };
-const ustaw = z => { s = { ...s, ...(typeof z === 'function' ? z(s) : z) }; sluchacze.forEach(f => f()); };
-const sub = f => { sluchacze.add(f); return () => sluchacze.delete(f); };
-export const uzyj = f => useSyncExternalStore(sub, () => f(s));
-export { ustaw };
-/** Czy zasłona aktualizacji leży teraz na oknie (dla skrótów klawiszowych). */
-export const uzyjAkt = () => s.akt === 'trwa' || s.akt === 'gotowe';
-const pole = () => document.getElementById('pole');
-export const fokus = () => requestAnimationFrame(() => pole()?.focus());
+import { T, setLanguage, setNames, setClock } from './text.js';
+import { COLORS } from '../src/appearance.mjs';
+import { modelName } from '../src/model-names.mjs';
+import { prepare } from './photos.js';
+import { inOrder } from './order.js';
+const api = window.team, listeners = new Set(), drafts = new Map(), deleting = new Set();
+/** The panel on the right remembers whether it was open, which tab it showed and how wide it was. */
+const OLD_TABS = { podglad: 'preview', postep: 'progress', pliki: 'files' };     // saved by versions up to 0.7.1
+const PANEL = (() => { try { const d = JSON.parse(localStorage.getItem('panel')) ?? {}, tab = d.tab ?? OLD_TABS[d.karta], panelWidth = d.panelWidth ?? d.szerPanelu; return { panel: d.panel === true, tab: ['preview', 'progress', 'files'].includes(tab) ? tab : 'progress', panelWidth: Number.isFinite(panelWidth) ? panelWidth : 440 }; } catch { return { panel: false, tab: 'progress', panelWidth: 440 }; } })();
+let s = { done: false, roles: {}, agents: {}, projectAgents: {}, models: [], skills: [], language: null, version: '', folder: '', settings: {}, section: null, agent: null, scope: 'everywhere', intro: false, claude: { ok: true }, checking: false, projects: {}, active: null, entries: [], state: null, thinking: null, unread: {}, archive: [], archiveOpen: false, toast: null, routinesOfProject: null, lateRoutines: [], preview: null, chat: null, ...PANEL, renaming: null, fresh: null, newVersion: null, update: null, updateTo: null, updateOrigin: null, updateLater: false, updatedTo: null, photos: [] };
+const set = z => { s = { ...s, ...(typeof z === 'function' ? z(s) : z) }; listeners.forEach(f => f()); };
+const sub = f => { listeners.add(f); return () => listeners.delete(f); };
+export const useStore = f => useSyncExternalStore(sub, () => f(s));
+export { set };
+/** Whether the update overlay covers the window now (for keyboard shortcuts). */
+export const isUpdating = () => s.update === 'running' || s.update === 'done';
+const field = () => document.getElementById('field');
+export const focusField = () => requestAnimationFrame(() => field()?.focus());
 
-/** Zmiany agentów wybrane, zanim powstał projekt. Zostają, gdy użytkownik zajrzy po drodze do innego projektu. */
-let zmianyNowego = {};
-const NOWY = () => ({ zmiany: zmianyNowego, faza: 'wolne', nazwa: null, sklad: ['planista'], agenci: { planista: { stan: 'czeka', teraz: ['czeka'] } }, ma: null, zrobione: [] });
-const bez = (o, k) => { const { [k]: _, ...r } = o; return r; };
-/** Zapamiętuje niewysłany tekst i zdjęcia starego projektu i wstawia te z nowego. */
-function przelacz(id, reszta) {
-  const szkic = szkice.get(id); if (pole()) { szkice.set(s.aktywny, { tekst: pole().value, zdjecia: s.zdjecia }); pole().value = szkic?.tekst ?? ''; }
-  ustaw({ aktywny: id, zdjecia: szkic?.zdjecia ?? [], podglad: null, czat: null, mysli: null, swieze: null, ...reszta }); fokus();
+/** Agent changes made before the project exists. They stay when the user looks at another project on the way. */
+let newProjectChanges = {};
+const NEW_PROJECT = () => ({ changes: newProjectChanges, phase: 'idle', name: null, lineup: ['planner'], agents: { planner: { state: 'waiting', now: ['waiting'] } }, holder: null, finished: [] });
+const without = (o, k) => { const { [k]: _, ...r } = o; return r; };
+/** Remembers the unsent text and photos of the old project and puts in those of the new one. */
+function switchTo(id, rest) {
+  const draft = drafts.get(id); if (field()) { drafts.set(s.active, { text: field().value, photos: s.photos }); field().value = draft?.text ?? ''; }
+  set({ active: id, photos: draft?.photos ?? [], preview: null, chat: null, thinking: null, fresh: null, ...rest }); focusField();
 }
-let proba = 0;
-export async function otworz(id) {
-  const ta = ++proba, r = await api.otworz(id); if (!r || ta !== proba) return;
-  przelacz(id, { wpisy: r.wpisy, stan: r.stan, mysli: r.mysli, ...widok(r.agenci), nieczytane: bez(s.nieczytane, id) });
+let attempt = 0;
+export async function open(id) {
+  const ta = ++attempt, r = await api.open(id); if (!r || ta !== attempt) return;
+  switchTo(id, { entries: r.entries, state: r.state, thinking: r.thinking, ...view(r.agents), unread: without(s.unread, id) });
 }
-export function nowy() { proba++; przelacz(null, { wpisy: [], stan: NOWY(), ...widok(s.agenci) }); odswiezAgentowProjektu(); }
-let tworzy = false;
-export async function napisz(t, cel) {
-  const zdjecia = cel ? [] : s.zdjecia, d = { zdjecia: zdjecia.filter(z => z.mini).map(({ nazwa, dane, szer, wys, mini }) => ({ nazwa, dane, szer, wys, mini })), pliki: zdjecia.filter(z => !z.mini).map(({ nazwa, dane }) => ({ nazwa, dane })), cel, czat: s.czat };
-  if (s.aktywny) { if (!cel) ustaw({ zdjecia: [] }); return void api.napisz(s.aktywny, t, d); }
-  if (tworzy) return; tworzy = true; ustaw({ zdjecia: [] });
-  try { const id = await api.utworz(t, zmianyNowego); zmianyNowego = {}; await otworz(id); szkice.delete(null); api.napisz(id, t, d); } catch { if (pole()) pole().value = t; ustaw({ zdjecia }); } finally { tworzy = false; }
+export function newProject() { attempt++; switchTo(null, { entries: [], state: NEW_PROJECT(), ...view(s.agents) }); refreshProjectAgents(); }
+let creating = false;
+export async function sendMessage(t, target) {
+  const photos = target ? [] : s.photos, d = { photos: photos.filter(z => z.mini).map(({ name, data, width, height, mini }) => ({ name, data, width, height, mini })), files: photos.filter(z => !z.mini).map(({ name, data }) => ({ name, data })), target, chat: s.chat };
+  if (s.active) { if (!target) set({ photos: [] }); return void api.sendMessage(s.active, t, d); }
+  if (creating) return; creating = true; set({ photos: [] });
+  try { const id = await api.create(t, newProjectChanges); newProjectChanges = {}; await open(id); drafts.delete(null); api.sendMessage(id, t, d); } catch { if (field()) field().value = t; set({ photos }); } finally { creating = false; }
 }
-/** Zdjęcia i pliki do następnej wiadomości. Pliki, których nie da się otworzyć, zgłasza po nazwie. */
-export async function dodajZdjecia(pliki) {
-  const gdzie = s.aktywny; let zly = null;
-  for (const p of pliki) {
-    if (s.aktywny !== gdzie) return; if (s.zdjecia.length >= 8) { powiadom(T.zaDuzo); break; }
-    try { const z = await przygotuj(p); if (s.aktywny === gdzie) ustaw({ zdjecia: [...s.zdjecia, z] }); } catch { zly ??= p.name; }
+/** Photos and files for the next message. Files that cannot be opened are reported by name. */
+export async function addPhotos(files) {
+  const where = s.active; let invalid = null;
+  for (const p of files) {
+    if (s.active !== where) return; if (s.photos.length >= 8) { notify(T.tooMany); break; }
+    try { const z = await prepare(p); if (s.active === where) set({ photos: [...s.photos, z] }); } catch { invalid ??= p.name; }
   }
-  if (zly !== null) powiadom(T.zlyPlik(zly)); fokus();
+  if (invalid !== null) notify(T.badFile(invalid)); focusField();
 }
-export const usunZdjecie = id => { ustaw({ zdjecia: s.zdjecia.filter(z => z.id !== id) }); fokus(); };
-/** Rozmowa z jednym agentem albo, dla null, rozmowa całego zespołu. */
-export const otworzCzat = k => { ustaw({ czat: k }); fokus(); };
-export function ustawPanel(z) { ustaw(z); try { localStorage.setItem('panel', JSON.stringify({ panel: s.panel, karta: s.karta, szerPanelu: s.szerPanelu })); } catch {} }
-export const pokazKarte = karta => ustawPanel({ panel: true, karta });
-export const plikiProjektu = () => api.plikiProjektu(s.aktywny), pokazPlik = p => api.pokazPlik(s.aktywny, p), adresPodgladu = () => api.podglad(s.aktywny);
-export const wskaz = () => api.wskaz(s.aktywny), nieWskazuj = () => api.nieWskazuj(s.aktywny);
-export async function wrocDoWersji(nr) { const r = await api.wersja(s.aktywny, nr); if (!r.ok) powiadom(T.wersjaZajeta); }
-export async function zip(id) { const r = await api.zip(id ?? s.aktywny); if (r !== null) powiadom(r ? T.zipGotowy : T.zipBlad); }
-/* ── ustawienia i agenci. Główny proces oddaje to, co naprawdę zapisał ── */
-export async function zmienUstawienie(k, v) { ustaw({ ustawienia: { ...s.ustawienia, [k]: v } }); const w = await api.ustaw(k, v); ustaw({ ustawienia: { ...s.ustawienia, [k]: w } }); if (k === 'animacje') ruch(); if (k === 'zegar') ustawZegar(w); }
-const TEST = new URLSearchParams(location.search).has('spokoj');
-/** Bez animacji: w testach zawsze, u użytkownika według ustawienia. */
-function ruch() { const bez = TEST || s.ustawienia.animacje === false; MotionGlobalConfig.skipAnimations = bez; document.documentElement.classList.toggle('spokoj', bez); }
-const NIEZNANY = { get nazwa() { return T.dawnyAgent; }, get komu() { return T.dawnemuAgentowi; }, opis: '', umie: [], kolor: 'piasek', glowa: 'kapsula', wlasny: true, usuniety: true, model: '' };
-/** Łączy słownik ze zmianami użytkownika. Kolory trafiają do arkusza jako klasy .ag-…, a projekt z nieznanym agentem i tak się rysuje. */
-function zlozRole(agenci, modele = s.modele ?? []) {
-  const role = Object.fromEntries(Object.entries(agenci).map(([k, a]) => { const t = T.role[k] ?? { umie: [] }; return [k, { ...t, ...a, nazwa: a.nazwa ?? t.nazwa, komu: a.nazwa ? null : t.komu, opis: a.opis ?? t.opis, modelId: a.model, model: nazwaModelu(a.model, modele) }]; }));
-  let arkusz = document.getElementById('kolory'); if (!arkusz) { arkusz = document.createElement('style'); arkusz.id = 'kolory'; document.head.append(arkusz); }
-  arkusz.textContent = Object.entries(role).map(([k, r]) => { const [a, jasny, ciemny] = KOLORY[r.kolor]; return `.ag-${k}{--a:${a};--at:light-dark(${jasny},${ciemny})}`; }).join('');
-  ustawImiona(Object.fromEntries(Object.entries(role).map(([k, r]) => [k, { nazwa: r.nazwa, komu: r.komu }])));
-  return new Proxy(role, { get: (o, k) => (typeof k === 'string' && !(k in o) ? NIEZNANY : o[k]) });
+export const removePhoto = id => { set({ photos: s.photos.filter(z => z.id !== id) }); focusField(); };
+/** A chat with one agent or, for null, the conversation of the whole team. */
+export const openChat = k => { set({ chat: k }); focusField(); };
+export function setPanel(z) { set(z); try { localStorage.setItem('panel', JSON.stringify({ panel: s.panel, tab: s.tab, panelWidth: s.panelWidth })); } catch {} }
+export const showTab = tab => setPanel({ panel: true, tab });
+export const projectFiles = () => api.projectFiles(s.active), showFile = p => api.showFile(s.active, p), previewAddress = () => api.preview(s.active);
+export const pick = () => api.pick(s.active), stopPicking = () => api.stopPicking(s.active);
+export async function returnToVersion(nr) { const r = await api.version(s.active, nr); if (!r.ok) notify(T.versionBusy); }
+export async function zip(id) { const r = await api.zip(id ?? s.active); if (r !== null) notify(r ? T.zipReady : T.zipError); }
+/* ── settings and agents. The main process returns what it really saved ── */
+export async function changeSetting(k, v) { set({ settings: { ...s.settings, [k]: v } }); const w = await api.set(k, v); set({ settings: { ...s.settings, [k]: w } }); if (k === 'animations') motion(); if (k === 'clock') setClock(w); }
+const TEST = new URLSearchParams(location.search).has('still');
+/** Without animations: always in tests, for the user according to the setting. */
+function motion() { const without = TEST || s.settings.animations === false; MotionGlobalConfig.skipAnimations = without; document.documentElement.classList.toggle('still', without); }
+const UNKNOWN = { get name() { return T.formerAgent; }, get whom() { return T.toFormerAgent; }, description: '', can: [], color: 'sand', head: 'capsule', custom: true, deleted: true, model: '' };
+/** Joins the dictionary with the user's changes. Colors go to a style sheet as .ag-… classes, and a project with an unknown agent is still drawn. */
+function buildRoles(agents, models = s.models ?? []) {
+  const roles = Object.fromEntries(Object.entries(agents).map(([k, a]) => { const t = T.roles[k] ?? { can: [] }; return [k, { ...t, ...a, name: a.name ?? t.name, whom: a.name ? null : t.whom, description: a.description ?? t.description, modelId: a.model, model: modelName(a.model, models) }]; }));
+  let sheet = document.getElementById('colors'); if (!sheet) { sheet = document.createElement('style'); sheet.id = 'colors'; document.head.append(sheet); }
+  sheet.textContent = Object.entries(roles).map(([k, r]) => { const [a, light, dark] = COLORS[r.color]; return `.ag-${k}{--a:${a};--at:light-dark(${light},${dark})}`; }).join('');
+  setNames(Object.fromEntries(Object.entries(roles).map(([k, r]) => [k, { name: r.name, whom: r.whom }])));
+  return new Proxy(roles, { get: (o, k) => (typeof k === 'string' && !(k in o) ? UNKNOWN : o[k]) });
 }
-/** Agenci tak, jak pracują w otwartym projekcie: wzór z ustawień i zmiany zrobione tylko tu. */
-const widok = agenciP => ({ agenciP, role: zlozRole(agenciP) });
-/** Ustawienia to wzór dla wszystkich. Projekt ze swoimi zmianami musi się do nowego wzoru dopasować. */
-async function odswiezAgentowProjektu() {
-  if (!Object.keys(s.stan?.zmiany ?? {}).length) return; const gdzie = s.aktywny, a = await api.agenciProjektu(gdzie, zmianyNowego); if (a && s.aktywny === gdzie) ustaw(widok(a));
+/** Agents as they work in the open project: the pattern from the settings plus the changes made only here. */
+const view = projectAgents => ({ projectAgents, roles: buildRoles(projectAgents) });
+/** The settings are the pattern for everyone. A project with its own changes must adapt to a new pattern. */
+async function refreshProjectAgents() {
+  if (!Object.keys(s.state?.changes ?? {}).length) return; const where = s.active, a = await api.agentsOfProject(where, newProjectChanges); if (a && s.active === where) set(view(a));
 }
-const przyjmijAgentow = agenci => { ustaw({ agenci, ...(!Object.keys(s.stan?.zmiany ?? {}).length ? widok(agenci) : {}) }); return odswiezAgentowProjektu(); };
-/** Zmienia agenta albo cały zespół („*”) tylko w otwartym projekcie. Przed pierwszą wiadomością zmiana czeka w oknie. */
-export async function zmienWProjekcie(k, z) {
-  const id = s.aktywny; if (id) { const a = await api.zmienWProjekcie(id, k, z); if (a && s.aktywny === id) ustaw(widok(a)); return; }
-  const n = { ...zmianyNowego }; if (z === null) delete n[k]; else n[k] = Object.fromEntries(Object.entries({ ...n[k], ...z }).filter(([, v]) => v !== null)); if (n[k] && !Object.keys(n[k]).length) delete n[k];
-  zmianyNowego = n; ustaw({ stan: { ...s.stan, zmiany: n } }); const a = await api.agenciProjektu(null, n); if (a && s.aktywny === null) ustaw(widok(a));
+const acceptAgents = agents => { set({ agents, ...(!Object.keys(s.state?.changes ?? {}).length ? view(agents) : {}) }); return refreshProjectAgents(); };
+/** Changes an agent or the whole team ("*") only in the open project. Before the first message the change waits in the window. */
+export async function changeInProject(k, z) {
+  const id = s.active; if (id) { const a = await api.changeInProject(id, k, z); if (a && s.active === id) set(view(a)); return; }
+  const n = { ...newProjectChanges }; if (z === null) delete n[k]; else n[k] = Object.fromEntries(Object.entries({ ...n[k], ...z }).filter(([, v]) => v !== null)); if (n[k] && !Object.keys(n[k]).length) delete n[k];
+  newProjectChanges = n; set({ state: { ...s.state, changes: n } }); const a = await api.agentsOfProject(null, n); if (a && s.active === null) set(view(a));
 }
-/** Jeden model dla wszystkich agentów, we wszystkich projektach. Null: według trybu pracy. */
-export async function zmienModelZespolu(m) { const r = await api.modelZespolu(m); ustaw({ ustawienia: { ...s.ustawienia, modelZespolu: r.modelZespolu } }); przyjmijAgentow(r.agenci); }
-export const instrukcjaAgenta = (k, wProjekcie) => api.instrukcja(k, wProjekcie ? s.aktywny : null), trescSkilla = id => api.trescSkilla(id);
-/** Kopiuje skill z folderu użytkownika i włącza go agentowi, z którego ekranu przyszedł. */
-export async function dodajSkill(k) { const r = await api.dodajSkill(k); if (!r) return; ustaw({ skille: r.skille }); await przyjmijAgentow(r.agenci); powiadom(r.id ? T.skillDodany : T.skillBlad[r.powod] ?? T.skillBlad.blad); }
-export async function usunSkill({ id, nazwa }) { const r = await api.usunSkill(id); ustaw({ skille: r.skille }); await przyjmijAgentow(r.agenci); powiadom(T.skillUsuniety(nazwa)); }
-export async function zapiszKopie() { const r = await api.zapiszKopie(); if (r !== null) powiadom(r ? T.kopiaZapisana : T.kopiaBlad); }
-export async function wczytajKopie() {
-  const r = await api.wczytajKopie(); if (r === null) return; if (!r) return powiadom(T.kopiaZla);
-  ustaw({ ustawienia: r.ustawienia, skille: r.skille }); ruch(); ustawZegar(r.ustawienia.zegar); przyjmijJezyk(r.jezyk, { agenci: r.agenci }); odswiezAgentowProjektu(); powiadom(T.kopiaWczytana);
+/** One model for all agents, in all projects. Null: according to the work mode. */
+export async function changeTeamModel(m) { const r = await api.teamModel(m); set({ settings: { ...s.settings, teamModel: r.teamModel } }); acceptAgents(r.agents); }
+export const agentInstructions = (k, inProject) => api.instructions(k, inProject ? s.active : null), skillContent = id => api.skillContent(id);
+/** Copies a skill from the user's folder and turns it on for the agent whose screen asked for it. */
+export async function addSkill(k) { const r = await api.addSkill(k); if (!r) return; set({ skills: r.skills }); await acceptAgents(r.agents); notify(r.id ? T.skillAdded : T.skillError[r.reason] ?? T.skillError.error); }
+export async function deleteSkill({ id, name }) { const r = await api.deleteSkill(id); set({ skills: r.skills }); await acceptAgents(r.agents); notify(T.skillDeleted(name)); }
+export async function saveBackup() { const r = await api.saveBackup(); if (r !== null) notify(r ? T.backupSaved : T.backupError); }
+export async function loadBackup() {
+  const r = await api.loadBackup(); if (r === null) return; if (!r) return notify(T.backupInvalid);
+  set({ settings: r.settings, skills: r.skills }); motion(); setClock(r.settings.clock); acceptLanguage(r.language, { agents: r.agents }); refreshProjectAgents(); notify(T.backupLoaded);
 }
-export async function zapiszRozmowe(id) { const r = await api.zapiszRozmowe(id); if (r !== null) powiadom(r ? T.rozmowaZapisana : T.rozmowaBlad); }
-export const zmienAgenta = async (k, z) => przyjmijAgentow(await api.zmienAgenta(k, z));
-/** Agent ułożony do jednego projektu zostaje w zespole na stałe. */
-export async function zachowajAgenta(d) { const r = await api.dodajAgenta(d); await przyjmijAgentow(r.agenci); if (r.k) powiadom(T.zachowanoAgenta(d.nazwa)); }
-export async function dodajAgenta(d) { const r = await api.dodajAgenta(d); przyjmijAgentow(r.agenci); if (r.k) ustaw({ agent: null }); return r.k; }
-/** Notatka znika z pamięci agenta. „Cofnij” zapisuje ją z powrotem. */
-export async function zapomnij(k, n) { przyjmijAgentow(await api.zapomnij(k, n.id)); powiadom(T.zapomniane, async () => { ustaw({ toast: null }); przyjmijAgentow(await api.zapamietaj(k, n)); }); }
-export async function usunAgenta(k) { const n = s.role[k].nazwa; ustaw({ agent: null }); przyjmijAgentow(await api.usunAgenta(k)); powiadom(T.agentUsuniety(n), async () => { ustaw({ toast: null }); przyjmijAgentow(await api.cofnijAgenta(k)); }); }
-/** Zalecane ustawienia z możliwością cofnięcia, bo wskazówki mogły być długo pisane. */
-export async function przywrocAgenta(k) { const { nazwa, kolor, glowa, model, wysilek, wskazowki, umiejetnosci, siec, polecenia } = s.agenci[k], i = await api.instrukcja(k), sieci = s.ustawienia.internet !== false; przyjmijAgentow(await api.przywrocAgenta(k)); powiadom(T.przywroconoAgenta(s.role[k].nazwa), async () => { ustaw({ toast: null }); await zmienAgenta(k, { nazwa, kolor, glowa, model, wysilek, wskazowki, umiejetnosci, polecenia, instrukcja: i.zmieniona ? i.tresc : null, ...(sieci && { siec }) }); }); }
-export async function zmienTryb(t) { ustaw({ ustawienia: { ...s.ustawienia, tryb: t } }); const r = await api.tryb(t); przyjmijAgentow(r.agenci); ustaw({ ustawienia: { ...s.ustawienia, tryb: r.tryb, modelZespolu: r.modelZespolu } }); }
-export const zmienSklad = lista => api.sklad(s.aktywny, lista);
-/** `zakres`: czy ekran agenta zmienia go wszędzie, czy tylko w otwartym projekcie. */
-export const otworzUstawienia = (dzial = 'ogolne', agent = null, zakres = 'wszedzie') => ustaw({ dzial, agent, zakres }), zamknijUstawienia = () => { ustaw({ dzial: null, agent: null, zakres: 'wszedzie' }); fokus(); };
-export const sprawdzAktualizacje = () => api.sprawdzAktualizacje(), folderProjektow = () => api.folderProjektow(), strona = n => api.strona(n), zainstalujClaude = () => api.zainstalujClaude();
-/** Pyta Claude Code, czy jest i czy ktoś jest zalogowany. */
-export async function sprawdzClaude() { if (s.sprawdza) return s.claude.ok; ustaw({ sprawdza: true }); try { ustaw({ claude: await api.claude() }); } finally { ustaw({ sprawdza: false }); } return s.claude.ok; }
-export function koniecWstepu() { ustaw({ wstep: false }); if (!s.ustawienia.powitane) zmienUstawienie('powitane', true); fokus(); }
-export const odpowiedz = (w, o) => api.odpowiedz(s.aktywny, w, o);
-export const stopWznow = () => (s.stan.faza === 'praca' ? api.stop(s.aktywny) : api.wznow(s.aktywny));
-export function nazwij(id, n) { ustaw({ edytowany: null }); n = n.trim(); if (n && n !== s.projekty[id]?.nazwa) { ustaw({ projekty: { ...s.projekty, [id]: { ...s.projekty[id], nazwa: n } } }); api.nazwij(id, n); } }
-export const pliki = id => api.folder(id ?? s.aktywny), wPrzegladarce = () => api.wPrzegladarce(s.aktywny), zaloguj = () => api.zaloguj();
-/* ── aktualizacja. akt: null, 'czeka' (aż zespół skończy), 'trwa', 'gotowe'; w oknie zastępczym też 'dlugo' i 'recznie' ── */
-const pracuje = () => Object.values(s.projekty).some(p => p.faza === 'praca');
-export const narysowane = () => api.narysowane(), otworzAplikacje = () => api.otworzAplikacje(), nieCzekaj = () => ustaw({ akt: null });
-export async function zaktualizuj(skad = null) {
-  if (s.akt === 'trwa' || !s.nowaWersja) return; if (pracuje()) return ustaw({ akt: 'czeka', aktSkad: null, aktPozniej: false });
-  if (pole()) szkice.set(s.aktywny, { tekst: pole().value, zdjecia: s.zdjecia });
-  ustaw({ akt: 'trwa', aktNa: s.nowaWersja, aktSkad: skad, aktPozniej: false });
-  const lista = [...szkice].filter(([, d]) => d.tekst || d.zdjecia?.length).map(([id, d]) => ({ id, tekst: d.tekst, zdjecia: d.zdjecia ?? [] }));
-  await new Promise(r => setTimeout(r, TEST ? 0 : 1000));     // chwila, żeby zasłona zdążyła się rozlać
-  const w = await api.aktualizuj({ aktywny: s.aktywny, szkice: lista }).catch(() => 'blad');
-  if (w === 'praca') ustaw({ akt: 'czeka' }); else if (w !== 'trwa') { ustaw({ akt: null }); powiadom(T.akt.blad); }
+export async function saveConversation(id) { const r = await api.saveConversation(id); if (r !== null) notify(r ? T.conversationSaved : T.conversationError); }
+export const changeAgent = async (k, z) => acceptAgents(await api.changeAgent(k, z));
+/** An agent made for one project stays on the team for good. */
+export async function keepAgent(d) { const r = await api.addAgent(d); await acceptAgents(r.agents); if (r.k) notify(T.agentKept(d.name)); }
+export async function addAgent(d) { const r = await api.addAgent(d); acceptAgents(r.agents); if (r.k) set({ agent: null }); return r.k; }
+/** A note disappears from the agent's memory. "Undo" writes it back. */
+export async function forget(k, n) { acceptAgents(await api.forget(k, n.id)); notify(T.forgottenNote, async () => { set({ toast: null }); acceptAgents(await api.memorize(k, n)); }); }
+export async function deleteAgent(k) { const n = s.roles[k].name; set({ agent: null }); acceptAgents(await api.deleteAgent(k)); notify(T.agentDeleted(n), async () => { set({ toast: null }); acceptAgents(await api.restoreDeletedAgent(k)); }); }
+/** Recommended settings that can be undone, because the wishes may have taken long to write. */
+export async function resetAgent(k) { const { name, color, head, model, effort, wishes, skillIds: skillLibrary, web, commands } = s.agents[k], i = await api.instructions(k), webOn = s.settings.internet !== false; acceptAgents(await api.resetAgent(k)); notify(T.agentReset(s.roles[k].name), async () => { set({ toast: null }); await changeAgent(k, { name, color, head, model, effort, wishes, skillIds: skillLibrary, commands, instructions: i.customized ? i.content : null, ...(webOn && { web }) }); }); }
+export async function changeMode(t) { set({ settings: { ...s.settings, mode: t } }); const r = await api.mode(t); acceptAgents(r.agents); set({ settings: { ...s.settings, mode: r.mode, teamModel: r.teamModel } }); }
+export const changeLineup = list => api.lineup(s.active, list);
+/** `scope`: whether the agent's screen changes it everywhere or only in the open project. */
+export const openSettings = (section = 'general', agent = null, scope = 'everywhere') => set({ section, agent, scope }), closeSettings = () => { set({ section: null, agent: null, scope: 'everywhere' }); focusField(); };
+export const checkForUpdates = () => api.checkForUpdates(), projectsFolder = () => api.projectsFolder(), page = n => api.page(n), installClaude = () => api.installClaude();
+/** Asks Claude Code whether it is installed and whether someone is signed in. */
+export async function checkClaude() { if (s.checking) return s.claude.ok; set({ checking: true }); try { set({ claude: await api.claude() }); } finally { set({ checking: false }); } return s.claude.ok; }
+export function finishIntroduction() { set({ intro: false }); if (!s.settings.welcomed) changeSetting('welcomed', true); focusField(); }
+export const answer = (w, o) => api.answer(s.active, w, o);
+export const stopOrResume = () => (s.state.phase === 'work' ? api.stop(s.active) : api.resume(s.active));
+export function rename(id, n) { set({ renaming: null }); n = n.trim(); if (n && n !== s.projects[id]?.name) { set({ projects: { ...s.projects, [id]: { ...s.projects[id], name: n } } }); api.rename(id, n); } }
+export const files = id => api.folder(id ?? s.active), openInBrowser = () => api.openInBrowser(s.active), signInNow = () => api.signInNow();
+/* ── updating. update: null, 'waiting' (until the team finishes), 'running', 'done'; in the stand-in window also 'long' and 'manually' ── */
+const working = () => Object.values(s.projects).some(p => p.phase === 'work');
+export const painted = () => api.painted(), openApp = () => api.openApp(), dontWait = () => set({ update: null });
+export async function startUpdate(origin = null) {
+  if (s.update === 'running' || !s.newVersion) return; if (working()) return set({ update: 'waiting', updateOrigin: null, updateLater: false });
+  if (field()) drafts.set(s.active, { text: field().value, photos: s.photos });
+  set({ update: 'running', updateTo: s.newVersion, updateOrigin: origin, updateLater: false });
+  const list = [...drafts].filter(([, d]) => d.text || d.photos?.length).map(([id, d]) => ({ id, text: d.text, photos: d.photos ?? [] }));
+  await new Promise(r => setTimeout(r, TEST ? 0 : 1000));     // a moment for the overlay to spread
+  const w = await api.installUpdate({ active: s.active, drafts: list }).catch(() => 'error');
+  if (w === 'work') set({ update: 'waiting' }); else if (w !== 'running') { set({ update: null }); notify(T.update.error); }
 }
-export const pokazaneGotowe = () => { ustaw({ akt: null, dzial: null, zaktualizowano: s.aktNa }); fokus(); };
-/** Okno zastępcze: tylko animacja, bez projektów. */
-export async function startMostu() { const d = await api.most(); s = { ...s, ustawienia: d.ustawienia }; ruch(); przyjmijJezyk(d.jezyk, { modele: d.modele, agenci: d.agenci }); ustaw({ gotowe: true, akt: 'trwa', aktNa: d.na }); }
-let zegar;
-export function powiadom(tekst, cofnij) { clearTimeout(zegar); ustaw({ toast: { tekst, cofnij } }); zegar = setTimeout(() => ustaw({ toast: null }), 15000); }
-export async function podglad() { const adres = await api.podglad(s.aktywny); if (adres) ustaw({ podglad: adres }); else powiadom(T.brakPlikow); }
-/** Kopia folderu użytkownika jako nowy projekt. */
-export async function otworzIstniejacy() { const r = await api.otworzFolder(); if (!r) return; if (!r.id) return powiadom(T.folderNie[r.powod] ?? T.folderNie.blad); ustaw({ toast: null }); await otworz(r.id); }
-export const ustawRutyne = (id, r) => api.ustawRutyne(id, r);
-export async function usunRutyne(id, r) { await api.usunRutyne(id, r.id); powiadom(T.rutynaUsunieta, async () => { ustaw({ toast: null }); await api.ustawRutyne(id, { ...r, id: undefined }); }); }
-export async function uruchomRutyne({ projekt, id, termin }) { await api.uruchomRutyne(projekt, id, termin); if (projekt !== s.aktywny) await otworz(projekt); }
-export const pominRutyne = ({ projekt, id, termin }) => api.pominRutyne(projekt, id, termin);
-/** Przypięty projekt jest zawsze na górze listy. */
-export function przypnij(id) { const p = s.projekty[id]; if (!p) return; ustaw({ projekty: { ...s.projekty, [id]: { ...p, przypiety: !p.przypiety } } }); api.przypnij(id, !p.przypiety); }
-/** Projekty, w których rozmowie jest szukane słowo: id → kawałek tej rozmowy. */
-export const szukajWRozmowach = q => api.szukaj(q);
-export async function usun(id) {
-  const p = s.projekty[id]; if (!p) return; const byl = id === s.aktywny;
-  usuwane.add(id); ustaw({ projekty: bez(s.projekty, id), nieczytane: bez(s.nieczytane, id) });
-  if (byl) { const n = poKolei(s.projekty)[0]; if (n) await otworz(n.id); else nowy(); }
-  const r = await api.usun(id); usuwane.delete(id);
-  if (!r.ok) { ustaw({ projekty: { ...s.projekty, [id]: { ...p, faza: p.faza === 'praca' ? 'stop' : p.faza, pyta: false } } }); return powiadom(r.powod === 'zajete' ? T.plikiZajete : T.nieUsunieto); }
-  szkice.delete(id); powiadom(T.wArchiwum(p.nazwa), () => przywroc(r.archiwum)); odswiezArchiwum();
+export const dismissDone = () => { set({ update: null, section: null, updatedTo: s.updateTo }); focusField(); };
+/** The stand-in window: only the animation, no projects. */
+export async function startUpdateWindow() { const d = await api.updateWindow(); s = { ...s, settings: d.settings }; motion(); acceptLanguage(d.language, { models: d.models, agents: d.agents }); set({ done: true, update: 'running', updateTo: d.toVersion }); }
+let clock;
+export function notify(text, undo) { clearTimeout(clock); set({ toast: { text, undo } }); clock = setTimeout(() => set({ toast: null }), 15000); }
+export async function preview() { const address = await api.preview(s.active); if (address) set({ preview: address }); else notify(T.filesMissing); }
+/** A copy of the user's folder as a new project. */
+export async function openExisting() { const r = await api.openFolder(); if (!r) return; if (!r.id) return notify(T.folderRefused[r.reason] ?? T.folderRefused.error); set({ toast: null }); await open(r.id); }
+export const setRoutine = (id, r) => api.setRoutine(id, r);
+export async function deleteRoutine(id, r) { await api.deleteRoutine(id, r.id); notify(T.routineDeleted, async () => { set({ toast: null }); await api.setRoutine(id, { ...r, id: undefined }); }); }
+export async function runRoutine({ project, id, due }) { await api.runRoutine(project, id, due); if (project !== s.active) await open(project); }
+export const skipRoutine = ({ project, id, due }) => api.skipRoutine(project, id, due);
+/** A pinned project is always at the top of the list. */
+export function pin(id) { const p = s.projects[id]; if (!p) return; set({ projects: { ...s.projects, [id]: { ...p, pinned: !p.pinned } } }); api.pin(id, !p.pinned); }
+/** Projects whose conversation contains the searched word: id → a piece of that conversation. */
+export const searchConversations = q => api.search(q);
+export async function remove(id) {
+  const p = s.projects[id]; if (!p) return; const previous = id === s.active;
+  deleting.add(id); set({ projects: without(s.projects, id), unread: without(s.unread, id) });
+  if (previous) { const n = inOrder(s.projects)[0]; if (n) await open(n.id); else newProject(); }
+  const r = await api.remove(id); deleting.delete(id);
+  if (!r.ok) { set({ projects: { ...s.projects, [id]: { ...p, phase: p.phase === 'work' ? 'stop' : p.phase, asks: false } } }); return notify(r.reason === 'busy' ? T.filesBusy : T.notDeleted); }
+  drafts.delete(id); notify(T.inArchive(p.name), () => restoreItem(r.archive)); refreshArchive();
 }
-export async function przywroc(nazwa) {
-  ustaw({ toast: null, archiwumOtwarte: false }); const w = await api.cofnij(nazwa); odswiezArchiwum();
-  if (!w) return powiadom(T.nieCofnieto);
-  ustaw({ projekty: { ...s.projekty, [w.id]: w } }); await otworz(w.id);
+export async function restoreItem(name) {
+  set({ toast: null, archiveOpen: false }); const w = await api.undo(name); refreshArchive();
+  if (!w) return notify(T.notRestored);
+  set({ projects: { ...s.projects, [w.id]: w } }); await open(w.id);
 }
-const odswiezArchiwum = async () => ustaw({ archiwum: await api.archiwum() });
+const refreshArchive = async () => set({ archive: await api.archive() });
 
-api.sluchaj((typ, d, id) => {
-  if (usuwane.has(id)) return;
-  if (typ === 'projekt') {
-    const byl = s.projekty[id], nowe = id !== s.aktywny && ((d.pyta && !byl?.pyta) || (d.faza !== 'praca' && byl?.faza === 'praca'));
-    ustaw({ projekty: { ...s.projekty, [id]: d }, ...(nowe && { nieczytane: { ...s.nieczytane, [id]: true } }) });
-    if (s.akt === 'czeka' && !pracuje()) setTimeout(() => { if (s.akt === 'czeka' && !pracuje()) { ustaw({ akt: null }); zaktualizuj(); } }, TEST ? 0 : 2500); return;
+api.listen((type, d, id) => {
+  if (deleting.has(id)) return;
+  if (type === 'project') {
+    const previous = s.projects[id], isNew = id !== s.active && ((d.asks && !previous?.asks) || (d.phase !== 'work' && previous?.phase === 'work'));
+    set({ projects: { ...s.projects, [id]: d }, ...(isNew && { unread: { ...s.unread, [id]: true } }) });
+    if (s.update === 'waiting' && !working()) setTimeout(() => { if (s.update === 'waiting' && !working()) { set({ update: null }); startUpdate(); } }, TEST ? 0 : 2500); return;
   }
-  if (typ === 'spoznione') return ustaw({ spoznione: d });
-  if (typ === 'aktualizacja') return ustaw({ nowaWersja: d, aktPozniej: d === s.nowaWersja && s.aktPozniej });
-  if (typ === 'most') return ustaw({ akt: d });
-  if (typ === 'modele') return ustaw({ modele: d, role: zlozRole(s.agenciP, d) });
-  if (typ === 'agenci') return void przyjmijAgentow(d);
-  if (typ === 'limit') return ustaw({ ustawienia: { ...s.ustawienia, limit: d } });
-  if (typ === 'pokaz') { if (s.dzial) zamknijUstawienia(); return void (id !== s.aktywny && otworz(id)); }
-  if (id !== s.aktywny) return;
-  if (typ === 'agenciProjektu') return ustaw(widok(d));
-  if (typ === 'wpis') { const i = s.wpisy.findIndex(x => x.id === d.id); ustaw({ wpisy: i < 0 ? [...s.wpisy, d] : s.wpisy.with(i, d), swieze: d.id }); }
-  else if (typ === 'stan') ustaw({ stan: d }); else if (typ === 'mysli') ustaw({ mysli: d });
+  if (type === 'lateRoutines') return set({ lateRoutines: d });
+  if (type === 'update') return set({ newVersion: d, updateLater: d === s.newVersion && s.updateLater });
+  if (type === 'updateWindow') return set({ update: d });
+  if (type === 'models') return set({ models: d, roles: buildRoles(s.projectAgents, d) });
+  if (type === 'agents') return void acceptAgents(d);
+  if (type === 'limit') return set({ settings: { ...s.settings, limit: d } });
+  if (type === 'show') { if (s.section) closeSettings(); return void (id !== s.active && open(id)); }
+  if (id !== s.active) return;
+  if (type === 'agentsOfProject') return set(view(d));
+  if (type === 'entry') { const i = s.entries.findIndex(x => x.id === d.id); set({ entries: i < 0 ? [...s.entries, d] : s.entries.with(i, d), fresh: d.id }); }
+  else if (type === 'state') set({ state: d }); else if (type === 'thinking') set({ thinking: d });
 });
-function przyjmijJezyk(jezyk, z = {}) { ustawJezyk(jezyk); const agenci = z.agenci ?? s.agenci, agenciP = z.agenci ?? s.agenciP; ustaw({ ...z, jezyk, agenci, agenciP, role: zlozRole(agenciP, z.modele) }); }
-/** Zmiana języka rysuje okno od nowa, więc niewysłany tekst trzeba przenieść. */
-export async function zmienJezyk(wybor) { const t = pole()?.value, j = await api.jezyk(wybor); przyjmijJezyk(j); requestAnimationFrame(() => { if (pole() && t) pole().value = t; }); }
+function acceptLanguage(language, z = {}) { setLanguage(language); const agents = z.agents ?? s.agents, projectAgents = z.agents ?? s.projectAgents; set({ ...z, language, agents, projectAgents, roles: buildRoles(projectAgents, z.models) }); }
+/** Changing the language draws the window again, so the unsent text has to be carried over. */
+export async function changeLanguage(choice) { const t = field()?.value, j = await api.language(choice); acceptLanguage(j); requestAnimationFrame(() => { if (field() && t) field().value = t; }); }
 export async function start() {
-  const [r, spoznione] = await Promise.all([api.start(), api.spoznione()]), projekty = Object.fromEntries(r.projekty.map(p => [p.id, p]));
-  s = { ...s, ustawienia: r.ustawienia, skille: r.skille }; ruch(); ustawZegar(r.ustawienia.zegar); przyjmijJezyk(r.jezyk, { modele: r.modele, agenci: r.agenci });
-  ustaw({ gotowe: true, spoznione, nowaWersja: r.nowaWersja, folder: r.folder, wersja: r.wersja, claude: r.claude, wstep: !r.ustawienia.powitane && !r.projekty.length, projekty, ...(r.powrot?.swieze && r.powrot.udana && { akt: 'gotowe', aktNa: r.wersja }) });
-  for (const d of r.powrot?.szkice ?? []) szkice.set(d.id, { tekst: d.tekst, zdjecia: d.zdjecia.map((z, i) => ({ ...z, id: `p${i}` })) });
-  const p = r.powrot, ost = p?.swieze ? s.projekty[p.aktywny] ?? (p.z && p.aktywny === null ? null : poKolei(s.projekty)[0]) : poKolei(s.projekty)[0]; if (ost) await otworz(ost.id); else nowy(); odswiezArchiwum();
-  // Szkic wraca do pola dopiero wtedy, gdy pole już jest na ekranie.
-  if (p?.szkice?.length) setTimeout(() => { const d = szkice.get(s.aktywny); if (d && pole() && !pole().value) { pole().value = d.tekst; ustaw({ zdjecia: d.zdjecia }); } }, 50);
-  if (p?.swieze && !p.udana) { narysowane(); powiadom(T.akt.nieWyszla); }
+  const [r, lateRoutines] = await Promise.all([api.start(), api.lateRoutines()]), projects = Object.fromEntries(r.projects.map(p => [p.id, p]));
+  s = { ...s, settings: r.settings, skills: r.skills }; motion(); setClock(r.settings.clock); acceptLanguage(r.language, { models: r.models, agents: r.agents });
+  set({ done: true, lateRoutines, newVersion: r.newVersion, folder: r.folder, version: r.version, claude: r.claude, intro: !r.settings.welcomed && !r.projects.length, projects, ...(r.restored?.fresh && r.restored.succeeded && { update: 'done', updateTo: r.version }) });
+  for (const d of r.restored?.drafts ?? []) drafts.set(d.id, { text: d.text, photos: d.photos.map((z, i) => ({ ...z, id: `p${i}` })) });
+  const p = r.restored, last = p?.fresh ? s.projects[p.active] ?? (p.fromVersion && p.active === null ? null : inOrder(s.projects)[0]) : inOrder(s.projects)[0]; if (last) await open(last.id); else newProject(); refreshArchive();
+  // The draft returns to the field only once the field is on the screen.
+  if (p?.drafts?.length) setTimeout(() => { const d = drafts.get(s.active); if (d && field() && !field().value) { field().value = d.text; set({ photos: d.photos }); } }, 50);
+  if (p?.fresh && !p.succeeded) { painted(); notify(T.update.failed); }
 }

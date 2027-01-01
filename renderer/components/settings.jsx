@@ -1,95 +1,95 @@
-// Ustawienia na całe okno: po lewej działy, po prawej treść. Dział „Zespół" otwiera też edycję agenta.
+// Full window settings: sections on the left, content on the right. The "Team" section also opens the agent editor.
 import { useEffect, useRef, useState } from 'react';
 import { Dialog } from 'radix-ui';
 import { ArrowLeft, ChevronRight, Database, Info, Palette, Plus, RotateCw, SlidersHorizontal, UsersRound, Workflow } from 'lucide-react';
-import { uzyj, ustaw, zamknijUstawienia, zmienJezyk, zmienModelZespolu, zapiszKopie, wczytajKopie, zmienTryb, zmienUstawienie, sprawdzClaude, sprawdzAktualizacje, folderProjektow, strona, zaloguj, zaktualizuj, nieCzekaj } from '../store.js';
-import { odPrzycisku } from './update.jsx';
-import { chwila, termin, T } from '../text.js';
-import { JEZYKI } from '../../src/i18n.mjs';
-import { ROZMIARY, MOTYWY } from '../../src/appearance.mjs';
-import { nazwaModelu } from '../../src/model-names.mjs';
-import { Agent, Zakres } from './agent.jsx';
-import { ListaModeli, Wiersz } from './model.jsx';
-import { clsx, Imie, POLE, Przelacznik, Twarz, Wybor } from './primitives.jsx';
-import { Polacz } from './introduction.jsx';
-import { Powiadom } from './projects.jsx';
-import { Napis, Znaczek } from './logo.jsx';
+import { useStore, set, closeSettings, changeLanguage, changeTeamModel, saveBackup, loadBackup, changeMode, changeSetting, checkClaude, checkForUpdates, projectsFolder, page, signInNow, startUpdate, dontWait } from '../store.js';
+import { fromButton } from './update.jsx';
+import { momentOf, due, T } from '../text.js';
+import { LANGUAGES } from '../../src/i18n.mjs';
+import { SIZES, THEMES } from '../../src/appearance.mjs';
+import { modelName } from '../../src/model-names.mjs';
+import { Agent, ScopeChoice } from './agent.jsx';
+import { ModelList, ProjectRow } from './model.jsx';
+import { clsx, AgentName, FIELD, Toggle, Face, Choice } from './primitives.jsx';
+import { Connect } from './introduction.jsx';
+import { Toast } from './projects.jsx';
+import { Wordmark, LogoMark } from './logo.jsx';
 
-const Iskra = p => <svg width={p.size} height={p.size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6" /></svg>;
-const DZIALY = { ogolne: SlidersHorizontal, wyglad: Palette, zespol: UsersRound, praca: Workflow, claude: Iskra, dane: Database, o: Info };
-const Rzad = ({ tytul, opis, children }) => <div className="flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-linia py-4.5 last:border-0"><div className="min-w-[220px] flex-1"><h3 className="text-[15px] font-semibold">{tytul}</h3>{opis && <p className="text-[13.5px] text-cichy text-pretty">{opis}</p>}</div>{children}</div>;
-const Grupa = ({ tytul, opis, children }) => <section className="mt-9 first:mt-0"><h3 className="text-[15px] font-semibold">{tytul}</h3>{opis && <p className="mt-0.5 text-[13.5px] text-cichy">{opis}</p>}{children}</section>;
-const Wlacznik = ({ k, tytul, opis }) => { const v = uzyj(s => s.ustawienia[k]); return <Rzad tytul={tytul} opis={opis}><Przelacznik id={`u-${k}`} etykieta={tytul} wlaczony={v} zmien={x => zmienUstawienie(k, x)} /></Rzad>; };
+const Spark = p => <svg width={p.size} height={p.size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6" /></svg>;
+const SECTIONS = { general: SlidersHorizontal, look: Palette, team: UsersRound, work: Workflow, claude: Spark, data: Database, o: Info };
+const Row = ({ title, description: describe, children }) => <div className="flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-line py-4.5 last:border-0"><div className="min-w-[220px] flex-1"><h3 className="text-[15px] font-semibold">{title}</h3>{describe && <p className="text-[13.5px] text-quiet text-pretty">{describe}</p>}</div>{children}</div>;
+const Group = ({ title, description: describe, children }) => <section className="mt-9 first:mt-0"><h3 className="text-[15px] font-semibold">{title}</h3>{describe && <p className="mt-0.5 text-[13.5px] text-quiet">{describe}</p>}{children}</section>;
+const SettingSwitch = ({ k, title, description: describe }) => { const v = useStore(s => s.settings[k]); return <Row title={title} description={describe}><Toggle id={`u-${k}`} label={title} enabledSwitch={v} change={x => changeSetting(k, x)} /></Row>; };
 
-const Wybierz = ({ k, tytul, opis, opcje }) => { const v = uzyj(s => s.ustawienia[k]); return <Rzad tytul={tytul} opis={typeof opis === 'object' ? opis[v] : opis}><Wybor nazwa={k} etykieta={tytul} wartosc={v} zmien={x => zmienUstawienie(k, x)} opcje={opcje} /></Rzad>; };
-/** Kilka zdań użytkownika o sobie. Zapisują się po chwili i przy wyjściu. */
-function OMnie() {
-  const zapisane = uzyj(s => s.ustawienia.oMnie), [t, setT] = useState(zapisane), zegar = useRef(), czeka = useRef(null), wyslij = () => { clearTimeout(zegar.current); if (czeka.current !== null) { zmienUstawienie('oMnie', czeka.current.trim()); czeka.current = null; } };
-  useEffect(() => wyslij, []);
-  return <div className="border-b border-linia py-4.5"><label htmlFor="oMnie" className="text-[15px] font-semibold">{T.oMnie}</label><p className="text-[13.5px] text-cichy text-pretty">{T.oMnieOpis}</p><textarea id="oMnie" rows={3} maxLength={2000} className={`${POLE} mt-2.5 max-h-60 resize-none [field-sizing:content]`} value={t} placeholder={T.oMnieNp} onChange={e => { setT(e.target.value); czeka.current = e.target.value; clearTimeout(zegar.current); zegar.current = setTimeout(wyslij, 700); }} onBlur={wyslij} /></div>;
+const Choose = ({ k, title, description: describe, options }) => { const v = useStore(s => s.settings[k]); return <Row title={title} description={typeof describe === 'object' ? describe[v] : describe}><Choice name={k} label={title} value={v} change={x => changeSetting(k, x)} options={options} /></Row>; };
+/** A few sentences the user wrote about themselves. Saved after a moment and on leaving. */
+function AboutMe() {
+  const saved = useStore(s => s.settings.aboutMe), [t, setT] = useState(saved), clock = useRef(), waiting = useRef(null), send = () => { clearTimeout(clock.current); if (waiting.current !== null) { changeSetting('aboutMe', waiting.current.trim()); waiting.current = null; } };
+  useEffect(() => send, []);
+  return <div className="border-b border-line py-4.5"><label htmlFor="aboutMe" className="text-[15px] font-semibold">{T.aboutMe}</label><p className="text-[13.5px] text-quiet text-pretty">{T.aboutMeHint}</p><textarea id="aboutMe" rows={3} maxLength={2000} className={`${FIELD} mt-2.5 max-h-60 resize-none [field-sizing:content]`} value={t} placeholder={T.aboutMeExample} onChange={e => { setT(e.target.value); waiting.current = e.target.value; clearTimeout(clock.current); clock.current = setTimeout(send, 700); }} onBlur={send} /></div>;
 }
-function Ogolne() {
-  const j = uzyj(s => s.jezyk), w = uzyj(s => s.ustawienia.wysylanie);
-  return <><Rzad tytul={T.jezyk} opis={T.jezykOpis}><Wybor nazwa="jezyk" etykieta={T.jezyk} wartosc={j.wybor} zmien={zmienJezyk} opcje={[['auto', T.jakWindows], ...Object.entries(JEZYKI).map(([k, x]) => [k, x.nazwaJezyka]).sort((a, b) => a[1].localeCompare(b[1]))]} /></Rzad>
-    <Rzad tytul={T.wysylanie} opis={T.wysylanieOpis[w]}><Wybor nazwa="wysylanie" etykieta={T.wysylanie} wartosc={w} zmien={v => zmienUstawienie('wysylanie', v)} opcje={Object.entries(T.wysylanieJak)} /></Rzad>
-    <OMnie /><Wybierz k="zegar" tytul={T.zegar} opcje={['auto', '24', '12'].map(x => [x, T.zegary[x]])} />
-    <Wlacznik k="powiadomienia" tytul={T.powiadomienia} opis={T.powiadomieniaOpis} /><Wlacznik k="dzwiek" tytul={T.dzwiek} opis={T.dzwiekOpis} /><Wlacznik k="autostart" tytul={T.autostart} opis={T.autostartOpis} />
-    <Rzad tytul={T.skroty}><dl className="grid w-full max-w-[380px] grid-cols-[auto_1fr] items-center gap-x-5 gap-y-2 text-[13.5px]">{T.skrotyLista.map(([s, o]) => <div key={s} className="contents"><dt><kbd className="rounded-md bg-dotyk px-2 py-1 font-sans text-[13px] shadow-[inset_0_0_0_1px_var(--linia)]">{s}</kbd></dt><dd className="text-cichy">{o}</dd></div>)}</dl></Rzad></>;
+function General() {
+  const j = useStore(s => s.language), w = useStore(s => s.settings.sending);
+  return <><Row title={T.language} description={T.languageHint}><Choice name="language" label={T.language} value={j.choice} change={changeLanguage} options={[['auto', T.likeWindows], ...Object.entries(LANGUAGES).map(([k, x]) => [k, x.languageName]).sort((a, b) => a[1].localeCompare(b[1]))]} /></Row>
+    <Row title={T.sending} description={T.sendingHint[w]}><Choice name="sending" label={T.sending} value={w} change={v => changeSetting('sending', v)} options={Object.entries(T.sendingHow)} /></Row>
+    <AboutMe /><Choose k="clock" title={T.clock} options={['auto', '24', '12'].map(x => [x, T.clocks[x]])} />
+    <SettingSwitch k="notifications" title={T.notifications} description={T.notificationsHint} /><SettingSwitch k="sound" title={T.sound} description={T.soundHint} /><SettingSwitch k="openWithWindows" title={T.openWithWindows} description={T.openWithWindowsHint} />
+    <Row title={T.shortcuts}><dl className="grid w-full max-w-[380px] grid-cols-[auto_1fr] items-center gap-x-5 gap-y-2 text-[13.5px]">{T.shortcutList.map(([s, o]) => <div key={s} className="contents"><dt><kbd className="rounded-md bg-tint px-2 py-1 font-sans text-[13px] shadow-[inset_0_0_0_1px_var(--line)]">{s}</kbd></dt><dd className="text-quiet">{o}</dd></div>)}</dl></Row></>;
 }
-function Wyglad() {
-  const u = uzyj(s => s.ustawienia);
-  return <><Rzad tytul={T.motyw}><Wybor nazwa="wyglad" etykieta={T.motyw} wartosc={u.wyglad} zmien={v => zmienUstawienie('wyglad', v)} opcje={MOTYWY.map(m => [m, T.motywy[m]])} /></Rzad>
-    <Rzad tytul={T.rozmiar} opis={T.rozmiarOpis}><Wybor nazwa="rozmiar" etykieta={T.rozmiar} wartosc={u.rozmiar} zmien={v => zmienUstawienie('rozmiar', v)} opcje={ROZMIARY.map((r, i) => [r, T.rozmiary[i]])} /></Rzad>
-    <Wlacznik k="szeroko" tytul={T.szeroko} opis={T.szerokoOpis} /><Wlacznik k="animacje" tytul={T.animacje} opis={T.animacjeOpis} /></>;
+function Appearance() {
+  const u = useStore(s => s.settings);
+  return <><Row title={T.theme}><Choice name="look" label={T.theme} value={u.look} change={v => changeSetting('look', v)} options={THEMES.map(m => [m, T.themes[m]])} /></Row>
+    <Row title={T.size} description={T.sizeHint}><Choice name="size" label={T.size} value={u.size} change={v => changeSetting('size', v)} options={SIZES.map((r, i) => [r, T.sizes[i]])} /></Row>
+    <SettingSwitch k="wideView" title={T.wideView} description={T.wideViewHint} /><SettingSwitch k="animations" title={T.animations} description={T.animationsHint} /></>;
 }
-function Praca() {
-  return <><Wybierz k="dostep" tytul={T.dostep} opis={T.dostepOpis} opcje={['pelny', 'pytaj'].map(x => [x, T.dostepy[x]])} /><Wlacznik k="internet" tytul={T.internet} opis={T.internetOpis} />
-    <Wybierz k="pytania" tytul={T.pytaniaUst} opis={T.pytaniaOpis} opcje={['zwykle', 'malo', 'wcale'].map(x => [x, T.pytaniaJak[x]])} /><Wlacznik k="startSam" tytul={T.startSam} opis={T.startSamOpis} /><Wlacznik k="pamietaj" tytul={T.pamietaj} opis={T.pamietajOpis} /><Wybierz k="poprawki" tytul={T.poprawki} opis={T.poprawkiOpis} opcje={[[0, T.poprawkiBez], [1, '1'], [2, '2'], [4, '4']]} />
-    <Wlacznik k="nieUsypiaj" tytul={T.nieUsypiaj} opis={T.nieUsypiajOpis} /><Wlacznik k="wznowSam" tytul={T.wznowSam} opis={T.wznowSamOpis} /></>;
+function WorkSection() {
+  return <><Choose k="access" title={T.access} description={T.accessHint} options={['full', 'ask'].map(x => [x, T.accessLevels[x]])} /><SettingSwitch k="internet" title={T.internet} description={T.internetHint} />
+    <Choose k="questions" title={T.questionsTitle} description={T.questionsHint} options={['normalQuestions', 'fewQuestions', 'noQuestions'].map(x => [x, T.questionLevels[x]])} /><SettingSwitch k="autoStart" title={T.autoStart} description={T.autoStartHint} /><SettingSwitch k="remember" title={T.remember} description={T.rememberHint} /><Choose k="fixRounds" title={T.fixRounds} description={T.fixRoundsHint} options={[[0, T.noFixRounds], [1, '1'], [2, '2'], [4, '4']]} />
+    <SettingSwitch k="stayAwake" title={T.stayAwake} description={T.stayAwakeHint} /><SettingSwitch k="autoResume" title={T.autoResume} description={T.autoResumeHint} /></>;
 }
-function Dane() {
-  const folder = uzyj(s => s.folder);
-  return <><Rzad tytul={T.kopia} opis={T.kopiaOpis}><div className="flex flex-wrap gap-2"><button type="button" id="zapiszKopie" className="guzik" onClick={zapiszKopie}>{T.kopiaZapisz}</button><button type="button" id="wczytajKopie" className="guzik" onClick={wczytajKopie}>{T.kopiaWczytaj}</button></div></Rzad>
-    <Rzad tytul={T.folderProjektow} opis={<span className="czytaj">{folder}</span>}><button type="button" className="guzik" onClick={folderProjektow}>{T.otworzFolder}</button></Rzad></>;
+function DataSection() {
+  const folder = useStore(s => s.folder);
+  return <><Row title={T.backup} description={T.backupHint}><div className="flex flex-wrap gap-2"><button type="button" id="saveBackup" className="btn" onClick={saveBackup}>{T.backupSave}</button><button type="button" id="loadBackup" className="btn" onClick={loadBackup}>{T.backupLoad}</button></div></Row>
+    <Row title={T.projectsFolder} description={<span className="selectable">{folder}</span>}><button type="button" className="btn" onClick={projectsFolder}>{T.openFolder}</button></Row></>;
 }
-function Zespol() {
-  const tryb = uzyj(s => s.ustawienia.tryb), modele = uzyj(s => s.modele), modelZespolu = uzyj(s => s.ustawienia.modelZespolu), agenci = uzyj(s => s.agenci), role = uzyj(s => s.role), lista = Object.keys(agenci).filter(k => !agenci[k].usuniety), pelno = lista.filter(k => agenci[k].wlasny).length >= 6;
-  return <><Grupa tytul={T.agenci} opis={T.agenciOpis}><ul id="agenci" className="mt-3 -mx-3">{lista.map(k => <li key={k}><button type="button" data-k={k} className="group flex w-full items-center gap-4 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-dotyk" onClick={() => ustaw({ agent: k })}><Twarz k={k} size={44} znak /><span className="min-w-0 flex-1"><span className="flex items-baseline gap-2.5"><Imie k={k} className="text-[15px]" />{agenci[k].zmieniony && <small className="text-[12.5px] text-cichy">{T.zmieniony}</small>}</span><span className="block truncate text-[13.5px] text-cichy">{role[k].opis}</span></span><span className="flex-none text-[13.5px] text-cichy">{nazwaModelu(agenci[k].model, modele)}</span><ChevronRight size={17} className="flex-none text-cichy" /></button></li>)}
-      <li><button type="button" id="dodajAgenta" disabled={pelno} className="flex w-full items-center gap-4 rounded-2xl px-3 py-2.5 text-left transition-colors enabled:hover:bg-dotyk" onClick={() => ustaw({ agent: 'nowy' })}><span className="grid size-11 flex-none place-items-center rounded-2xl border-[1.5px] border-dashed border-linia-mocna text-cichy"><Plus size={19} /></span><span><b className="block text-[15px] font-semibold">{T.dodajAgenta}</b><span className="block text-[13.5px] text-cichy">{pelno ? T.pelnyZespol : T.dodajOpis}</span></span></button></li></ul></Grupa>
-    <Grupa tytul={T.tryb} opis={T.trybOpis}><div role="radiogroup" aria-label={T.tryb} className="mt-3 grid gap-1.5">{Object.entries(T.tryby).map(([v, [n, o]]) => <Wiersz key={v} nazwaPola="tryb" v={v} tak={tryb === v} zmien={zmienTryb} nazwa={n} opis={o} />)}</div><p className="mt-3 text-[13.5px] text-cichy">{T.trybWlasny}</p></Grupa>
-    <Grupa tytul={T.modelZespolu} opis={T.modelZespoluOpis}><div id="modelZespolu" className="mt-3"><ListaModeli nazwa="modelZespolu" etykieta={T.modelZespolu} wartosc={modelZespolu} zmien={zmienModelZespolu} zalecane={[T.wgTrybu, T.wgTrybuOpis]} /></div></Grupa></>;
+function Team() {
+  const mode = useStore(s => s.settings.mode), models = useStore(s => s.models), teamModel = useStore(s => s.settings.teamModel), agents = useStore(s => s.agents), roles = useStore(s => s.roles), list = Object.keys(agents).filter(k => !agents[k].deleted), packed = list.filter(k => agents[k].custom).length >= 6;
+  return <><Group title={T.agents} description={T.agentsHint}><ul id="agents" className="mt-3 -mx-3">{list.map(k => <li key={k}><button type="button" data-k={k} className="group flex w-full items-center gap-4 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-tint" onClick={() => set({ agent: k })}><Face k={k} size={44} icon /><span className="min-w-0 flex-1"><span className="flex items-baseline gap-2.5"><AgentName k={k} className="text-[15px]" />{agents[k].modified && <small className="text-[12.5px] text-quiet">{T.modified}</small>}</span><span className="block truncate text-[13.5px] text-quiet">{roles[k].description}</span></span><span className="flex-none text-[13.5px] text-quiet">{modelName(agents[k].model, models)}</span><ChevronRight size={17} className="flex-none text-quiet" /></button></li>)}
+      <li><button type="button" id="addAgent" disabled={packed} className="flex w-full items-center gap-4 rounded-2xl px-3 py-2.5 text-left transition-colors enabled:hover:bg-tint" onClick={() => set({ agent: 'new' })}><span className="grid size-11 flex-none place-items-center rounded-2xl border-[1.5px] border-dashed border-line-strong text-quiet"><Plus size={19} /></span><span><b className="block text-[15px] font-semibold">{T.addAgent}</b><span className="block text-[13.5px] text-quiet">{packed ? T.teamFull : T.addHint}</span></span></button></li></ul></Group>
+    <Group title={T.mode} description={T.modeHint}><div role="radiogroup" aria-label={T.mode} className="mt-3 grid gap-1.5">{Object.entries(T.modes).map(([v, [n, o]]) => <ProjectRow key={v} fieldName="mode" v={v} yes={mode === v} change={changeMode} name={n} description={o} />)}</div><p className="mt-3 text-[13.5px] text-quiet">{T.modeCustom}</p></Group>
+    <Group title={T.teamModel} description={T.teamModelHint}><div id="teamModel" className="mt-3"><ModelList name="teamModel" label={T.teamModel} value={teamModel} change={changeTeamModel} recommendedIds={[T.byMode, T.byModeHint]} /></div></Group></>;
 }
-/** Pasek zużycia. Po minięciu daty odnowienia stara liczba nic już nie znaczy. */
-function Zuzycie({ tytul, d }) {
-  if (!d) return null; const odnowa = d.odnowa && d.odnowa * (d.odnowa < 1e12 ? 1000 : 1), minelo = odnowa && odnowa < Date.now(), n = minelo ? 0 : Math.round(d.ile * 100);
-  return <div className="mt-4"><p className="flex items-baseline justify-between gap-4"><b className="font-medium">{tytul}</b><span className="text-[13.5px] tabular-nums">{minelo ? T.juzOdnowiony : T.wykorzystano(n)}</span></p><div className="mt-1.5 h-2 overflow-hidden rounded-full bg-linia" role="meter" aria-label={tytul} aria-valuenow={n} aria-valuemin={0} aria-valuemax={100}><i className={clsx('block h-full rounded-full', n >= 90 ? 'bg-zle' : 'bg-tekst')} style={{ width: `${n}%` }} /></div>{odnowa && !minelo && <p className="mt-1.5 text-[13.5px] text-cichy">{T.odnowiSie(termin(odnowa, { weekday: 'long' }))}</p>}</div>;
+/** The usage bar. Once the reset date has passed, the old number means nothing. */
+function Usage({ title, d }) {
+  if (!d) return null; const resetsAt = d.resetsAt && d.resetsAt * (d.resetsAt < 1e12 ? 1000 : 1), passed = resetsAt && resetsAt < Date.now(), n = passed ? 0 : Math.round(d.count * 100);
+  return <div className="mt-4"><p className="flex items-baseline justify-between gap-4"><b className="font-medium">{title}</b><span className="text-[13.5px] tabular-nums">{passed ? T.alreadyReset : T.usedPercent(n)}</span></p><div className="mt-1.5 h-2 overflow-hidden rounded-full bg-line" role="meter" aria-label={title} aria-valuenow={n} aria-valuemin={0} aria-valuemax={100}><i className={clsx('block h-full rounded-full', n >= 90 ? 'bg-bad' : 'bg-ink')} style={{ width: `${n}%` }} /></div>{resetsAt && !passed && <p className="mt-1.5 text-[13.5px] text-quiet">{T.resetsOn(due(resetsAt, { weekday: 'long' }))}</p>}</div>;
 }
 function Claude() {
-  const claude = uzyj(s => s.claude), sprawdza = uzyj(s => s.sprawdza), l = uzyj(s => s.ustawienia.limit);
-  useEffect(() => { sprawdzClaude(); }, []);
-  return <><Grupa tytul={T.polaczenie}><Polacz />{claude.ok && <div className="flex flex-wrap items-center gap-2"><button type="button" className="guzik maly" onClick={zaloguj}>{T.zmienKonto}</button><button type="button" className="guzik maly" disabled={sprawdza} onClick={sprawdzClaude}><RotateCw size={14} />{sprawdza ? T.sprawdzam : T.sprawdz}</button></div>}</Grupa>
-    <Grupa tytul={T.limit} opis={l ? T.limitStan(chwila(l.kiedy)) : T.limitNieznany}>{l && <div id="limity"><Zuzycie tytul={T.limitGodziny} d={l.godziny} /><Zuzycie tytul={T.limitTydzien} d={l.tydzien} /></div>}</Grupa>
-    <div className="mt-6 border-t border-linia"><Wlacznik k="zapasowy" tytul={T.zapasowy} opis={T.zapasowyOpis} /></div></>;
+  const claude = useStore(s => s.claude), checking = useStore(s => s.checking), l = useStore(s => s.settings.limit);
+  useEffect(() => { checkClaude(); }, []);
+  return <><Group title={T.connection}><Connect />{claude.ok && <div className="flex flex-wrap items-center gap-2"><button type="button" className="btn small" onClick={signInNow}>{T.changeAccount}</button><button type="button" className="btn small" disabled={checking} onClick={checkClaude}><RotateCw size={14} />{checking ? T.checkingLabel : T.check}</button></div>}</Group>
+    <Group title={T.limit} description={l ? T.limitAsOf(momentOf(l.when)) : T.limitUnknown}>{l && <div id="limits"><Usage title={T.limitHours} d={l.fiveHours} /><Usage title={T.limitWeek} d={l.week} /></div>}</Group>
+    <div className="mt-6 border-t border-line"><SettingSwitch k="backupModel" title={T.backupModel} description={T.backupModelHint} /></div></>;
 }
-function OAplikacji() {
-  const wersja = uzyj(s => s.wersja), nowa = uzyj(s => s.nowaWersja), czeka = uzyj(s => s.akt === 'czeka'), [stan, setStan] = useState(null), sprawdz = async () => { setStan('trwa'); setStan(await sprawdzAktualizacje()); };
-  return <><div className="flex items-center gap-4 pb-5"><Znaczek size={60} /><div><Napis h={17} /><p className="text-cichy">{T.wersja} {wersja}</p></div></div>
-    <Rzad tytul={T.aktualizacje} opis={<span role="status">{czeka ? T.akt.czeka : nowa ? T.akt.jest(nowa) : T.stanAkt[stan] ?? T.aktOpis}</span>}><button type="button" className="lacze" onClick={() => strona('nowosci')}>{T.coNowego}</button>{czeka ? <button type="button" className="guzik" onClick={nieCzekaj}>{T.anuluj}</button> : nowa ? <button type="button" id="zaktualizujUst" className="guzik glowny" onClick={e => zaktualizuj(odPrzycisku(e))}>{T.akt.zrob}</button> : <button type="button" id="sprawdzAkt" className="guzik" disabled={stan === 'trwa'} onClick={sprawdz}>{stan === 'trwa' ? T.sprawdzam : T.sprawdzAkt}</button>}</Rzad>
-    <Rzad tytul={T.wprowadzenie} opis={T.wprowadzenieOpis}><button type="button" id="pokazWstep" className="guzik" onClick={() => ustaw({ dzial: null, wstep: true })}>{T.pokaz}</button></Rzad>
-    <Rzad tytul={T.kod} opis={T.kodOpis}><button type="button" className="guzik" onClick={() => strona('github')}>{T.github}</button></Rzad></>;
+function AboutApp() {
+  const version = useStore(s => s.version), fresh = useStore(s => s.newVersion), waiting = useStore(s => s.update === 'waiting'), [state, setState] = useState(null), check = async () => { setState('running'); setState(await checkForUpdates()); };
+  return <><div className="flex items-center gap-4 pb-5"><LogoMark size={60} /><div><Wordmark h={17} /><p className="text-quiet">{T.version} {version}</p></div></div>
+    <Row title={T.updates} description={<span role="status">{waiting ? T.update.waiting : fresh ? T.update.has(fresh) : T.updateState[state] ?? T.updateHint}</span>}><button type="button" className="link" onClick={() => page('releases')}>{T.whatsNew}</button>{waiting ? <button type="button" className="btn" onClick={dontWait}>{T.cancel}</button> : fresh ? <button type="button" id="updateFromSettings" className="btn primary" onClick={e => startUpdate(fromButton(e))}>{T.update.make}</button> : <button type="button" id="checkUpdates" className="btn" disabled={state === 'running'} onClick={check}>{state === 'running' ? T.checkingLabel : T.checkUpdates}</button>}</Row>
+    <Row title={T.introduction} description={T.introductionHint}><button type="button" id="showIntroduction" className="btn" onClick={() => set({ section: null, intro: true })}>{T.show}</button></Row>
+    <Row title={T.code} description={T.codeHint}><button type="button" className="btn" onClick={() => page('github')}>{T.github}</button></Row></>;
 }
-const TRESC = { ogolne: Ogolne, wyglad: Wyglad, zespol: Zespol, praca: Praca, claude: Claude, dane: Dane, o: OAplikacji };
+const CONTENT = { general: General, look: Appearance, team: Team, work: WorkSection, claude: Claude, data: DataSection, o: AboutApp };
 
-export function Ustawienia() {
-  const dzial = uzyj(s => s.dzial), agent = uzyj(s => s.agent), zakresStanu = uzyj(s => s.zakres), jestTu = uzyj(s => !!s.aktywny && !!s.agent && !!s.stan?.sklad.includes(s.agent)), tylkoTu = uzyj(s => !!s.agenciP[s.agent]?.tylkoTu), zakres = tylkoTu || (jestTu && zakresStanu === 'projekt') ? 'projekt' : 'wszedzie', projekt = uzyj(s => s.projekty[s.aktywny]?.nazwa), Tresc = TRESC[dzial], przewijak = useRef();
-  useEffect(() => { przewijak.current?.scrollTo(0, 0); }, [dzial, agent]);
-  return <Dialog.Root open={!!dzial} onOpenChange={o => !o && zamknijUstawienia()}><Dialog.Portal>{dzial && <Dialog.Content id="ustawienia" aria-describedby={undefined} onOpenAutoFocus={e => { e.preventDefault(); document.querySelector('#ustawienia [aria-current]')?.focus(); }} onCloseAutoFocus={e => e.preventDefault()} onEscapeKeyDown={e => { if (agent) { e.preventDefault(); ustaw({ agent: null }); } }} onInteractOutside={e => e.preventDefault()} className="okienko trzymaj fixed inset-0 z-20 grid grid-cols-[272px_minmax(0,1fr)] bg-okno outline-none">
-    <aside className="flex min-h-0 flex-col border-r border-linia bg-bok"><header className="ciagnij flex h-13 flex-none items-center px-3"><button type="button" id="zamknijUstawienia" className="trzymaj flex h-8 items-center gap-1.5 rounded-full pr-3.5 pl-2.5 text-cichy hover:bg-dotyk hover:text-tekst" onClick={zamknijUstawienia}><ArrowLeft size={16} />{T.wrocUst}</button></header>
-      <Dialog.Title className="px-5 pt-1 pb-3 text-[19px] font-semibold tracking-[-.015em]">{T.ustawienia}</Dialog.Title>
-      <nav aria-label={T.ustawienia} className="flex-1 px-2"><ul className="grid gap-0.5">{Object.entries(DZIALY).map(([k, Z]) => <li key={k}><button type="button" data-dzial={k} aria-current={dzial === k ? 'page' : undefined} className={clsx('flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left font-medium transition-colors', dzial === k ? 'bg-[color-mix(in_srgb,var(--tekst)_9%,transparent)]' : 'text-cichy hover:bg-dotyk hover:text-tekst')} onClick={() => ustaw({ dzial: k, agent: null })}><Z size={17} />{T.dzialy[k]}</button></li>)}</ul></nav><Powiadom /></aside>
-    <div className="flex min-h-0 flex-col [--spod:var(--okno)]"><header className="ciagnij h-13 flex-none" />
-      <div ref={przewijak} className="min-h-0 flex-1 overflow-y-auto"><div className="mx-auto max-w-[800px] px-10 pb-14">
-        {agent && <button type="button" id="wrocAgenci" className="-ml-2.5 mb-1 flex h-8 items-center gap-1.5 rounded-full pr-3.5 pl-2 text-cichy hover:bg-dotyk hover:text-tekst" onClick={() => ustaw({ agent: null })}><ArrowLeft size={16} />{T.dzialy.zespol}</button>}
-        <h2 className="mb-5 text-[26px] leading-tight font-semibold tracking-[-.02em]">{agent ? (agent === 'nowy' ? T.nowyAgent : T.edytujAgenta) : T.dzialy[dzial]}</h2>{agent && jestTu && !tylkoTu && <div className="-mt-2 mb-7 flex flex-wrap items-center gap-x-4 gap-y-2"><Zakres zakres={zakres} />{zakres === 'projekt' && <span className="min-w-0 truncate text-[13.5px] text-cichy">{projekt}</span>}</div>}{agent ? <Agent key={`${agent}:${zakres}`} k={agent} zakres={zakres} /> : <Tresc />}</div></div></div>
+export function Settings() {
+  const section = useStore(s => s.section), agent = useStore(s => s.agent), stateRange = useStore(s => s.scope), isHere = useStore(s => !!s.active && !!s.agent && !!s.state?.lineup.includes(s.agent)), onlyHere = useStore(s => !!s.projectAgents[s.agent]?.onlyHere), scope = onlyHere || (isHere && stateRange === 'project') ? 'project' : 'everywhere', project = useStore(s => s.projects[s.active]?.name), Content = CONTENT[section], scroller = useRef();
+  useEffect(() => { scroller.current?.scrollTo(0, 0); }, [section, agent]);
+  return <Dialog.Root open={!!section} onOpenChange={o => !o && closeSettings()}><Dialog.Portal>{section && <Dialog.Content id="settings" aria-describedby={undefined} onOpenAutoFocus={e => { e.preventDefault(); document.querySelector('#settings [aria-current]')?.focus(); }} onCloseAutoFocus={e => e.preventDefault()} onEscapeKeyDown={e => { if (agent) { e.preventDefault(); set({ agent: null }); } }} onInteractOutside={e => e.preventDefault()} className="modal no-drag fixed inset-0 z-20 grid grid-cols-[272px_minmax(0,1fr)] bg-surface outline-none">
+    <aside className="flex min-h-0 flex-col border-r border-line bg-side"><header className="drag-region flex h-13 flex-none items-center px-3"><button type="button" id="closeSettings" className="no-drag flex h-8 items-center gap-1.5 rounded-full pr-3.5 pl-2.5 text-quiet hover:bg-tint hover:text-ink" onClick={closeSettings}><ArrowLeft size={16} />{T.backToSettings}</button></header>
+      <Dialog.Title className="px-5 pt-1 pb-3 text-[19px] font-semibold tracking-[-.015em]">{T.settings}</Dialog.Title>
+      <nav aria-label={T.settings} className="flex-1 px-2"><ul className="grid gap-0.5">{Object.entries(SECTIONS).map(([k, Z]) => <li key={k}><button type="button" data-section={k} aria-current={section === k ? 'page' : undefined} className={clsx('flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left font-medium transition-colors', section === k ? 'bg-[color-mix(in_srgb,var(--ink)_9%,transparent)]' : 'text-quiet hover:bg-tint hover:text-ink')} onClick={() => set({ section: k, agent: null })}><Z size={17} />{T.sections[k]}</button></li>)}</ul></nav><Toast /></aside>
+    <div className="flex min-h-0 flex-col [--base:var(--surface)]"><header className="drag-region h-13 flex-none" />
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto"><div className="mx-auto max-w-[800px] px-10 pb-14">
+        {agent && <button type="button" id="backToAgents" className="-ml-2.5 mb-1 flex h-8 items-center gap-1.5 rounded-full pr-3.5 pl-2 text-quiet hover:bg-tint hover:text-ink" onClick={() => set({ agent: null })}><ArrowLeft size={16} />{T.sections.team}</button>}
+        <h2 className="mb-5 text-[26px] leading-tight font-semibold tracking-[-.02em]">{agent ? (agent === 'new' ? T.newAgent : T.editAgent) : T.sections[section]}</h2>{agent && isHere && !onlyHere && <div className="-mt-2 mb-7 flex flex-wrap items-center gap-x-4 gap-y-2"><ScopeChoice scope={scope} />{scope === 'project' && <span className="min-w-0 truncate text-[13.5px] text-quiet">{project}</span>}</div>}{agent ? <Agent key={`${agent}:${scope}`} k={agent} scope={scope} /> : <Content />}</div></div></div>
   </Dialog.Content>}</Dialog.Portal></Dialog.Root>;
 }

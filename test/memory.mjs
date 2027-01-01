@@ -1,9 +1,9 @@
-// Najpierw podmień numery sesji w zapisie na nieistniejące.
-// Wczytany projekt bez sesji agentów: czy zespół pamięta rozmowę i potrafi zmienić gotową stronę.
-export default async ({ js, zrzut, czekaj, napisz, faza, spij }) => {
-  await js(`[...document.querySelectorAll('.wiersz-p')].find(b => /pizz/i.test(b.textContent)).click()`); await spij(400);
-  await napisz('Bez zmian w projekcie, tylko odpowiedz: o co mnie pytałeś na początku i co wybrałem w sprawie nastroju?'); await spij(1000); await faza('wolne');
-  console.log('PAMIĘĆ:', await js(`[...document.querySelectorAll('li[data-t=wiad] .czytaj')].at(-1).innerText`));
+// First replace the session numbers in the save with ones that don't exist.
+// A loaded project without agent sessions: does the team remember the conversation and can it change the finished page.
+export default async ({ js, screenshot, waitFor, sendMessage, phase, sleep }) => {
+  await js(`[...document.querySelectorAll('.project-row')].find(b => /pizz/i.test(b.textContent)).click()`); await sleep(400);
+  await sendMessage('Bez zmian w projekcie, tylko odpowiedz: o co mnie pytałeś na początku i co wybrałem w sprawie nastroju?'); await sleep(1000); await phase('idle');
+  console.log('MEMORY:', await js(`[...document.querySelectorAll('li[data-t=message] .selectable')].at(-1).innerText`));
   const n = await js(`document.querySelectorAll('.final').length`);
-  await napisz('Zmień opłatę za dostawę na 12 zł'); await czekaj(`document.querySelectorAll('.final').length > ${n}`, 300000); await faza('wolne'); await spij(500); await zrzut('po-zmianie');
+  await sendMessage('Zmień opłatę za dostawę na 12 zł'); await waitFor(`document.querySelectorAll('.final').length > ${n}`, 300000); await phase('idle'); await sleep(500); await screenshot('after-change');
 };

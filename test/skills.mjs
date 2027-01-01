@@ -1,34 +1,34 @@
-// Skille agentów: gotowe z aplikacji i własne z folderu użytkownika. Bez okna i bez Claude: node test/skills.mjs
+// Agent skills: built-in ones from the app and the user's own from a folder. Without a window and without Claude: node test/skills.mjs
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { Umiejetnosci, GOTOWE, czytajOpis } from '../src/skills.mjs'; import { ROLE } from '../src/roles.mjs'; import { Agenci } from '../src/agents.mjs'; import { Zespol } from '../src/team.mjs'; import { JEZYKI } from '../src/i18n.mjs';
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'skille-')), nowy = (n, pliki) => { const d = path.join(tmp, n); for (const [p, t] of Object.entries(pliki)) { fs.mkdirSync(path.dirname(path.join(d, p)), { recursive: true }); fs.writeFileSync(path.join(d, p), t); } return d; };
-const u = new Umiejetnosci(path.join(tmp, 'moje'));
+import { SkillLibrary, BUILT_IN, parseSkill } from '../src/skills.mjs'; import { ROLES } from '../src/roles.mjs'; import { Agents } from '../src/agents.mjs'; import { Team } from '../src/team.mjs'; import { LANGUAGES } from '../src/i18n.mjs';
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-')), makeFolder = (n, files) => { const d = path.join(tmp, n); for (const [p, t] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(d, p)), { recursive: true }); fs.writeFileSync(path.join(d, p), t); } return d; };
+const u = new SkillLibrary(path.join(tmp, 'own'));
 
-// Gotowe: każdy ma plik z nazwą, opisem i treścią, napisy w obu językach i agenta, który go dostaje. Role nie wskazują na coś, czego nie ma.
-assert(Object.keys(GOTOWE).length >= 15); for (const [id, g] of Object.entries(GOTOWE)) { assert(g.opis.length > 30 && g.opis.length < 240, id); assert(u.tekst(id).length > 600, `${id}: za krótki`); assert(!u.tekst(id).startsWith('---')); for (const J of Object.values(JEZYKI)) assert(J.skille[id]?.[0] && J.skille[id]?.[1], `${id}: brak napisu`); }
-for (const J of Object.values(JEZYKI)) assert.deepEqual(Object.keys(J.skille).sort(), Object.keys(GOTOWE).sort());
-for (const [k, r] of Object.entries(ROLE)) { assert(r.umiejetnosci.length, k); for (const id of r.umiejetnosci) assert(GOTOWE[id], `${k}: ${id}`); } const uzyte = new Set(Object.values(ROLE).flatMap(r => r.umiejetnosci)); for (const id of Object.keys(GOTOWE)) assert(uzyte.has(id), `nikt nie dostaje ${id}`);
-console.log('OK gotowe skille:', Object.keys(GOTOWE).length);
+// Built-in: each has a file with a name, description and content, texts in both languages and an agent that gets it. Roles do not point to something that does not exist.
+assert(Object.keys(BUILT_IN).length >= 15); for (const [id, g] of Object.entries(BUILT_IN)) { assert(g.description.length > 30 && g.description.length < 240, id); assert(u.text(id).length > 600, `${id}: too short`); assert(!u.text(id).startsWith('---')); for (const J of Object.values(LANGUAGES)) assert(J.skills[id]?.[0] && J.skills[id]?.[1], `${id}: missing text`); }
+for (const J of Object.values(LANGUAGES)) assert.deepEqual(Object.keys(J.skills).sort(), Object.keys(BUILT_IN).sort());
+for (const [k, r] of Object.entries(ROLES)) { assert(r.skillIds.length, k); for (const id of r.skillIds) assert(BUILT_IN[id], `${k}: ${id}`); } const used = new Set(Object.values(ROLES).flatMap(r => r.skillIds)); for (const id of Object.keys(BUILT_IN)) assert(used.has(id), `nobody gets ${id}`);
+console.log('OK built-in skills:', Object.keys(BUILT_IN).length);
 
-// Opis na górze pliku, także z końcami linii z Windowsa, w cudzysłowie i zawinięty na kilka linii.
-assert.deepEqual(czytajOpis('---\r\nname: my-skill\r\ndescription: "Does: things"\r\n---\r\n# Hi\r\n'), { nazwa: 'my-skill', opis: 'Does: things', tresc: '# Hi' });
-assert.equal(czytajOpis('---\nname: a\ndescription: >\n  first line\n  second line\nlicense: MIT\n---\nx').opis, 'first line second line'); assert.deepEqual(czytajOpis('# Bez opisu\ntekst'), { nazwa: null, opis: null, tresc: '# Bez opisu\ntekst' });
-// Własny: kopia w danych aplikacji, więc działa po skasowaniu oryginału.
-const zrodlo = nowy('Mój styl', { 'SKILL.md': '---\nname: my-style\ndescription: How my pages look.\n---\nUse lime green.', 'wzory/kolory.md': '#b4d440', 'logo.png': '\x89PNG\0\0' }), w = u.dodaj(zrodlo); assert(w.id.startsWith('m-')); fs.rmSync(zrodlo, { recursive: true });
-assert.deepEqual(u.lista().map(x => [x.id, x.nazwa, x.opis]), [[w.id, 'my-style', 'How my pages look.']]); assert.equal(u.tekst(w.id), 'Use lime green.'); assert.deepEqual(u.pliki(w.id), ['logo.png', 'wzory/kolory.md']); assert.equal(u.tekst(w.id, 'wzory/kolory.md'), '#b4d440');
-for (const zly of ['../../x', 'C:/Windows/win.ini', 'nie-ma.md', 'logo.png', '..', '']) if (zly) assert.equal(u.tekst(w.id, zly), null, zly); assert.equal(u.tekst('nie-ma'), null); assert.equal(u.tekst('../moje'), null);
-// Czego nie przyjmuje i dlaczego.
-assert.equal(u.dodaj(nowy('pusty', { 'a.txt': 'x' })).powod, 'brakPliku'); assert.equal(u.dodaj(path.join(tmp, 'nie-ma')).powod, 'brakPliku'); assert.equal(u.dodaj(nowy('pusta tresc', { 'SKILL.md': '---\nname: x\n---\n' })).powod, 'pusty'); assert.equal(u.dodaj(nowy('wielki', { 'SKILL.md': 'x'.repeat(50), 'duzy.bin': 'x'.repeat(6e6) })).powod, 'zaDuzy'); assert.equal(u.dodaj(nowy('tlum', Object.fromEntries([['SKILL.md', 'x'], ...Array.from({ length: 320 }, (_, i) => [`p/${i}.txt`, 'x'])]))).powod, 'zaDuzy');
-assert.equal(fs.readdirSync(path.join(tmp, 'moje')).length, 1, 'po odrzuconym skillu zostały pliki'); const bez = u.dodaj(nowy('Bez nazwy', { 'skill.md': '# Just text\nDo it well.' })); assert.equal(u.lista().find(x => x.id === bez.id).nazwa, 'Bez nazwy');
-// Usunięty znika z listy, ale leży w archiwum, a agent, który go miał, dalej działa.
-const a = new Agenci({}, () => {}, { skille: () => u.znane() }); assert(a.zmien('budowniczy', { umiejetnosci: [w.id, 'forms', 'nie-ma', w.id, 7] })); assert.deepEqual(a.role().budowniczy.umiejetnosci, ['forms', w.id]); assert.equal(a.dlaOkna().budowniczy.zmieniony, true);
-assert(u.usun(w.id)); assert.equal(u.usun(w.id), false); assert.equal(u.usun('forms'), false); assert(!u.lista().some(x => x.id === w.id)); assert.equal(fs.readdirSync(path.join(tmp, 'moje', '_archive')).length, 1); assert.deepEqual(a.role().budowniczy.umiejetnosci, ['forms']);
-assert(a.zmien('budowniczy', { umiejetnosci: [...ROLE.budowniczy.umiejetnosci].reverse() })); assert.equal(a.dlaOkna().budowniczy.zmieniony, false, 'zalecany zestaw w innej kolejności to dalej zalecany'); a.zmien('tester', { umiejetnosci: [] }); assert.deepEqual(a.role().tester.umiejetnosci, []); a.zmien('tester', { umiejetnosci: null }); assert.deepEqual(a.role().tester.umiejetnosci, ROLE.tester.umiejetnosci);
-console.log('OK własne skille');
+// The description at the top of the file, also with Windows line endings, quoted and wrapped over several lines.
+assert.deepEqual(parseSkill('---\r\nname: my-skill\r\ndescription: "Does: things"\r\n---\r\n# Hi\r\n'), { name: 'my-skill', description: 'Does: things', content: '# Hi' });
+assert.equal(parseSkill('---\nname: a\ndescription: >\n  first line\n  second line\nlicense: MIT\n---\nx').description, 'first line second line'); assert.deepEqual(parseSkill('# Bez opisu\ntekst'), { name: null, description: null, content: '# Bez opisu\ntekst' });
+// The user's own: a copy in the app data, so it works after the original is deleted.
+const source = makeFolder('Mój styl', { 'SKILL.md': '---\nname: my-style\ndescription: How my pages look.\n---\nUse lime green.', 'wzory/kolory.md': '#b4d440', 'logo.png': '\x89PNG\0\0' }), w = u.add(source); assert(w.id.startsWith('m-')); fs.rmSync(source, { recursive: true });
+assert.deepEqual(u.list().map(x => [x.id, x.name, x.description]), [[w.id, 'my-style', 'How my pages look.']]); assert.equal(u.text(w.id), 'Use lime green.'); assert.deepEqual(u.files(w.id), ['logo.png', 'wzory/kolory.md']); assert.equal(u.text(w.id, 'wzory/kolory.md'), '#b4d440');
+for (const invalid of ['../../x', 'C:/Windows/win.ini', 'nie-ma.md', 'logo.png', '..', '']) if (invalid) assert.equal(u.text(w.id, invalid), null, invalid); assert.equal(u.text('nie-ma'), null); assert.equal(u.text('../moje'), null);
+// What it does not accept and why.
+assert.equal(u.add(makeFolder('empty', { 'a.txt': 'x' })).reason, 'fileMissing'); assert.equal(u.add(path.join(tmp, 'nie-ma')).reason, 'fileMissing'); assert.equal(u.add(makeFolder('pusta tresc', { 'SKILL.md': '---\nname: x\n---\n' })).reason, 'empty'); assert.equal(u.add(makeFolder('wielki', { 'SKILL.md': 'x'.repeat(50), 'duzy.bin': 'x'.repeat(6e6) })).reason, 'tooLarge'); assert.equal(u.add(makeFolder('tlum', Object.fromEntries([['SKILL.md', 'x'], ...Array.from({ length: 320 }, (_, i) => [`p/${i}.txt`, 'x'])]))).reason, 'tooLarge');
+assert.equal(fs.readdirSync(path.join(tmp, 'own')).length, 1, 'a rejected skill left files behind'); const without = u.add(makeFolder('Bez nazwy', { 'skill.md': '# Just text\nDo it well.' })); assert.equal(u.list().find(x => x.id === without.id).name, 'Bez nazwy');
+// A deleted one disappears from the list but stays in the archive, and the agent that had it still works.
+const a = new Agents({}, () => {}, { skills: () => u.known() }); assert(a.change('builder', { skillIds: [w.id, 'forms', 'nie-ma', w.id, 7] })); assert.deepEqual(a.roles().builder.skillIds, ['forms', w.id]); assert.equal(a.forWindow().builder.modified, true);
+assert(u.remove(w.id)); assert.equal(u.remove(w.id), false); assert.equal(u.remove('forms'), false); assert(!u.list().some(x => x.id === w.id)); assert.equal(fs.readdirSync(path.join(tmp, 'own', '_archive')).length, 1); assert.deepEqual(a.roles().builder.skillIds, ['forms']);
+assert(a.change('builder', { skillIds: [...ROLES.builder.skillIds].reverse() })); assert.equal(a.forWindow().builder.modified, false, 'the recommended set in a different order is still the recommended one'); a.change('tester', { skillIds: [] }); assert.deepEqual(a.roles().tester.skillIds, []); a.change('tester', { skillIds: null }); assert.deepEqual(a.roles().tester.skillIds, ROLES.tester.skillIds);
+console.log('OK custom skills');
 
-// Agent widzi w poleceniu spis swoich skilli, a treść czyta narzędziem. Cudzego ani wyłączonego nie dostanie.
-const folder = nowy('projekt', { 'index.html': 'x' }), z = new Zespol({ folder, claude: () => null, przegladarka: {}, wyslij() {}, role: () => a.role(), umiejetnosci: u });
-a.zmien('budowniczy', { umiejetnosci: ['forms', bez.id] }); const spis = z.oUmiejetnosciach('budowniczy'); assert.match(spis, /"umiejetnosc"/); assert.match(spis, /- forms: /); assert(spis.includes(`- ${bez.id}: Bez nazwy`)); assert(!spis.includes('- charts:')); assert(!spis.includes('Just text'));
-const czytaj = async (rola, arg) => { const t = z.narzedziaSkilli(rola).find(x => x.name === 'umiejetnosc'), r = await t.handler(arg); return r.isError ? null : r.content[0].text; };
-assert.match(await czytaj('budowniczy', { nazwa: 'forms' }), /label/i); assert.match(await czytaj('budowniczy', { nazwa: bez.id }), /Do it well/); assert.equal(await czytaj('budowniczy', { nazwa: 'game-feel' }), null); a.zmien('grafik', { umiejetnosci: [] }); assert.equal(z.oUmiejetnosciach('grafik'), ''); assert.deepEqual(z.narzedziaSkilli('grafik'), []);
-fs.rmSync(tmp, { recursive: true }); console.log('OK skille');
+// An agent sees the index of its skills in the prompt and reads the content with a tool. It does not get someone else's or a switched off one.
+const folder = makeFolder('project', { 'index.html': 'x' }), z = new Team({ folder, claude: () => null, browser: {}, send() {}, roles: () => a.roles(), skillLibrary: u });
+a.change('builder', { skillIds: ['forms', without.id] }); const index = z.skillRules('builder'); assert.match(index, /"skill"/); assert.match(index, /- forms: /); assert(index.includes(`- ${without.id}: Bez nazwy`)); assert(!index.includes('- charts:')); assert(!index.includes('Just text'));
+const read = async (role, arg) => { const t = z.skillTools(role).find(x => x.name === 'skill'), r = await t.handler(arg); return r.isError ? null : r.content[0].text; };
+assert.match(await read('builder', { name: 'forms' }), /label/i); assert.match(await read('builder', { name: without.id }), /Do it well/); assert.equal(await read('builder', { name: 'game-feel' }), null); a.change('artist', { skillIds: [] }); assert.equal(z.skillRules('artist'), ''); assert.deepEqual(z.skillTools('artist'), []);
+fs.rmSync(tmp, { recursive: true }); console.log('OK skills');

@@ -1,13 +1,13 @@
-// Zgoda na wyjście poza folder projektu: najpierw odmowa, potem pozwolenie. Na końcu nowy projekt.
+// Permission to go outside the project folder: first a refusal, then consent. A new project at the end.
 import path from 'node:path';
-export default async ({ js, zrzut, czekaj, napisz, klik, faza, spij }) => {
-  const prosba = `Bez pytań i bez budowania czegokolwiek: przeczytaj plik ${path.join(import.meta.dirname, '..', 'package.json').replaceAll('\\', '/')} i odpisz mi tylko, jaką wersję ma electron.`;
-  await napisz(prosba);
-  await czekaj(`document.querySelector('.zgoda:not(.po)')`, 60000); await spij(500); await zrzut('zgoda');
-  await klik('.zgoda .guzik', 1); await faza('wolne'); await spij(500); await zrzut('odmowa');
-  console.log('ODMOWA:', await js(`[...document.querySelectorAll('li[data-t=wiad] .czytaj')].map(x => x.innerText).join(' | ')`));
-  await napisz('Teraz pozwalam. Spróbuj jeszcze raz.');
-  await czekaj(`document.querySelector('.zgoda:not(.po)')`, 60000); await klik('.zgoda:not(.po) .guzik', 0); await faza('wolne'); await spij(500); await zrzut('zgoda-dana');
-  console.log('ZGODA:', await js(`[...document.querySelectorAll('li[data-t=wiad] .czytaj')].at(-1).innerText`));
-  await klik('#nowy'); await spij(300); await zrzut('nowy-projekt');
+export default async ({ js, screenshot, waitFor, sendMessage, click, phase, sleep }) => {
+  const request = `Bez pytań i bez budowania czegokolwiek: przeczytaj plik ${path.join(import.meta.dirname, '..', 'package.json').replaceAll('\\', '/')} i odpisz mi tylko, jaką wersję ma electron.`;
+  await sendMessage(request);
+  await waitFor(`document.querySelector('.permission:not(.answered)')`, 60000); await sleep(500); await screenshot('permission');
+  await click('.permission .btn', 1); await phase('idle'); await sleep(500); await screenshot('refusal');
+  console.log('ODMOWA:', await js(`[...document.querySelectorAll('li[data-t=message] .selectable')].map(x => x.innerText).join(' | ')`));
+  await sendMessage('Teraz pozwalam. Spróbuj jeszcze raz.');
+  await waitFor(`document.querySelector('.permission:not(.answered)')`, 60000); await click('.permission:not(.answered) .btn', 0); await phase('idle'); await sleep(500); await screenshot('permission-given');
+  console.log('ZGODA:', await js(`[...document.querySelectorAll('li[data-t=message] .selectable')].at(-1).innerText`));
+  await click('#newProject'); await sleep(300); await screenshot('new-project');
 };

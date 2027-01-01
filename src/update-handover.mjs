@@ -1,52 +1,53 @@
-// Aktualizacja bez znikania okna. Windows nie podmieni działającego programu, więc na czas instalacji ekran przejmuje kopia aplikacji
-// uruchomiona z folderu tymczasowego (src/update-window.mjs). Nowa wersja otwiera się w tym samym miejscu i dopiero wtedy kopia znika.
-// Gdy coś tu zawiedzie, aktualizacja idzie dalej zwyczajnie: okno znika na czas instalacji i wraca.
+// Updating without the window disappearing. Windows cannot replace a running program, so during the installation a copy of the app,
+// started from a temporary folder (src/update-window.mjs), takes over the screen. The new version opens in the same place and only then does the copy disappear.
+// If something here fails, the update goes on in the ordinary way: the window disappears during the installation and comes back.
 import { app } from 'electron';
 import { spawn } from 'node:child_process';
-import fs from 'original-fs';     // zwykłe „fs” w Electronie traktuje app.asar jak folder: nie skopiuje go i nie usunie
+import fs from 'original-fs';     // the usual "fs" in Electron treats app.asar as a folder: it will neither copy nor delete it
 import path from 'node:path';
 import v8 from 'node:v8';
+import { readHandover } from './legacy-format.mjs';
 
-const spij = ms => new Promise(r => setTimeout(r, ms)), SWIEZE = 15 * 60 * 1000;
-const ZBEDNE = /^(LICENSE|NOTICE|Uninstall|dxcompiler\.dll$)/i;     // do pokazania jednej animacji niepotrzebne
+const sleep = ms => new Promise(r => setTimeout(r, ms)), FRESH = 15 * 60 * 1000;
+const UNNEEDED = /^(LICENSE|NOTICE|Uninstall|dxcompiler\.dll$)/i;     // not needed to show one animation
 
-/** Ustawia okno co do piksela. Przy skali ekranu innej niż 100% Electron dodaje oknu z ukrytą belką kilka pikseli, a okno rosłoby po każdej aktualizacji. */
-export function ustawMiejsce(okno, b) {
+/** Places the window exactly to the pixel. With a display scale other than 100% Electron adds a few pixels to a window with a hidden title bar, and the window would grow after every update. */
+export function setBoundsExactly(win, b) {
   let { width, height } = b;
-  for (let i = 0; i < 6; i++) { okno.setBounds({ ...b, width, height }); const g = okno.getBounds(); if (g.width <= b.width && g.height <= b.height) return; if (g.width > b.width) width--; if (g.height > b.height) height--; }
+  for (let i = 0; i < 6; i++) { win.setBounds({ ...b, width, height }); const g = win.getBounds(); if (g.width <= b.width && g.height <= b.height) return; if (g.width > b.width) width--; if (g.height > b.height) height--; }
 }
 
-export class Przesiadka {
-  constructor({ korzen, most, log }) { this.plik = path.join(korzen, 'po-aktualizacji.bin'); this.most = most; this.log = log; }
-  /** Zapisuje, gdzie użytkownik był. Niewysłany tekst i zdjęcia też, bo okno zaraz zniknie. */
-  zapamietaj(stan) { fs.writeFileSync(`${this.plik}.nowy`, v8.serialize({ ...stan, kiedy: Date.now() })); fs.renameSync(`${this.plik}.nowy`, this.plik); }
-  zapomnij() { fs.rmSync(this.plik, { force: true }); }
-  /** Czyta zapis jeden raz. `swieze` mówi, że to start zaraz po aktualizacji, `udana`, że wersja naprawdę się zmieniła. */
-  odbierz(wersja) {
-    let d; try { d = v8.deserialize(fs.readFileSync(this.plik)); } catch { return null; } finally { try { this.zapomnij(); } catch {} }
-    if (!d || typeof d !== 'object') return null; return { ...d, swieze: Math.abs(Date.now() - d.kiedy) < SWIEZE, udana: wersja !== d.z };
+export class UpdateHandover {
+  constructor({ root, updateWindow, log }) { this.file = path.join(root, 'po-aktualizacji.bin'); this.updateWindow = updateWindow; this.log = log; }
+  /** Saves where the user was. The unsent text and photos too, because the window is about to disappear. */
+  memorize(state) { fs.writeFileSync(`${this.file}.nowy`, v8.serialize({ ...state, when: Date.now() })); fs.renameSync(`${this.file}.nowy`, this.file); }
+  forget() { fs.rmSync(this.file, { force: true }); }
+  /** Reads the save once. `fresh` says this is the start right after an update, `succeeded` that the version has really changed. */
+  collect(version) {
+    let d; try { d = readHandover(v8.deserialize(fs.readFileSync(this.file))); } catch { return null; } finally { try { this.forget(); } catch {} }
+    if (!d || typeof d !== 'object') return null; return { ...d, fresh: Math.abs(Date.now() - d.when) < FRESH, succeeded: version !== d.fromVersion };
   }
-  /** Kopiuje aplikację do folderu tymczasowego i otwiera okno zastępcze. Zwraca true, gdy już je widać. */
-  async otworz(dane) {
-    if (!app.isPackaged) return false; const skad = path.dirname(process.execPath), t0 = Date.now();
+  /** Copies the app to a temporary folder and opens the stand-in window. Returns true once it is visible. */
+  async open(data) {
+    if (!app.isPackaged) return false; const origin = path.dirname(process.execPath), t0 = Date.now();
     try {
-      this.trwa = true; await this.sprzata?.catch(() => {}); await this.usun(2); await fs.promises.mkdir(path.join(this.most, 'resources'), { recursive: true });
-      const pliki = (await fs.promises.readdir(skad, { withFileTypes: true })).filter(p => p.isFile() && !ZBEDNE.test(p.name)).map(p => p.name), exe = path.basename(process.execPath);
-      // Inna nazwa programu, bo instalator zamyka wszystko, co nazywa się tak jak aplikacja.
-      await Promise.all([...pliki.map(n => fs.promises.copyFile(path.join(skad, n), path.join(this.most, n === exe ? 'OpenBlips-update.exe' : n))), fs.promises.cp(path.join(skad, 'locales'), path.join(this.most, 'locales'), { recursive: true }),
-        fs.promises.copyFile(path.join(process.resourcesPath, 'app.asar'), path.join(this.most, 'resources', 'app.asar'))]);
-      fs.writeFileSync(path.join(this.most, 'dane.json'), JSON.stringify({ ...dane, exe: process.execPath })); const skopiowane = Date.now() - t0;
-      this.proces = spawn(path.join(this.most, 'OpenBlips-update.exe'), [`--most=${this.most}`], { cwd: this.most, detached: true, stdio: 'ignore' }); let padl = false; this.proces.on('error', () => { padl = true; }); this.proces.on('exit', () => { padl = true; }); this.proces.unref();
-      for (const kres = Date.now() + 20000; Date.now() < kres && !padl; await spij(50)) if (this.jest('widac')) { this.log('okno zastępcze widać', `kopia ${skopiowane} ms, razem ${Date.now() - t0} ms`); return true; }
-      throw new Error(padl ? 'zamknęło się' : 'nie pokazało się na czas');
-    } catch (e) { this.log('okno zastępcze nie działa', e.message); this.zamknij(); return false; }
+      this.running = true; await this.cleaning?.catch(() => {}); await this.remove(2); await fs.promises.mkdir(path.join(this.updateWindow, 'resources'), { recursive: true });
+      const files = (await fs.promises.readdir(origin, { withFileTypes: true })).filter(p => p.isFile() && !UNNEEDED.test(p.name)).map(p => p.name), exe = path.basename(process.execPath);
+      // Another program name, because the installer closes everything named like the app.
+      await Promise.all([...files.map(n => fs.promises.copyFile(path.join(origin, n), path.join(this.updateWindow, n === exe ? 'OpenBlips-update.exe' : n))), fs.promises.cp(path.join(origin, 'locales'), path.join(this.updateWindow, 'locales'), { recursive: true }),
+        fs.promises.copyFile(path.join(process.resourcesPath, 'app.asar'), path.join(this.updateWindow, 'resources', 'app.asar'))]);
+      fs.writeFileSync(path.join(this.updateWindow, 'dane.json'), JSON.stringify({ ...data, exe: process.execPath })); const copied = Date.now() - t0;
+      this.process = spawn(path.join(this.updateWindow, 'OpenBlips-update.exe'), [`--update-dir=${this.updateWindow}`], { cwd: this.updateWindow, detached: true, stdio: 'ignore' }); let crashed = false; this.process.on('error', () => { crashed = true; }); this.process.on('exit', () => { crashed = true; }); this.process.unref();
+      for (const deadline = Date.now() + 20000; Date.now() < deadline && !crashed; await sleep(50)) if (this.has('visible')) { this.log('stand-in window is visible', `copy ${copied} ms, in total ${Date.now() - t0} ms`); return true; }
+      throw new Error(crashed ? 'it closed' : 'it did not show up in time');
+    } catch (e) { this.log('stand-in window does not work', e.message); this.close(); return false; }
   }
-  zamknij() { this.trwa = false; try { this.proces?.kill(); } catch {} }
-  jest(znak) { return fs.existsSync(path.join(this.most, znak)); }
-  /** Nowa wersja jest już na ekranie, więc okno zastępcze może zniknąć. */
-  jestem() { try { if (fs.existsSync(this.most)) fs.writeFileSync(path.join(this.most, 'nowa'), ''); } catch {} }
-  /** Usuwa folder tymczasowy. Nigdy podczas aktualizacji i nigdy dwa razy naraz. */
-  sprzatnij() { if (this.trwa) return Promise.resolve(); return this.sprzata ??= this.usun().finally(() => { this.sprzata = null; }); }
-  /** Przed aktualizacją próbuje krótko, bo ktoś na nią patrzy. Potem może czekać dłużej, aż system zwolni pliki. */
-  usun(proby = 10) { return fs.promises.rm(this.most, { recursive: true, force: true, maxRetries: proby, retryDelay: 200 }); }
+  close() { this.running = false; try { this.process?.kill(); } catch {} }
+  has(icon) { return fs.existsSync(path.join(this.updateWindow, icon)); }
+  /** The new version is already on the screen, so the stand-in window can disappear. */
+  announce() { try { if (fs.existsSync(this.updateWindow)) fs.writeFileSync(path.join(this.updateWindow, 'nowa'), ''); } catch {} }
+  /** Removes the temporary folder. Never during an update and never twice at the same time. */
+  cleanUp() { if (this.running) return Promise.resolve(); return this.cleaning ??= this.remove().finally(() => { this.cleaning = null; }); }
+  /** Before an update it tries briefly, because someone is watching. Afterwards it can wait longer for the system to release the files. */
+  remove(attempts = 10) { return fs.promises.rm(this.updateWindow, { recursive: true, force: true, maxRetries: attempts, retryDelay: 200 }); }
 }

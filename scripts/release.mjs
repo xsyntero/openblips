@@ -1,48 +1,48 @@
-// Wydaje nową wersję: buduje instalator, sprawdza go i wystawia na GitHub Releases. Zainstalowane aplikacje same ją potem pobiorą.
-// npm run release -- --opis="Co nowego"      Najpierw podnieś "version" w package.json.
-// --sprawdz   tylko sprawdza, niczego nie wystawia      --gotowe   nie buduje, bierze to, co leży w folderze wydania
+// Publishes a new version: builds the installer, checks it and puts it on GitHub Releases. Installed apps then download it themselves.
+// npm run release -- --notes="What's new"      First raise "version" in package.json.
+// --check   only checks, publishes nothing      --ready   does not build, takes what is in the release folder
 import { execFileSync, execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const TU = path.join(import.meta.dirname, '..'), json = p => JSON.parse(fs.readFileSync(path.join(TU, p), 'utf8'));
-const opcja = n => process.argv.find(a => a.startsWith(`--${n}=`))?.slice(n.length + 3), jest = n => process.argv.includes(`--${n}`);
-const stop = t => { console.error(`\nNie wydaję: ${t}`); process.exit(1); };
+const HERE = path.join(import.meta.dirname, '..'), json = p => JSON.parse(fs.readFileSync(path.join(HERE, p), 'utf8'));
+const option = n => process.argv.find(a => a.startsWith(`--${n}=`))?.slice(n.length + 3), exists = n => process.argv.includes(`--${n}`);
+const stop = t => { console.error(`\nNot releasing: ${t}`); process.exit(1); };
 const gh = (...a) => execFileSync('gh', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-const nowsza = (a, b) => { const [x, y] = [a, b].map(w => w.split('.').map(Number)); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+const newer = (a, b) => { const [x, y] = [a, b].map(w => w.split('.').map(Number)); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
 
 const { version } = json('package.json'), { publish, directories } = json('electron-builder.json'), tag = `v${version}`;
-if (!/^\d+\.\d+\.\d+$/.test(version)) stop(`numer wersji „${version}” musi mieć postać 1.2.3.`);
-if (publish?.provider !== 'github' || !publish.owner || !publish.repo) stop('w electron-builder.json nie ma adresu repozytorium (pole "publish").');
-if (publish.token) stop('w polu "publish" jest token. Trafiłby do każdego, kto pobierze aplikację. Usuń go.');
+if (!/^\d+\.\d+\.\d+$/.test(version)) stop(`the version number "${version}" must look like 1.2.3.`);
+if (publish?.provider !== 'github' || !publish.owner || !publish.repo) stop('electron-builder.json has no repository address (the "publish" field).');
+if (publish.token) stop('the "publish" field holds a token. Everyone who downloads the app would get it. Remove it.');
 const repo = `${publish.owner}/${publish.repo}`;
 
-let info; try { info = JSON.parse(gh('repo', 'view', repo, '--json', 'visibility')); } catch { stop(`nie widzę repozytorium ${repo}. Sprawdź „gh auth status”.`); }
-if (info.visibility !== 'PUBLIC') stop(`repozytorium ${repo} nie jest publiczne, więc aplikacje nie pobiorą z niego aktualizacji.`);
-const wydane = JSON.parse(gh('release', 'list', '-R', repo, '--limit', '100', '--json', 'tagName')).map(r => r.tagName);
-if (wydane.includes(tag)) stop(`wersja ${version} jest już wydana. Podnieś "version" w package.json.`);
-const wyzsza = wydane.map(t => t.replace(/^v/, '')).find(w => /^\d+\.\d+\.\d+$/.test(w) && !nowsza(version, w));
-if (wyzsza) stop(`wydana jest już wersja ${wyzsza}, a ta ma numer ${version}. Aplikacje by jej nie pobrały.`);
+let info; try { info = JSON.parse(gh('repo', 'view', repo, '--json', 'visibility')); } catch { stop(`can't see the repository ${repo}. Check "gh auth status".`); }
+if (info.visibility !== 'PUBLIC') stop(`the repository ${repo} is not public, so the apps can't download updates from it.`);
+const released = JSON.parse(gh('release', 'list', '-R', repo, '--limit', '100', '--json', 'tagName')).map(r => r.tagName);
+if (released.includes(tag)) stop(`version ${version} is already released. Raise "version" in package.json.`);
+const higher = released.map(t => t.replace(/^v/, '')).find(w => /^\d+\.\d+\.\d+$/.test(w) && !newer(version, w));
+if (higher) stop(`the released version is ${higher}, and this one is ${version}. The apps would not download it.`);
 
-// Numer wydania ma wskazywać dokładnie ten kod, z którego powstał instalator.
-const git = (...a) => execFileSync('git', a, { cwd: TU, encoding: 'utf8' }).trim();
-if (git('status', '--porcelain')) stop('są zmiany, których nie ma w commicie.');
+// The release number must point to exactly the code the installer was built from.
+const git = (...a) => execFileSync('git', a, { cwd: HERE, encoding: 'utf8' }).trim();
+if (git('status', '--porcelain')) stop('there are changes that are not committed.');
 git('fetch', '-q', 'origin');
-if (git('rev-parse', 'HEAD') !== git('rev-parse', 'origin/main')) stop('kod na GitHubie różni się od tego na dysku. Zrób git push.');
+if (git('rev-parse', 'HEAD') !== git('rev-parse', 'origin/main')) stop('the code on GitHub differs from the code on disk. Run git push.');
 
-if (!jest('gotowe')) execSync('npm run dist', { cwd: TU, stdio: 'inherit' });
-const wydanie = path.join(TU, opcja('folder') ?? directories.output), yml = path.join(wydanie, 'latest.yml');
-if (!fs.existsSync(yml)) stop(`brakuje pliku ${yml}.`);
-const opisYml = fs.readFileSync(yml, 'utf8'), pole = n => opisYml.match(new RegExp(`^${n}: (.+)$`, 'm'))?.[1].replace(/^'|'$/g, '');
-if (pole('version') !== version) stop(`latest.yml opisuje wersję ${pole('version')}, a w package.json jest ${version}.`);
-const instalator = path.join(wydanie, pole('path'));
-if (!fs.existsSync(instalator)) stop(`brakuje instalatora ${instalator}.`);
-if (createHash('sha512').update(fs.readFileSync(instalator)).digest('base64') !== pole('sha512')) stop('suma kontrolna instalatora nie zgadza się z latest.yml.');
-console.log(`\nWersja ${version}: ${path.basename(instalator)}, ${Math.round(fs.statSync(instalator).size / 1e6)} MB, suma kontrolna się zgadza.`);
-if (jest('sprawdz')) { console.log('Tylko sprawdzałem, niczego nie wystawiłem.'); process.exit(0); }
+if (!exists('done')) execSync('npm run dist', { cwd: HERE, stdio: 'inherit' });
+const release = path.join(HERE, option('folder') ?? directories.output), yml = path.join(release, 'latest.yml');
+if (!fs.existsSync(yml)) stop(`missing file ${yml}.`);
+const ymlDescription = fs.readFileSync(yml, 'utf8'), field = n => ymlDescription.match(new RegExp(`^${n}: (.+)$`, 'm'))?.[1].replace(/^'|'$/g, '');
+if (field('version') !== version) stop(`latest.yml describes version ${field('version')}, a w package.json jest ${version}.`);
+const installer = path.join(release, field('path'));
+if (!fs.existsSync(installer)) stop(`missing installer ${installer}.`);
+if (createHash('sha512').update(fs.readFileSync(installer)).digest('base64') !== field('sha512')) stop('the checksum of the installer does not match latest.yml.');
+console.log(`\nVersion ${version}: ${path.basename(installer)}, ${Math.round(fs.statSync(installer).size / 1e6)} MB, the checksum matches.`);
+if (exists('check')) { console.log('This was only a check, nothing was published.'); process.exit(0); }
 
-// Szkic najpierw: aplikacje zobaczą wydanie dopiero wtedy, gdy oba pliki będą już na miejscu.
-gh('release', 'create', tag, instalator, yml, '-R', repo, '--draft', '--title', version, '--notes', opcja('opis') ?? `Wersja ${version}`);
+// A draft first: apps see the release only once both files are in place.
+gh('release', 'create', tag, installer, yml, '-R', repo, '--draft', '--title', version, '--notes', option('notes') ?? `Version ${version}`);
 gh('release', 'edit', tag, '-R', repo, '--draft=false', '--latest');
-console.log(`Wydane: https://github.com/${repo}/releases/tag/${tag}`);
+console.log(`Released: https://github.com/${repo}/releases/tag/${tag}`);

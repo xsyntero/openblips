@@ -1,401 +1,403 @@
-// Główny proces: okno, foldery projektów i połączenie interfejsu z silnikiem zespołu.
+// The main process: the window, project folders and the link between the interface and the team engine.
 import { app, BrowserWindow, ipcMain, powerSaveBlocker, protocol, screen, session, shell, nativeTheme, dialog, Notification } from 'electron';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Zespol, wFolderze } from './team.mjs';
-import { Przegladarka } from './browser.mjs';
-import { Magazyn } from './storage.mjs';
-import { Archiwum } from './archive.mjs';
-import { Wersje } from './versions.mjs';
-import { wskaz, przerwijWskazywanie } from './element-picker.mjs';
-import { zapiszZdjecia } from './photos.mjs';
-import { zapiszPliki } from './attachments.mjs';
+import { Team, isInside } from './team.mjs';
+import { Browser } from './browser.mjs';
+import { Storage } from './storage.mjs';
+import { isOldSettings, keepOriginal, readSettings } from './legacy-format.mjs';
+import { Archive } from './archive.mjs';
+import { Versions } from './versions.mjs';
+import { pick, cancelPicking } from './element-picker.mjs';
+import { savePhotos } from './photos.mjs';
+import { saveFiles } from './attachments.mjs';
 import { fragment } from './search.mjs';
-import { obejrzyj, skopiuj } from './folder.mjs';
-import { doZrobienia } from './routines.mjs';
-import { zapiszZip } from './zip.mjs';
-import { Agenci, TRYBY } from './agents.mjs';
-import { Umiejetnosci } from './skills.mjs';
-import { Modele } from './models.mjs';
-import { zbierz, przyjmij, rozmowa } from './settings-backup.mjs';
-import { zaIleWznowic } from './update-schedule.mjs';
-import { MOTYWY, ROZMIARY } from './appearance.mjs';
-import { JEZYKI } from './i18n.mjs';
-import { pilnujAktualizacji } from './updates.mjs';
-import { Przesiadka, ustawMiejsce } from './update-handover.mjs';
+import { inspect, copyFiles } from './folder.mjs';
+import { dueRoutines } from './routines.mjs';
+import { saveZip } from './zip.mjs';
+import { Agents, MODES } from './agents.mjs';
+import { SkillLibrary } from './skills.mjs';
+import { Models } from './models.mjs';
+import { gather, accept, conversation } from './settings-backup.mjs';
+import { resumeDelay } from './update-schedule.mjs';
+import { THEMES, SIZES } from './appearance.mjs';
+import { LANGUAGES } from './i18n.mjs';
+import { watchUpdates } from './updates.mjs';
+import { UpdateHandover, setBoundsExactly } from './update-handover.mjs';
 
-const TU = import.meta.dirname, UKRYTE = process.argv.includes('--ukryte');
-// Zainstalowana aplikacja: projekty w Dokumentach, rozmowy w danych aplikacji. Wersja robocza i testy: wszystko w jednym folderze.
-const osobno = process.argv.find(a => a.startsWith('--korzen='))?.slice(9), zainstalowana = app.isPackaged && !osobno;
-const KORZEN = osobno ?? (zainstalowana ? app.getPath('userData') : path.dirname(TU)), PROJEKTY = zainstalowana ? path.join(app.getPath('documents'), app.getName()) : path.join(KORZEN, 'projekty');
-// Osobny profil okna, żeby wersja robocza i testy nie blokowały zainstalowanej aplikacji.
-if (osobno) app.setPath('userData', path.join(osobno, 'okno')); else if (!app.isPackaged) app.setPath('userData', path.join(app.getPath('appData'), 'OpenBlips-dev'));
-if (zainstalowana) app.setAppUserModelId('app.openblips.desktop');     // ten sam numer ma skrót z instalatora, bez niego Windows nie pokaże powiadomień
-const uruchomPlik = promisify(execFile);
-const RODZAJE = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.txt': 'text/plain; charset=utf-8' };
+const HERE = import.meta.dirname, HIDDEN = process.argv.includes('--hidden');
+// Installed app: projects in Documents, conversations in the app data. Development and tests: everything in one folder.
+const separateRoot = process.argv.find(a => a.startsWith('--root='))?.slice(7), installed = app.isPackaged && !separateRoot;
+const ROOT = separateRoot ?? (installed ? app.getPath('userData') : path.dirname(HERE)), PROJECTS = installed ? path.join(app.getPath('documents'), app.getName()) : path.join(ROOT, 'projekty');
+// A separate window profile, so development and tests do not block the installed app.
+if (separateRoot) app.setPath('userData', path.join(separateRoot, 'window')); else if (!app.isPackaged) app.setPath('userData', path.join(app.getPath('appData'), 'OpenBlips-dev'));
+if (installed) app.setAppUserModelId('app.openblips.desktop');     // the installer's shortcut has the same id; without it Windows shows no notifications
+const runFile = promisify(execFile);
+const KINDS = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.txt': 'text/plain; charset=utf-8' };
 const CSP = "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; form-action 'self'";
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'projekt', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
-const foldery = new Map();     // host → folder projektu
-function obsluz(s) {
+const folders = new Map();     // host → project folder
+function serve(s) {
   if (s.protocol.isProtocolHandled('projekt')) return;
-  s.protocol.handle('projekt', async zad => {
-    const u = new URL(zad.url), folder = foldery.get(u.host), nic = kod => new Response('', { status: kod });
-    if (!folder) return nic(404);
-    const cel = path.join(folder, decodeURIComponent(u.pathname) === '/' ? 'index.html' : decodeURIComponent(u.pathname));
-    if (!wFolderze(folder, cel)) return nic(403);
-    try { return new Response(await fs.promises.readFile(cel), { headers: { 'content-type': RODZAJE[path.extname(cel).toLowerCase()] ?? 'application/octet-stream', 'content-security-policy': CSP, 'cache-control': 'no-store' } }); } catch { return nic(404); }
+  s.protocol.handle('projekt', async req => {
+    const u = new URL(req.url), folder = folders.get(u.host), nothing = code => new Response('', { status: code });
+    if (!folder) return nothing(404);
+    const target = path.join(folder, decodeURIComponent(u.pathname) === '/' ? 'index.html' : decodeURIComponent(u.pathname));
+    if (!isInside(folder, target)) return nothing(403);
+    try { return new Response(await fs.promises.readFile(target), { headers: { 'content-type': KINDS[path.extname(target).toLowerCase()] ?? 'application/octet-stream', 'content-security-policy': CSP, 'cache-control': 'no-store' } }); } catch { return nothing(404); }
   });
 }
 
-const TLO = () => (nativeTheme.shouldUseDarkColors ? '#111013' : '#efedf3'), EKRAN = () => (nativeTheme.shouldUseDarkColors ? '#1c1b1e' : '#ffffff'), BELKA = () => ({ color: '#00000000', symbolColor: nativeTheme.shouldUseDarkColors ? '#a9a6ae' : '#1b1a1f', height: Math.round(52 * ustawienia.rozmiar) });
-let okno, claude = null, zamykanie = false, zainstaluj = null, nowaWersja = null;
-const dziennik = (...t) => { const l = `${new Date().toISOString().slice(11, 19)} ${t.join(' ')}`; console.log(l); fs.promises.appendFile(path.join(KORZEN, 'dziennik.log'), `${l}\n`).catch(() => {}); };
-fs.mkdirSync(PROJEKTY, { recursive: true });
-try { const d = path.join(KORZEN, 'dziennik.log'); if (fs.statSync(d).size > 2e6) fs.renameSync(d, `${d}.stary`); } catch {}
+const BACKDROP = () => (nativeTheme.shouldUseDarkColors ? '#111013' : '#efedf3'), SCREEN = () => (nativeTheme.shouldUseDarkColors ? '#1c1b1e' : '#ffffff'), TITLE_BAR = () => ({ color: '#00000000', symbolColor: nativeTheme.shouldUseDarkColors ? '#a9a6ae' : '#1b1a1f', height: Math.round(52 * settings.size) });
+let win, claude = null, closing = false, install = null, newVersion = null;
+const logLine = (...t) => { const l = `${new Date().toISOString().slice(11, 19)} ${t.join(' ')}`; console.log(l); fs.promises.appendFile(path.join(ROOT, 'dziennik.log'), `${l}\n`).catch(() => {}); };
+fs.mkdirSync(PROJECTS, { recursive: true });
+try { const d = path.join(ROOT, 'dziennik.log'); if (fs.statSync(d).size > 2e6) fs.renameSync(d, `${d}.stary`); } catch {}
 
-/* ── język: wybór użytkownika albo język Windowsa ── */
-const PLIK_USTAWIEN = path.join(KORZEN, 'ustawienia.json'), zArgumentu = process.argv.find(a => a.startsWith('--jezyk='))?.slice(8);
-/** Domyślne ustawienia i to, jakie wartości wolno zapisać. */
-const TAK_NIE = v => typeof v === 'boolean', DOZWOLONE = { powiadomienia: TAK_NIE, dzwiek: TAK_NIE, animacje: TAK_NIE, zapasowy: TAK_NIE, powitane: TAK_NIE, wyglad: v => MOTYWY.includes(v), rozmiar: v => ROZMIARY.includes(v), wysylanie: v => ['enter', 'ctrl'].includes(v),
-  szeroko: TAK_NIE, zegar: v => ['auto', '12', '24'].includes(v), oMnie: v => typeof v === 'string' && v.length <= 2000, dostep: v => ['pelny', 'pytaj'].includes(v), internet: TAK_NIE, pytania: v => ['zwykle', 'malo', 'wcale'].includes(v), poprawki: v => [0, 1, 2, 4].includes(v), startSam: TAK_NIE, pamietaj: TAK_NIE, nieUsypiaj: TAK_NIE, wznowSam: TAK_NIE, autostart: TAK_NIE };
-const DOMYSLNE = { jezyk: 'auto', wyglad: 'auto', rozmiar: 1, animacje: true, wysylanie: 'enter', powiadomienia: true, dzwiek: true, zapasowy: true, powitane: false, limit: null,
-  szeroko: false, zegar: 'auto', oMnie: '', dostep: 'pelny', internet: true, pytania: 'zwykle', poprawki: 2, startSam: false, pamietaj: true, nieUsypiaj: true, wznowSam: false, autostart: false };
-/** Co trafia do kopii ustawień. Start z Windowsem i to, co dotyczy tylko tego komputera, zostaje. */
-const DO_KOPII = [...Object.keys(DOZWOLONE).filter(k => !['autostart', 'powitane'].includes(k)), 'jezyk'];
-let ustawienia = { ...DOMYSLNE }; try { ustawienia = { ...ustawienia, ...JSON.parse(fs.readFileSync(PLIK_USTAWIEN, 'utf8')) }; } catch {}
-for (const [k, ok] of Object.entries(DOZWOLONE)) if (!ok(ustawienia[k])) ustawienia[k] = DOMYSLNE[k];
-if (zArgumentu) ustawienia.jezyk = zArgumentu;
-const jezyk = () => (JEZYKI[ustawienia.jezyk] ? ustawienia.jezyk : /^pl\b/i.test(app.getPreferredSystemLanguages()[0] ?? '') ? 'pl' : 'en'), T = () => JEZYKI[jezyk()];
-/** Zapis dat i godzin. Angielski bierze zwyczaje z Windowsa (AM/PM albo 24 godziny). */
-const oJezyku = () => ({ wybor: JEZYKI[ustawienia.jezyk] ? ustawienia.jezyk : 'auto', jezyk: jezyk(), lokal: jezyk() === 'pl' ? 'pl-PL' : /^en\b/i.test(app.getSystemLocale()) ? app.getSystemLocale() : 'en-GB' });
-function zapiszUstawienia() {
-  try { fs.writeFileSync(`${PLIK_USTAWIEN}.nowy`, JSON.stringify(ustawienia)); fs.renameSync(`${PLIK_USTAWIEN}.nowy`, PLIK_USTAWIEN); } catch (e) { dziennik('nie zapisano ustawień', e.message); }
+/* ── language: the user's choice or the language of Windows ── */
+const SETTINGS_FILE = path.join(ROOT, 'ustawienia.json'), fromArgument = process.argv.find(a => a.startsWith('--lang='))?.slice(7);
+/** Default settings and the values that may be saved. */
+const BOOLEAN = v => typeof v === 'boolean', ALLOWED = { notifications: BOOLEAN, sound: BOOLEAN, animations: BOOLEAN, backupModel: BOOLEAN, welcomed: BOOLEAN, look: v => THEMES.includes(v), size: v => SIZES.includes(v), sending: v => ['enter', 'ctrl'].includes(v),
+  wideView: BOOLEAN, clock: v => ['auto', '12', '24'].includes(v), aboutMe: v => typeof v === 'string' && v.length <= 2000, access: v => ['full', 'ask'].includes(v), internet: BOOLEAN, questions: v => ['normalQuestions', 'fewQuestions', 'noQuestions'].includes(v), fixRounds: v => [0, 1, 2, 4].includes(v), autoStart: BOOLEAN, remember: BOOLEAN, stayAwake: BOOLEAN, autoResume: BOOLEAN, openWithWindows: BOOLEAN };
+const DEFAULTS = { language: 'auto', look: 'auto', size: 1, animations: true, sending: 'enter', notifications: true, sound: true, backupModel: true, welcomed: false, limit: null,
+  wideView: false, clock: 'auto', aboutMe: '', access: 'full', internet: true, questions: 'normalQuestions', fixRounds: 2, autoStart: false, remember: true, stayAwake: true, autoResume: false, openWithWindows: false };
+/** What goes into a settings backup. Starting with Windows and what concerns only this computer stays out. */
+const IN_BACKUP = [...Object.keys(ALLOWED).filter(k => !['openWithWindows', 'welcomed'].includes(k)), 'language'];
+let settings = { ...DEFAULTS };
+try { const saved = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); if (isOldSettings(saved)) keepOriginal(SETTINGS_FILE, path.join(ROOT, 'ustawienia-old-format.json')); settings = { ...settings, ...readSettings(saved) }; } catch {}
+for (const [k, ok] of Object.entries(ALLOWED)) if (!ok(settings[k])) settings[k] = DEFAULTS[k];
+if (fromArgument) settings.language = fromArgument;
+const language = () => (LANGUAGES[settings.language] ? settings.language : /^pl\b/i.test(app.getPreferredSystemLanguages()[0] ?? '') ? 'pl' : 'en'), T = () => LANGUAGES[language()];
+/** How dates and times are written. English follows the habits set in Windows (AM/PM or 24 hours). */
+const languageInfo = () => ({ choice: LANGUAGES[settings.language] ? settings.language : 'auto', language: language(), locale: language() === 'pl' ? 'pl-PL' : /^en\b/i.test(app.getSystemLocale()) ? app.getSystemLocale() : 'en-GB' });
+function saveSettings() {
+  try { fs.writeFileSync(`${SETTINGS_FILE}.nowy`, JSON.stringify(settings)); fs.renameSync(`${SETTINGS_FILE}.nowy`, SETTINGS_FILE); } catch (e) { logLine('settings not saved', e.message); }
 }
-const umiejetnosci = new Umiejetnosci(path.join(KORZEN, 'umiejetnosci'), dziennik), modele = new Modele(path.join(KORZEN, 'modele.json'), { log: dziennik, folder: KORZEN }), agenci = new Agenci(ustawienia, zapiszUstawienia, { skille: () => umiejetnosci.znane(), modele: () => modele.znane() });
-/** Pyta Claude Code o modele konta. Gdy lista jest nowa, okno od razu ją dostaje. */
-async function odswiezModele() { if (await modele.odswiez(claude) && okno && !okno.isDestroyed()) okno.webContents.send('zdarzenie', 'modele', modele.lista(), null); }
-const przesiadka = new Przesiadka({ korzen: KORZEN, most: osobno ? path.join(KORZEN, 'most') : path.join(app.getPath('temp'), `${app.getName()}-update`), log: dziennik });
-/** Skąd wracamy po aktualizacji. `--updated` dopisuje instalator, także gdy poprzednia wersja nie umiała jeszcze niczego zapamiętać. */
-const powrot = przesiadka.odbierz(app.getVersion()) ?? (process.argv.includes('--updated') ? { z: null, swieze: true, udana: true } : null), poAktualizacji = !!powrot?.swieze;
-/** Tło okna. Po udanej aktualizacji okno otwiera się pod zasłoną, więc dopóki się nie pokaże, ma jej kolor. Inaczej przed pierwszym obrazem mignęłoby inne. */
-let podZaslona = poAktualizacji && !!powrot.udana; const TLO_OKNA = () => (podZaslona ? EKRAN() : TLO());
-if (powrot) dziennik('po aktualizacji', `${powrot.z ?? '?'} → ${app.getVersion()}`);
-nativeTheme.themeSource = { jasny: 'light', ciemny: 'dark' }[ustawienia.wyglad] ?? 'system';
-/** Jedno ustawienie z okna. Motyw i rozmiar działają od razu. */
-function ustaw(klucz, v) {
-  if (!Object.hasOwn(DOZWOLONE, klucz) || !DOZWOLONE[klucz](v)) return ustawienia[klucz];
-  ustawienia[klucz] = v; zapiszUstawienia();
-  if (klucz === 'wyglad') nativeTheme.themeSource = { jasny: 'light', ciemny: 'dark' }[v] ?? 'system';
-  if (klucz === 'rozmiar') powieksz(); if (klucz === 'autostart' && zainstalowana) app.setLoginItemSettings({ openAtLogin: v });
-  if (klucz === 'nieUsypiaj') czuwaj(); if (klucz === 'wznowSam') for (const id of projekty.keys()) planujWznowienie(id);
-  if (klucz === 'internet') rozeslijAgentow(); return v;
+const skillLibrary = new SkillLibrary(path.join(ROOT, 'umiejetnosci'), logLine), models = new Models(path.join(ROOT, 'modele.json'), { log: logLine, folder: ROOT }), agents = new Agents(settings, saveSettings, { skills: () => skillLibrary.known(), models: () => models.known() });
+/** Asks Claude Code about the account's models. When the list is new, the window gets it at once. */
+async function refreshModels() { if (await models.refresh(claude) && win && !win.isDestroyed()) win.webContents.send('event', 'models', models.list(), null); }
+const updateHandover = new UpdateHandover({ root: ROOT, updateWindow: separateRoot ? path.join(ROOT, 'update-window') : path.join(app.getPath('temp'), `${app.getName()}-update`), log: logLine });
+/** Where we come back from after an update. The installer adds `--updated`, also when the previous version could not remember anything yet. */
+const restored = updateHandover.collect(app.getVersion()) ?? (process.argv.includes('--updated') ? { fromVersion: null, fresh: true, succeeded: true } : null), afterUpdate = !!restored?.fresh;
+/** The window background. After a successful update the window opens under the overlay, so until it shows it has the overlay's color. Otherwise another one would flash before the first frame. */
+let covered = afterUpdate && !!restored.succeeded; const WINDOW_BACKDROP = () => (covered ? SCREEN() : BACKDROP());
+if (restored) logLine('after update', `${restored.fromVersion ?? '?'} → ${app.getVersion()}`);
+nativeTheme.themeSource = { light: 'light', dark: 'dark' }[settings.look] ?? 'system';
+/** One setting from the window. Theme and size work at once. */
+function set(key, v) {
+  if (!Object.hasOwn(ALLOWED, key) || !ALLOWED[key](v)) return settings[key];
+  settings[key] = v; saveSettings();
+  if (key === 'look') nativeTheme.themeSource = { light: 'light', dark: 'dark' }[v] ?? 'system';
+  if (key === 'size') zoom(); if (key === 'openWithWindows' && installed) app.setLoginItemSettings({ openAtLogin: v });
+  if (key === 'stayAwake') keepAwake(); if (key === 'autoResume') for (const id of projects.keys()) scheduleResume(id);
+  if (key === 'internet') broadcastAgents(); return v;
 }
-const powieksz = () => { if (!okno || okno.isDestroyed()) return; okno.webContents.setZoomFactor(ustawienia.rozmiar); okno.setTitleBarOverlay(BELKA()); };
-/** Ile limitu zużyto. Claude Code podaje to przy każdej pracy, więc liczba jest z ostatniej tury. */
-function zapamietajLimit(i) {
-  const o = i?.unifiedWindows; if (!o) return; const pole = x => (typeof x?.utilization === 'number' ? { ile: Math.min(1, Math.max(0, x.utilization)), odnowa: x.resetsAt ?? null } : null);
-  ustawienia.limit = { kiedy: Date.now(), godziny: pole(o.five_hour), tydzien: pole(o.seven_day) }; zapiszUstawienia(); if (okno && !okno.isDestroyed()) okno.webContents.send('zdarzenie', 'limit', ustawienia.limit, null);
+const zoom = () => { if (!win || win.isDestroyed()) return; win.webContents.setZoomFactor(settings.size); win.setTitleBarOverlay(TITLE_BAR()); };
+/** How much of the limit is used. Claude Code reports it with every piece of work, so the number is from the last turn. */
+function storeLimit(i) {
+  const o = i?.unifiedWindows; if (!o) return; const field = x => (typeof x?.utilization === 'number' ? { count: Math.min(1, Math.max(0, x.utilization)), resetsAt: x.resetsAt ?? null } : null);
+  settings.limit = { when: Date.now(), fiveHours: field(o.five_hour), week: field(o.seven_day) }; saveSettings(); if (win && !win.isDestroyed()) win.webContents.send('event', 'limit', settings.limit, null);
 }
-function zmienJezyk(j) { ustawienia.jezyk = JEZYKI[j] ? j : 'auto'; zapiszUstawienia(); return oJezyku(); }
-const magazyn = new Magazyn(path.join(KORZEN, 'rozmowy'), dziennik);
-const archiwum = new Archiwum(zainstalowana ? path.join(PROJEKTY, '_archive') : path.join(KORZEN, '_archiwum', 'projekty'));
-const wersje = new Wersje(zainstalowana ? path.join(PROJEKTY, '_versions') : path.join(KORZEN, 'wersje'));
-const projekty = new Map();    // id → { zespol, przegladarka, adres }; zespoły pracują niezależnie od tego, który projekt widać
+function changeLanguage(j) { settings.language = LANGUAGES[j] ? j : 'auto'; saveSettings(); return languageInfo(); }
+const storage = new Storage(path.join(ROOT, 'rozmowy'), logLine);
+const archive = new Archive(installed ? path.join(PROJECTS, '_archive') : path.join(ROOT, '_archiwum', 'projekty'));
+const versions = new Versions(installed ? path.join(PROJECTS, '_versions') : path.join(ROOT, 'wersje'));
+const projects = new Map();    // id → { team, browser, address }; teams work no matter which project is on the screen
 
-/** Szuka oficjalnego Claude Code i pyta je o logowanie. Aplikacja nie dotyka danych logowania. */
-async function sprawdzClaude() {
-  const kandydaci = [path.join(os.homedir(), '.local', 'bin', 'claude.exe')];
-  try { kandydaci.push(...(await uruchomPlik('where.exe', ['claude'], { windowsHide: true })).stdout.split(/\r?\n/).filter(x => x.toLowerCase().endsWith('.exe'))); } catch {}
-  claude = kandydaci.find(k => fs.existsSync(k)) ?? null;
-  if (!claude) return { ok: false, powod: 'brak' };
-  try { const s = JSON.parse((await uruchomPlik(claude, ['auth', 'status', '--json'], { windowsHide: true, timeout: 20000 })).stdout); return s.loggedIn ? { ok: true, plan: typeof s.subscriptionType === 'string' ? s.subscriptionType.slice(0, 30) : null } : { ok: false, powod: 'logowanie' }; }
-  catch { return { ok: false, powod: 'logowanie' }; }
+/** Looks for the official Claude Code and asks it about sign-in. The app does not touch the sign-in data. */
+async function checkClaude() {
+  const candidates = [path.join(os.homedir(), '.local', 'bin', 'claude.exe')];
+  try { candidates.push(...(await runFile('where.exe', ['claude'], { windowsHide: true })).stdout.split(/\r?\n/).filter(x => x.toLowerCase().endsWith('.exe'))); } catch {}
+  claude = candidates.find(k => fs.existsSync(k)) ?? null;
+  if (!claude) return { ok: false, reason: 'missing' };
+  try { const s = JSON.parse((await runFile(claude, ['auth', 'status', '--json'], { windowsHide: true, timeout: 20000 })).stdout); return s.loggedIn ? { ok: true, plan: typeof s.subscriptionType === 'string' ? s.subscriptionType.slice(0, 30) : null } : { ok: false, reason: 'signIn' }; }
+  catch { return { ok: false, reason: 'signIn' }; }
 }
 
-/** Otwiera oficjalne logowanie Claude Code w osobnym oknie. Hasło i kod widzi tylko Claude Code. */
-function zaloguj() {
+/** Opens the official Claude Code sign-in in a separate window. Only Claude Code sees the password and the code. */
+function signInNow() {
   if (!claude) return false;
-  wOknie(T().logowanieOkno, `"${claude}" auth login`); return true;
+  inWindow(T().signInWindow, `"${claude}" auth login`); return true;
 }
-const wOknie = (tytul, polecenie) => spawn('cmd.exe', ['/d', '/s', '/c', `"start "${tytul}" ${polecenie}"`], { windowsVerbatimArguments: true, windowsHide: true, detached: true, stdio: 'ignore' }).unref();
-/** Oficjalne polecenie ze strony code.claude.com/docs/en/setup, w widocznym oknie, które zostaje otwarte, żeby było widać ewentualny błąd. */
-function zainstalujClaude() { dziennik('instalacja Claude Code'); wOknie(T().instalacjaOkno, `powershell.exe -NoLogo -NoProfile -NoExit -Command "irm https://claude.ai/install.ps1 | iex"`); }
+const inWindow = (title, command) => spawn('cmd.exe', ['/d', '/s', '/c', `"start "${title}" ${command}"`], { windowsVerbatimArguments: true, windowsHide: true, detached: true, stdio: 'ignore' }).unref();
+/** The official command from code.claude.com/docs/en/setup, in a visible window that stays open so that any error can be read. */
+function installClaude() { logLine('installing Claude Code'); inWindow(T().installWindow, `powershell.exe -NoLogo -NoProfile -NoExit -Command "irm https://claude.ai/install.ps1 | iex"`); }
 
-/** Wiersz listy projektów. */
-function wiersz(id) {
-  const { stan, zmieniono } = projekty.get(id).zespol, kto = Object.keys(stan.agenci).find(k => ['pracuje', 'pyta'].includes(stan.agenci[k].stan));
-  return { id, nazwa: stan.nazwa || stan.tytul, faza: stan.faza, kto: stan.faza === 'praca' ? kto ?? 'planista' : null, pyta: stan.faza === 'praca' && stan.agenci[kto]?.stan === 'pyta', sklad: stan.sklad, gotowy: stan.sklad.length > 1 && stan.sklad.every(k => stan.zrobione.includes(k)), przypiety: stan.przypiety === true, rutyny: stan.rutyny ?? [], zmieniono };
+/** A row of the project list. */
+function row(id) {
+  const { state, changedAt } = projects.get(id).team, who = Object.keys(state.agents).find(k => ['working', 'asks'].includes(state.agents[k].state));
+  return { id, name: state.name || state.title, phase: state.phase, who: state.phase === 'work' ? who ?? 'planner' : null, asks: state.phase === 'work' && state.agents[who]?.state === 'asks', lineup: state.lineup, finishedTeam: state.lineup.length > 1 && state.lineup.every(k => state.finished.includes(k)), pinned: state.pinned === true, routines: state.routines ?? [], changedAt };
 }
-/** Powiadomienie Windows, gdy zespół skończył albo o coś pyta, a okno jest schowane. */
-function powiadom(id) {
-  if (!ustawienia.powiadomienia || !okno || okno.isDestroyed() || (okno.isFocused() && !UKRYTE)) return;
-  const { stan, wpisy } = projekty.get(id).zespol, w = wiersz(id), ost = wpisy.findLast(x => !['info', 'kroki'].includes(x.t));
-  const body = w.pyta ? T().powPyta : stan.faza === 'limit' ? T().limitTytul : stan.faza === 'blad' ? T().przerwaneTytul : ost?.t === 'final' ? T().powGotowe : ost?.kto && ost.kto !== 'planista' ? T().powOdpowiedzZespolu : T().powOdpowiedz;
-  dziennik('powiadomienie', id, body); if (UKRYTE) return;
-  okno.flashFrame(true); if (!Notification.isSupported()) return;
-  const n = new Notification({ title: w.nazwa, body, silent: !ustawienia.dzwiek }); powiadomienia.add(n);
-  n.on('click', () => { powiadomienia.delete(n); if (!okno || okno.isDestroyed()) return; if (okno.isMinimized()) okno.restore(); okno.show(); okno.focus(); okno.webContents.send('zdarzenie', 'pokaz', null, id); }); n.on('close', () => powiadomienia.delete(n));
-  n.on('show', () => dziennik('powiadomienie pokazane', id)); n.on('failed', (_e, b) => { powiadomienia.delete(n); dziennik('powiadomienie nie wyszło', id, b); }); n.show();
+/** A Windows notification when the team has finished or is asking something while the window is hidden. */
+function notify(id) {
+  if (!settings.notifications || !win || win.isDestroyed() || (win.isFocused() && !HIDDEN)) return;
+  const { state, entries } = projects.get(id).team, w = row(id), last = entries.findLast(x => !['info', 'steps'].includes(x.t));
+  const body = w.asks ? T().notifyQuestion : state.phase === 'limit' ? T().limitTitle : state.phase === 'error' ? T().interruptedTitle : last?.t === 'final' ? T().notifyDone : last?.who && last.who !== 'planner' ? T().notifyTeamReply : T().notifyReply;
+  logLine('notification', id, body); if (HIDDEN) return;
+  win.flashFrame(true); if (!Notification.isSupported()) return;
+  const n = new Notification({ title: w.name, body, silent: !settings.sound }); notifications.add(n);
+  n.on('click', () => { notifications.delete(n); if (!win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); win.webContents.send('event', 'show', null, id); }); n.on('close', () => notifications.delete(n));
+  n.on('show', () => logLine('notification shown', id)); n.on('failed', (_e, b) => { notifications.delete(n); logLine('notification failed', id, b); }); n.show();
 }
-/** Komputer nie zasypia, dopóki któryś zespół pracuje. Ekran może zgasnąć. */
-let czuwa = null;
-function czuwaj() {
-  const trzeba = ustawienia.nieUsypiaj && !zamykanie && [...projekty.values()].some(p => p.zespol.stan.faza === 'praca');
-  if (trzeba && czuwa === null) czuwa = powerSaveBlocker.start('prevent-app-suspension'); else if (!trzeba && czuwa !== null) { powerSaveBlocker.stop(czuwa); czuwa = null; }
+/** The computer does not sleep while any team is working. The screen may turn off. */
+let awakeBlocker = null;
+function keepAwake() {
+  const needed = settings.stayAwake && !closing && [...projects.values()].some(p => p.team.state.phase === 'work');
+  if (needed && awakeBlocker === null) awakeBlocker = powerSaveBlocker.start('prevent-app-suspension'); else if (!needed && awakeBlocker !== null) { powerSaveBlocker.stop(awakeBlocker); awakeBlocker = null; }
 }
-/** Po limicie zespół może wrócić do pracy sam, o ile użytkownik to włączył i w tym czasie niczego nie zmienił. */
-const wznowienia = new Map();
-function planujWznowienie(id) {
-  clearTimeout(wznowienia.get(id)); wznowienia.delete(id); const { zespol } = projekty.get(id) ?? {}; if (!ustawienia.wznowSam || zespol?.stan.faza !== 'limit') return;
-  const za = zaIleWznowic(zespol.wpisy.findLast(w => w.t === 'limit')?.kiedy); if (za === null) return; dziennik('wznowię sam', id, `za ${Math.round(za / 60000)} min`);
-  const t = setTimeout(() => { wznowienia.delete(id); if (ustawienia.wznowSam && projekty.get(id)?.zespol.stan.faza === 'limit') projekty.get(id).zespol.wznow(); }, za); t.unref(); wznowienia.set(id, t);
+/** After a limit the team can return to work by itself, provided the user turned that on and changed nothing in the meantime. */
+const resumeTimers = new Map();
+function scheduleResume(id) {
+  clearTimeout(resumeTimers.get(id)); resumeTimers.delete(id); const { team } = projects.get(id) ?? {}; if (!settings.autoResume || team?.state.phase !== 'limit') return;
+  const delay = resumeDelay(team.entries.findLast(w => w.t === 'limit')?.when); if (delay === null) return; logLine('will resume on its own', id, `za ${Math.round(delay / 60000)} min`);
+  const t = setTimeout(() => { resumeTimers.delete(id); if (settings.autoResume && projects.get(id)?.team.state.phase === 'limit') projects.get(id).team.resume(); }, delay); t.unref(); resumeTimers.set(id, t);
 }
-/** Agenci projektu po zmianach zrobionych tylko w nim. */
-const agenciProjektu = id => agenci.dlaOkna(projekty.get(id)?.zespol.stan.zmiany ?? {});
-/** Po zmianie, która dotyczy wszystkich, okno musi na nowo poznać agentów. */
-function rozeslijAgentow() { if (okno && !okno.isDestroyed()) okno.webContents.send('zdarzenie', 'agenci', agenci.dlaOkna(), null); }
-const powiadomienia = new Set();     // bez tego system sprząta powiadomienie, zanim ktoś w nie kliknie
-function dodajProjekt(id, tytul, dane) {
-  const folder = path.join(PROJEKTY, id), host = `p-${id}`, adres = `projekt://${host}/`; foldery.set(host, folder);
-  const przegladarka = new Przegladarka({ adres, obsluz });
-  let byl = null, zmianyByly = JSON.stringify(dane?.stan?.zmiany ?? {});
-  const wyslij = (typ, d) => {
-    if (zamykanie || !projekty.has(id)) return;
-    if (okno && !okno.isDestroyed()) { okno.webContents.send('zdarzenie', typ, d, id); if (typ === 'stan') okno.webContents.send('zdarzenie', 'projekt', wiersz(id), id); }
-    if (typ !== 'mysli') magazyn.zapisz(id, () => zespol.zapis());
-    if (typ !== 'stan') return;
-    if (d.faza !== 'praca') przegladarka.zamknij(); czuwaj(); const zm = JSON.stringify(d.zmiany ?? {}); if (zm !== zmianyByly) { zmianyByly = zm; okno?.webContents.send('zdarzenie', 'agenciProjektu', agenci.dlaOkna(d.zmiany), id); }
-    const { pyta, faza } = wiersz(id), warto = (pyta && !byl?.pyta) || (byl?.faza === 'praca' && !['praca', 'stop'].includes(faza)); if (faza !== byl?.faza) planujWznowienie(id); byl = { pyta, faza }; if (warto) powiadom(id);
+/** The project's agents with the changes made only in it. */
+const agentsOfProject = id => agents.forWindow(projects.get(id)?.team.state.changes ?? {});
+/** After a change that concerns everyone the window has to learn the agents again. */
+function broadcastAgents() { if (win && !win.isDestroyed()) win.webContents.send('event', 'agents', agents.forWindow(), null); }
+const notifications = new Set();     // without this the system cleans the notification up before anyone clicks it
+function addProject(id, title, data) {
+  const folder = path.join(PROJECTS, id), host = `p-${id}`, address = `projekt://${host}/`; folders.set(host, folder);
+  const browser = new Browser({ address, serve });
+  let previous = null, previousChanges = JSON.stringify(data?.state?.changes ?? {});
+  const send = (type, d) => {
+    if (closing || !projects.has(id)) return;
+    if (win && !win.isDestroyed()) { win.webContents.send('event', type, d, id); if (type === 'state') win.webContents.send('event', 'project', row(id), id); }
+    if (type !== 'thinking') storage.save(id, () => team.snapshot());
+    if (type !== 'state') return;
+    if (d.phase !== 'work') browser.close(); keepAwake(); const changesJson = JSON.stringify(d.changes ?? {}); if (changesJson !== previousChanges) { previousChanges = changesJson; win?.webContents.send('event', 'agentsOfProject', agents.forWindow(d.changes), id); }
+    const { asks, phase } = row(id), worthKnowing = (asks && !previous?.asks) || (previous?.phase === 'work' && !['work', 'stop'].includes(phase)); if (phase !== previous?.phase) scheduleResume(id); previous = { asks, phase }; if (worthKnowing) notify(id);
   };
-  const zespol = new Zespol({ folder, claude: () => claude, przegladarka, wyslij, tytul, jezykAplikacji: () => T().dlaAgentow, role: () => agenci.role(zespol.stan.zmiany), umiejetnosci, pamiec: { zapamietaj: (...a) => { const n = agenci.zapamietaj(...a); rozeslijAgentow(); return n; }, zapomnij: (...a) => { const r = agenci.zapomnij(...a); if (r) rozeslijAgentow(); return r; } }, opcje: () => ustawienia, zapasowy: () => ustawienia.zapasowy, naLimit: zapamietajLimit, zapiszWersje: async nr => { await wersje.zapisz(id, nr, folder); return wersje.lista(id); }, log: (...t) => dziennik(`[${id}]`, ...t) });
-  if (dane) { zespol.odtworz(dane); zespol.stan.zmiany = agenci.oczyscProjekt(zespol.stan.zmiany); }
-  zespol.stan.wersje = wersje.lista(id);
-  projekty.set(id, { zespol, przegladarka, adres });
+  const team = new Team({ folder, claude: () => claude, browser, send, title, appLanguage: () => T().forAgents, roles: () => agents.roles(team.state.changes), skillLibrary, memory: { memorize: (...a) => { const n = agents.memorize(...a); broadcastAgents(); return n; }, forget: (...a) => { const r = agents.forget(...a); if (r) broadcastAgents(); return r; } }, options: () => settings, backupModel: () => settings.backupModel, onLimit: storeLimit, saveVersion: async nr => { await versions.save(id, nr, folder); return versions.list(id); }, log: (...t) => logLine(`[${id}]`, ...t) });
+  if (data) { team.restore(data); team.state.changes = agents.cleanProject(team.state.changes); }
+  team.state.versions = versions.list(id);
+  projects.set(id, { team, browser, address });
 }
-function wolneId(slowo) { let id = slowo, n = 1; while (fs.existsSync(path.join(PROJEKTY, id)) || magazyn.jest(id) || wersje.jest(id)) id = `${slowo}-${++n}`; return id; }
-const wTrakcieUsuwania = new Set();
-async function usunProjekt(id) {
-  const p = projekty.get(id); if (!p || wTrakcieUsuwania.has(id)) return { ok: false };
-  wTrakcieUsuwania.add(id);
+function freeId(word) { let id = word, n = 1; while (fs.existsSync(path.join(PROJECTS, id)) || storage.has(id) || versions.has(id)) id = `${word}-${++n}`; return id; }
+const beingDeleted = new Set();
+async function deleteProject(id) {
+  const p = projects.get(id); if (!p || beingDeleted.has(id)) return { ok: false };
+  beingDeleted.add(id);
   try {
-    p.zespol.stop(); await p.zespol.koniec; p.przegladarka.zamknij();
-    magazyn.zapisz(id, () => p.zespol.zapis()); magazyn.teraz(id);
-    const nazwa = await archiwum.schowaj(id, p.zespol.folder, magazyn.plik(id), wersje.gdzie(id));
-    projekty.delete(id); dziennik('do archiwum', nazwa);
-    return { ok: true, archiwum: nazwa };
-  } catch (e) { dziennik('nie usunięto', id, e.message); return { ok: false, powod: 'zajete' }; }
-  finally { wTrakcieUsuwania.delete(id); }
+    p.team.stop(); await p.team.end; p.browser.close();
+    storage.save(id, () => p.team.snapshot()); storage.now(id);
+    const name = await archive.stash(id, p.team.folder, storage.file(id), versions.where(id));
+    projects.delete(id); logLine('archived', name);
+    return { ok: true, archive: name };
+  } catch (e) { logLine('not removed', id, e.message); return { ok: false, reason: 'busy' }; }
+  finally { beingDeleted.delete(id); }
 }
-async function cofnijUsuniecie(nazwa) {
-  const stare = archiwum.id(nazwa); if (!stare) return null;
-  const id = wolneId(stare);
-  try { await archiwum.przywroc(nazwa, path.join(PROJEKTY, id), magazyn.plik(id), wersje.gdzie(id)); } catch (e) { dziennik('nie przywrócono', nazwa, e.message); return null; }
-  dodajProjekt(id, '', JSON.parse(fs.readFileSync(magazyn.plik(id), 'utf8'))); return wiersz(id);
+async function undoDelete(name) {
+  const old = archive.id(name); if (!old) return null;
+  const id = freeId(old);
+  try { await archive.restoreItem(name, path.join(PROJECTS, id), storage.file(id), versions.where(id)); } catch (e) { logLine('not restored', name, e.message); return null; }
+  addProject(id, '', storage.read(id)); return row(id);
 }
-/** Wraca do wersji z karty wyniku. Stan sprzed powrotu zostaje, więc „Cofnij" działa tak samo. */
-async function wrocDoWersji(id, nr) {
-  const p = projekty.get(id); if (!p || p.zespol.stan.faza === 'praca' || wTrakcieUsuwania.has(id)) return { ok: false };
-  wTrakcieUsuwania.add(id);     // w tym czasie nikt inny nie rusza projektu
+/** Goes back to the version from a result card. The state before going back is kept, so "Undo" works the same way. */
+async function returnToVersion(id, nr) {
+  const p = projects.get(id); if (!p || p.team.state.phase === 'work' || beingDeleted.has(id)) return { ok: false };
+  beingDeleted.add(id);     // nobody else touches the project during this time
   try {
-    p.przegladarka.zamknij(); const skad = p.zespol.wpisy.find(w => w.id === nr || w.przed === nr), przed = await wersje.przywroc(id, nr, p.zespol.folder);
-    p.zespol.poPowrocie({ wersja: nr, z: skad?.czas ?? Date.now(), przed, wersje: wersje.lista(id) }); return { ok: true };
-  } catch (e) { dziennik('nie przywrócono wersji', id, nr, e.message); return { ok: false }; }
-  finally { wTrakcieUsuwania.delete(id); }
+    p.browser.close(); const origin = p.team.entries.find(w => w.id === nr || w.before === nr), before = await versions.restoreItem(id, nr, p.team.folder);
+    p.team.afterReturn({ version: nr, versionDate: origin?.time ?? Date.now(), before, versions: versions.list(id) }); return { ok: true };
+  } catch (e) { logLine('version not restored', id, nr, e.message); return { ok: false }; }
+  finally { beingDeleted.delete(id); }
 }
-/** Pyta, gdzie zapisać, i pokazuje gotowy plik w folderze. */
+/** Asks where to save and shows the finished file in its folder. */
 async function zip(id) {
-  const p = projekty.get(id), nazwa = wiersz(id).nazwa.replace(/[<>:"/\\|?*\x00-\x1f]+/g, ' ').trim() || id;
-  const { canceled, filePath } = await dialog.showSaveDialog(okno, { defaultPath: path.join(app.getPath('downloads'), `${nazwa}.zip`), filters: [{ name: 'ZIP', extensions: ['zip'] }] });
+  const p = projects.get(id), name = row(id).name.replace(/[<>:"/\\|?*\x00-\x1f]+/g, ' ').trim() || id;
+  const { canceled, filePath } = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('downloads'), `${name}.zip`), filters: [{ name: 'ZIP', extensions: ['zip'] }] });
   if (canceled || !filePath) return null;
-  try { await zapiszZip(p.zespol.folder, filePath); shell.showItemInFolder(filePath); return true; } catch (e) { dziennik('nie zapisano ZIP', id, e.message); return false; }
+  try { await saveZip(p.team.folder, filePath); shell.showItemInFolder(filePath); return true; } catch (e) { logLine('ZIP not saved', id, e.message); return false; }
 }
-/** Pliki projektu do zakładki „Pliki": ścieżki względne, bez ukrytych, najwyżej 500. */
-function plikiProjektu(folder) {
-  const w = [], idz = (gdzie, ile) => { let lista; try { lista = fs.readdirSync(path.join(folder, gdzie), { withFileTypes: true }); } catch { return; }
-    for (const e of lista.sort((a, b) => a.isDirectory() - b.isDirectory() || a.name.localeCompare(b.name))) { if (w.length >= 500 || e.name.startsWith('.') || e.isSymbolicLink()) continue; const s = gdzie ? `${gdzie}/${e.name}` : e.name;
-      if (e.isDirectory()) { if (ile < 6) idz(s, ile + 1); } else try { const st = fs.statSync(path.join(folder, s)); w.push({ sciezka: s, rozmiar: st.size, zmieniono: st.mtimeMs }); } catch {} } };
-  idz('', 0); return w;
+/** Project files for the "Files" tab: relative paths, without hidden ones, 500 at most. */
+function projectFiles(folder) {
+  const w = [], walk = (where, count) => { let list; try { list = fs.readdirSync(path.join(folder, where), { withFileTypes: true }); } catch { return; }
+    for (const e of list.sort((a, b) => a.isDirectory() - b.isDirectory() || a.name.localeCompare(b.name))) { if (w.length >= 500 || e.name.startsWith('.') || e.isSymbolicLink()) continue; const s = where ? `${where}/${e.name}` : e.name;
+      if (e.isDirectory()) { if (count < 6) walk(s, count + 1); } else try { const st = fs.statSync(path.join(folder, s)); w.push({ path: s, size: st.size, changedAt: st.mtimeMs }); } catch {} } };
+  walk('', 0); return w;
 }
-/** Projekt ze starszej aplikacji nie ma zapisanych wersji. Zapisujemy go przed pierwszą zmianą, żeby było do czego wrócić. */
-async function zapiszStary(id) {
-  const { stan, wpisy, folder } = projekty.get(id).zespol, ost = wpisy.findLast(w => w.t === 'final'); if (!ost || stan.faza !== 'wolne' || wersje.jest(id)) return;
-  try { await wersje.zapisz(id, ost.id, folder); stan.wersje = wersje.lista(id); stan.obecna = ost.id; } catch (e) { dziennik('nie zapisano wersji', id, e.message); }
+/** A project from an older app has no saved versions. We save it before the first change so there is something to go back to. */
+async function saveOldProject(id) {
+  const { state, entries, folder } = projects.get(id).team, last = entries.findLast(w => w.t === 'final'); if (!last || state.phase !== 'idle' || versions.has(id)) return;
+  try { await versions.save(id, last.id, folder); state.versions = versions.list(id); state.currentVersion = last.id; } catch (e) { logLine('version not saved', id, e.message); }
 }
-function nowyProjekt(prosba, zmiany) {
-  const slowo = prosba.toLowerCase().replaceAll('ł', 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').split('-').filter(x => x.length > 2).slice(0, 4).join('-').slice(0, 60) || 'project';
-  const id = wolneId(slowo);
-  fs.mkdirSync(path.join(PROJEKTY, id), { recursive: true });
-  dodajProjekt(id, prosba.replace(/\s+/g, ' ').slice(0, 60)); projekty.get(id).zespol.stan.zmiany = agenci.oczyscProjekt(zmiany); dziennik('nowy projekt', id);
+function newProject(request, changes) {
+  const word = request.toLowerCase().replaceAll('ł', 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').split('-').filter(x => x.length > 2).slice(0, 4).join('-').slice(0, 60) || 'project';
+  const id = freeId(word);
+  fs.mkdirSync(path.join(PROJECTS, id), { recursive: true });
+  addProject(id, request.replace(/\s+/g, ' ').slice(0, 60)); projects.get(id).team.state.changes = agents.cleanProject(changes); logLine('new project', id);
   return id;
 }
 
-/** Istniejący folder jako nowy projekt. Pracujemy na kopii, a jej pierwszy stan jest od razu wersją, do której można wrócić. */
-async function otworzFolder() {
-  const { canceled, filePaths } = await dialog.showOpenDialog(okno, { title: T().otworzIstniejacy, properties: ['openDirectory'] }); if (canceled || !filePaths[0]) return null;
-  const o = obejrzyj(filePaths[0], PROJEKTY); if (!o.ok) return { powod: o.powod };
-  const nazwa = path.basename(filePaths[0]).slice(0, 60), id = nowyProjekt(nazwa), { zespol } = projekty.get(id);
-  try { await skopiuj(filePaths[0], zespol.folder, o.pliki); } catch (e) { dziennik('nie skopiowano folderu', id, e.message); await usunProjekt(id); return { powod: 'blad' }; }
-  zespol.zastane(nazwa, o.pliki, o.pominiete); try { await wersje.zapisz(id, 'w0', zespol.folder); zespol.pokaz({ wersje: wersje.lista(id), obecna: 'w0' }); } catch (e) { dziennik('nie zapisano wersji', id, e.message); }
+/** An existing folder as a new project. We work on a copy, and its first state is a version right away, so it can be restored. */
+async function openFolder() {
+  const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: T().openExisting, properties: ['openDirectory'] }); if (canceled || !filePaths[0]) return null;
+  const o = inspect(filePaths[0], PROJECTS); if (!o.ok) return { reason: o.reason };
+  const name = path.basename(filePaths[0]).slice(0, 60), id = newProject(name), { team } = projects.get(id);
+  try { await copyFiles(filePaths[0], team.folder, o.files); } catch (e) { logLine('folder not copied', id, e.message); await deleteProject(id); return { reason: 'error' }; }
+  team.adoptFolder(name, o.files, o.skipped); try { await versions.save(id, 'w0', team.folder); team.show({ versions: versions.list(id), currentVersion: 'w0' }); } catch (e) { logLine('version not saved', id, e.message); }
   return { id };
 }
-/* ── rutyny ── */
-let spoznione = '[]';
-/** Rutyna o czasie rusza sama, o ile zespół nie stoi i na nic nie czeka. Każda inna pyta: „Uruchomić teraz?”. */
-function sprawdzRutyny() {
-  if (zamykanie || !claude || aktualizuje) return; const teraz = Date.now(), lista = [];
-  for (const [id, p] of projekty) for (const { r, termin, spozniona } of doZrobienia(p.zespol.stan.rutyny, teraz)) {
-    const { pyta, faza, nazwa } = wiersz(id), wolny = ['wolne', 'praca'].includes(faza) && !pyta;
-    if (!spozniona) { if (wolny) { dziennik('rutyna', id, r.id); p.zespol.uruchomRutyne(r.id, termin); } } else lista.push({ projekt: id, id: r.id, nazwa, tekst: r.tekst, termin });
+/* ── routines ── */
+let lateRoutines = '[]';
+/** A routine that is on time starts by itself, unless the team is stopped or waiting for something. Any other one asks: "Run it now?". */
+function checkRoutines() {
+  if (closing || !claude || updating) return; const now = Date.now(), list = [];
+  for (const [id, p] of projects) for (const { r, due, late } of dueRoutines(p.team.state.routines, now)) {
+    const { asks, phase, name } = row(id), free = ['idle', 'work'].includes(phase) && !asks;
+    if (!late) { if (free) { logLine('routine', id, r.id); p.team.runRoutine(r.id, due); } } else list.push({ project: id, id: r.id, name, text: r.text, due });
   }
-  const s = JSON.stringify(lista); if (s !== spoznione && okno && !okno.isDestroyed()) { spoznione = s; okno.webContents.send('zdarzenie', 'spoznione', lista, null); }
+  const s = JSON.stringify(list); if (s !== lateRoutines && win && !win.isDestroyed()) { lateRoutines = s; win.webContents.send('event', 'lateRoutines', list, null); }
 }
-/** Zapamiętane miejsce okna, o ile ten monitor nadal jest podłączony. */
-function naEkranie(b) { if (!b || ![b.x, b.y, b.width, b.height].every(Number.isInteger)) return null; const e = screen.getDisplayMatching(b).workArea; return b.x < e.x + e.width - 80 && b.x + b.width > e.x + 80 && b.y >= e.y - 20 && b.y < e.y + e.height - 80 ? b : null; }
-let pokazane = false;
-/** Po aktualizacji okno pojawia się dopiero narysowane i dopiero wtedy znika okno zastępcze. */
-function pokaz() {
-  if (pokazane || !poAktualizacji || !okno || okno.isDestroyed()) return; pokazane = true;
-  if (!UKRYTE) { powieksz(); if (powrot.pelny) okno.setFullScreen(true); else if (powrot.maks) okno.maximize(); okno.setOpacity(0); okno.show(); setTimeout(() => { if (okno && !okno.isDestroyed()) okno.setOpacity(1); }, 250); }     // przezroczyste do pierwszego obrazu, inaczej mignęłoby puste
-  setTimeout(() => { przesiadka.jestem(); podZaslona = false; if (okno && !okno.isDestroyed()) okno.setBackgroundColor(TLO_OKNA()); if (!UKRYTE) setTimeout(() => { if (okno && !okno.isDestroyed()) okno.focus(); }, 400); }, 450); setTimeout(() => przesiadka.sprzatnij().catch(e => dziennik('nie sprzątnięto po aktualizacji', e.message)), 8000);
+/** The remembered window position, provided that monitor is still connected. */
+function onScreen(b) { if (!b || ![b.x, b.y, b.width, b.height].every(Number.isInteger)) return null; const e = screen.getDisplayMatching(b).workArea; return b.x < e.x + e.width - 80 && b.x + b.width > e.x + 80 && b.y >= e.y - 20 && b.y < e.y + e.height - 80 ? b : null; }
+let shown = false;
+/** After an update the window appears only once it is painted, and only then does the stand-in window disappear. */
+function show() {
+  if (shown || !afterUpdate || !win || win.isDestroyed()) return; shown = true;
+  if (!HIDDEN) { zoom(); if (restored.full) win.setFullScreen(true); else if (restored.maximized) win.maximize(); win.setOpacity(0); win.show(); setTimeout(() => { if (win && !win.isDestroyed()) win.setOpacity(1); }, 250); }     // transparent until the first frame, otherwise an empty one would flash
+  setTimeout(() => { updateHandover.announce(); covered = false; if (win && !win.isDestroyed()) win.setBackgroundColor(WINDOW_BACKDROP()); if (!HIDDEN) setTimeout(() => { if (win && !win.isDestroyed()) win.focus(); }, 400); }, 450); setTimeout(() => updateHandover.cleanUp().catch(e => logLine('not cleaned up after the update', e.message)), 8000);
 }
-const pracujace = () => [...projekty.keys()].map(wiersz).filter(p => p.faza === 'praca');
-let aktualizuje = false, oddany = false;
-/** Tylko pierwsze narysowanie okna wraca na miejsce. Ponowne wczytanie widoku ma być zwyczajne. */
-const oddajPowrot = () => { const p = oddany ? null : powrot; oddany = true; return p; };
-/** Najpierw zapis i okno zastępcze, potem zwykłe zamknięcie i instalator. Gdy zespół pracuje, nic nie robi: okno poczeka i zapyta drugi raz. */
-async function aktualizuj(d) {
-  if (aktualizuje) return 'trwa'; if (!zainstaluj || !nowaWersja) return 'brak'; if (pracujace().length) return 'praca'; aktualizuje = true;
-  const maks = okno.isMaximized(), pelny = okno.isFullScreen(), miejsce = okno.getNormalBounds(), szkice = Array.isArray(d?.szkice) ? d.szkice : [], aktywny = d?.aktywny ?? null;
+const workingProjects = () => [...projects.keys()].map(row).filter(p => p.phase === 'work');
+let updating = false, taken = false;
+/** Only the first painting of the window returns to its place. Reloading the view is ordinary. */
+const takeRestored = () => { const p = taken ? null : restored; taken = true; return p; };
+/** First the save and the stand-in window, then a normal close and the installer. While the team is working it does nothing: the window waits and asks again. */
+async function installUpdate(d) {
+  if (updating) return 'running'; if (!install || !newVersion) return 'missing'; if (workingProjects().length) return 'work'; updating = true;
+  const maximized = win.isMaximized(), full = win.isFullScreen(), bounds = win.getNormalBounds(), drafts = Array.isArray(d?.drafts) ? d.drafts : [], active = d?.active ?? null;
   try {
-    przesiadka.zapamietaj({ z: app.getVersion(), na: nowaWersja, miejsce, maks, pelny, aktywny, szkice });
-    const zastepcze = !UKRYTE && await przesiadka.otworz({ miejsce, maks, pelny, rozmiar: ustawienia.rozmiar, motyw: nativeTheme.themeSource, tlo: EKRAN(), belka: BELKA(), dziennik: path.join(KORZEN, 'dziennik.log'), dlaOkna: { na: nowaWersja, jezyk: oJezyku(), modele: modele.lista(), agenci: agenci.dlaOkna(), ustawienia: { animacje: ustawienia.animacje } } });
-    if (pracujace().length || !okno || okno.isDestroyed()) { if (zastepcze) przesiadka.zamknij(); przesiadka.zapomnij(); return 'praca'; }
-    zainstaluj.teraz = true; okno.close(); if (okno && !zamykanie) { zainstaluj.teraz = false; przesiadka.zamknij(); przesiadka.zapomnij(); return 'praca'; }
-    return 'trwa';
-  } catch (e) { dziennik('aktualizacja nie ruszyła', e.message); przesiadka.zamknij(); return 'blad'; } finally { aktualizuje = false; }
+    updateHandover.memorize({ fromVersion: app.getVersion(), toVersion: newVersion, bounds, maximized, full, active, drafts });
+    const standIn = !HIDDEN && await updateHandover.open({ bounds, maximized, full, size: settings.size, theme: nativeTheme.themeSource, background: SCREEN(), titleBar: TITLE_BAR(), log: path.join(ROOT, 'dziennik.log'), forWindow: { toVersion: newVersion, language: languageInfo(), models: models.list(), agents: agents.forWindow(), settings: { animations: settings.animations } } });
+    if (workingProjects().length || !win || win.isDestroyed()) { if (standIn) updateHandover.close(); updateHandover.forget(); return 'work'; }
+    install.now = true; win.close(); if (win && !closing) { install.now = false; updateHandover.close(); updateHandover.forget(); return 'work'; }
+    return 'running';
+  } catch (e) { logLine('update did not start', e.message); updateHandover.close(); return 'error'; } finally { updating = false; }
 }
 
-// Drugie uruchomienie pokazuje już otwarte okno.
-if (!UKRYTE && !app.requestSingleInstanceLock()) app.exit(0);
-app.on('second-instance', () => { if (okno?.isMinimized()) okno.restore(); okno?.focus(); });
+// Starting the app a second time shows the window that is already open.
+if (!HIDDEN && !app.requestSingleInstanceLock()) app.exit(0);
+app.on('second-instance', () => { if (win?.isMinimized()) win.restore(); win?.focus(); });
 
 app.whenReady().then(() => {
-  for (const d of magazyn.wczytaj()) try { dodajProjekt(d.id, '', d); } catch (e) { projekty.delete(d.id); dziennik('nie odtworzono', d.id, e.message); }
-  for (const id of projekty.keys()) planujWznowienie(id);
-  setTimeout(sprawdzRutyny, 3000).unref(); setInterval(sprawdzRutyny, 20000).unref();
-  obsluz(session.defaultSession);
+  for (const d of storage.load()) try { addProject(d.id, '', d); } catch (e) { projects.delete(d.id); logLine('not loaded', d.id, e.message); }
+  for (const id of projects.keys()) scheduleResume(id);
+  setTimeout(checkRoutines, 3000).unref(); setInterval(checkRoutines, 20000).unref();
+  serve(session.defaultSession);
   session.defaultSession.setPermissionRequestHandler((_w, _p, ok) => ok(false));
-  okno = new BrowserWindow({
-    width: 1360, height: 860, ...(poAktualizacji && naEkranie(powrot.miejsce)), minWidth: 900, minHeight: 580, show: !UKRYTE && !poAktualizacji, title: 'OpenBlips', backgroundColor: TLO_OKNA(),
-    titleBarStyle: 'hidden', titleBarOverlay: BELKA(),
-    webPreferences: { preload: path.join(TU, 'window', 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: !UKRYTE },
+  win = new BrowserWindow({
+    width: 1360, height: 860, ...(afterUpdate && onScreen(restored.bounds)), minWidth: 900, minHeight: 580, show: !HIDDEN && !afterUpdate, title: 'OpenBlips', backgroundColor: WINDOW_BACKDROP(),
+    titleBarStyle: 'hidden', titleBarOverlay: TITLE_BAR(),
+    webPreferences: { preload: path.join(HERE, 'window', 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: !HIDDEN },
   });
-  if (poAktualizacji && naEkranie(powrot.miejsce)) ustawMiejsce(okno, powrot.miejsce);
-  okno.webContents.on('did-finish-load', powieksz); if (poAktualizacji) setTimeout(pokaz, 10000); else setTimeout(() => przesiadka.sprzatnij().catch(() => {}), 20000).unref();
-  okno.on('focus', () => okno.flashFrame(false));
-  okno.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  okno.webContents.on('will-navigate', e => { if (e.url !== okno.webContents.getURL()) e.preventDefault(); });     // wolno tylko wczytać to samo okno jeszcze raz
-  okno.on('close', e => {
-    const pracuja = pracujace();
-    if (pracuja.length && !UKRYTE && dialog.showMessageBoxSync(okno, { type: 'question', title: 'OpenBlips', message: pracuja.length === 1 ? T().jeszczePracuje(pracuja[0].nazwa) : T().jeszczePracuja(pracuja.length), detail: T().poZamknieciu, buttons: [T().zamknijO, T().zostaje], defaultId: 1, cancelId: 1, noLink: true })) return e.preventDefault();
-    // Zapis musi pokazywać pracę w toku, dopiero potem zatrzymujemy agentów.
-    for (const p of pracuja) magazyn.zapisz(p.id, () => projekty.get(p.id).zespol.zapis());
-    magazyn.wszystko(); zamykanie = true; czuwaj();
-    for (const { zespol, przegladarka } of projekty.values()) { zespol.stop(); przegladarka.zamknij(); }
+  if (afterUpdate && onScreen(restored.bounds)) setBoundsExactly(win, restored.bounds);
+  win.webContents.on('did-finish-load', zoom); if (afterUpdate) setTimeout(show, 10000); else setTimeout(() => updateHandover.cleanUp().catch(() => {}), 20000).unref();
+  win.on('focus', () => win.flashFrame(false));
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', e => { if (e.url !== win.webContents.getURL()) e.preventDefault(); });     // only loading the same window again is allowed
+  win.on('close', e => {
+    const workingIds = workingProjects();
+    if (workingIds.length && !HIDDEN && dialog.showMessageBoxSync(win, { type: 'question', title: 'OpenBlips', message: workingIds.length === 1 ? T().stillWorking(workingIds[0].name) : T().stillWorkingMany(workingIds.length), detail: T().afterClosing, buttons: [T().closeApp, T().stay], defaultId: 1, cancelId: 1, noLink: true })) return e.preventDefault();
+    // The save must show work in progress; only then are the agents stopped.
+    for (const p of workingIds) storage.save(p.id, () => projects.get(p.id).team.snapshot());
+    storage.flush(); closing = true; keepAwake();
+    for (const { team, browser } of projects.values()) { team.stop(); browser.close(); }
   });
-  nativeTheme.on('updated', () => { if (okno && !okno.isDestroyed()) { okno.setTitleBarOverlay(BELKA()); okno.setBackgroundColor(TLO_OKNA()); } });
-  okno.on('closed', () => { okno = null; if (!zainstaluj?.teraz) return app.quit();
-    zainstaluj(); setTimeout(() => { dziennik('instalator nie ruszył, otwieram aplikację z powrotem'); app.relaunch(); app.exit(0); }, 15000);     // gdy się uda, tego programu już wtedy nie ma
+  nativeTheme.on('updated', () => { if (win && !win.isDestroyed()) { win.setTitleBarOverlay(TITLE_BAR()); win.setBackgroundColor(WINDOW_BACKDROP()); } });
+  win.on('closed', () => { win = null; if (!install?.now) return app.quit();
+    install(); setTimeout(() => { logLine('the installer did not start, opening the app again'); app.relaunch(); app.exit(0); }, 15000);     // if it works, this program no longer exists by then
   });
-  okno.loadFile(path.join(TU, 'window', 'dist', 'index.html'), UKRYTE ? { query: { spokoj: '1' } } : undefined);     // w testach bez animacji
+  win.loadFile(path.join(HERE, 'window', 'dist', 'index.html'), HIDDEN ? { query: { still: '1' } } : undefined);     // no animations in tests
 
-  pilnujAktualizacji({ log: dziennik, gotowa: n => { nowaWersja = n; okno?.webContents.send('zdarzenie', 'aktualizacja', n, null); } }).then(f => { zainstaluj = f; }).catch(e => dziennik('aktualizacje nie działają', e.message));
+  watchUpdates({ log: logLine, ready: n => { newVersion = n; win?.webContents.send('event', 'update', n, null); } }).then(f => { install = f; }).catch(e => logLine('updates do not work', e.message));
 
-  const dlaOkna = () => Object.fromEntries(['wyglad', 'rozmiar', 'animacje', 'wysylanie', 'powiadomienia', 'dzwiek', 'zapasowy', 'powitane', 'tryb', 'limit', 'modelZespolu', 'szeroko', 'zegar', 'oMnie', 'dostep', 'internet', 'pytania', 'poprawki', 'startSam', 'pamietaj', 'nieUsypiaj', 'wznowSam', 'autostart'].map(k => [k, ustawienia[k]]));
-  const z = id => (wTrakcieUsuwania.has(String(id)) ? null : projekty.get(String(id))), tresc = t => String(t).trim().slice(0, 4000);
-  const obsluga = {
-    start: async () => { const c = await sprawdzClaude(); if (c.ok) odswiezModele(); return { claude: c, modele: modele.lista(), agenci: agenci.dlaOkna(), skille: umiejetnosci.lista(), jezyk: oJezyku(), ustawienia: dlaOkna(), wersja: app.getVersion(), projekty: [...projekty.keys()].map(wiersz), nowaWersja, folder: PROJEKTY, powrot: oddajPowrot() && { z: powrot.z, swieze: powrot.swieze, udana: powrot.udana, aktywny: powrot.aktywny ?? null, szkice: powrot.szkice ?? [] } }; },
-    narysowane: pokaz,
-    claude: async () => { const c = await sprawdzClaude(); if (c.ok && !modele.znane()) odswiezModele(); return c; }, zainstalujClaude,
-    ustaw: (k, v) => ustaw(String(k), v),
-    // Każda zmiana zespołu zwraca całą listę agentów, więc okno nigdy nie zgaduje, co się zapisało.
-    tryb: t => { if (Object.hasOwn(TRYBY, t)) agenci.tryb(t); return { tryb: ustawienia.tryb, modelZespolu: ustawienia.modelZespolu, agenci: agenci.dlaOkna() }; },
-    modelZespolu: m => { agenci.model(m === null ? null : String(m)); return { modelZespolu: ustawienia.modelZespolu, agenci: agenci.dlaOkna() }; },
-    instrukcja: (k, id) => agenci.instrukcja(String(k), z(id)?.zespol.stan.zmiany),
-    zmienAgenta: (k, z) => { agenci.zmien(String(k), z); return agenci.dlaOkna(); },
-    dodajAgenta: d => { const k = agenci.dodaj(d); return { k, agenci: agenci.dlaOkna() }; },
-    zapomnij: (k, nid) => { agenci.zapomnij(String(k), String(nid)); return agenci.dlaOkna(); },
-    zapamietaj: (k, n) => { agenci.zapamietaj(String(k), n?.tekst, n?.skad); return agenci.dlaOkna(); },
-    usunAgenta: k => { agenci.usun(String(k)); return agenci.dlaOkna(); },
-    cofnijAgenta: k => { agenci.cofnij(String(k)); return agenci.dlaOkna(); },
-    przywrocAgenta: k => { agenci.przywroc(String(k)); return agenci.dlaOkna(); },
-    /** Własny skill: użytkownik pokazuje folder, aplikacja go kopiuje i włącza agentowi, z którego ekranu przyszedł. */
-    dodajSkill: async k => {
-      const { canceled, filePaths } = await dialog.showOpenDialog(okno, { title: T().dodajSkill, properties: ['openDirectory'] }); if (canceled || !filePaths[0]) return null;
-      const w = umiejetnosci.dodaj(filePaths[0]), r = agenci.role()[String(k)]; if (w.id && r) agenci.zmien(String(k), { umiejetnosci: [...r.umiejetnosci, w.id] });
-      return { ...w, skille: umiejetnosci.lista(), agenci: agenci.dlaOkna() };
+  const forWindow = () => Object.fromEntries(['look', 'size', 'animations', 'sending', 'notifications', 'sound', 'backupModel', 'welcomed', 'mode', 'limit', 'teamModel', 'wideView', 'clock', 'aboutMe', 'access', 'internet', 'questions', 'fixRounds', 'autoStart', 'remember', 'stayAwake', 'autoResume', 'openWithWindows'].map(k => [k, settings[k]]));
+  const z = id => (beingDeleted.has(String(id)) ? null : projects.get(String(id))), content = t => String(t).trim().slice(0, 4000);
+  const handlers = {
+    start: async () => { const c = await checkClaude(); if (c.ok) refreshModels(); return { claude: c, models: models.list(), agents: agents.forWindow(), skills: skillLibrary.list(), language: languageInfo(), settings: forWindow(), version: app.getVersion(), projects: [...projects.keys()].map(row), newVersion, folder: PROJECTS, restored: takeRestored() && { fromVersion: restored.fromVersion, fresh: restored.fresh, succeeded: restored.succeeded, active: restored.active ?? null, drafts: restored.drafts ?? [] } }; },
+    painted: show,
+    claude: async () => { const c = await checkClaude(); if (c.ok && !models.known()) refreshModels(); return c; }, installClaude,
+    set: (k, v) => set(String(k), v),
+    // Every change of the team returns the whole list of agents, so the window never guesses what was saved.
+    mode: t => { if (Object.hasOwn(MODES, t)) agents.mode(t); return { mode: settings.mode, teamModel: settings.teamModel, agents: agents.forWindow() }; },
+    teamModel: m => { agents.model(m === null ? null : String(m)); return { teamModel: settings.teamModel, agents: agents.forWindow() }; },
+    instructions: (k, id) => agents.instructions(String(k), z(id)?.team.state.changes),
+    changeAgent: (k, z) => { agents.change(String(k), z); return agents.forWindow(); },
+    addAgent: d => { const k = agents.add(d); return { k, agents: agents.forWindow() }; },
+    forget: (k, noteId) => { agents.forget(String(k), String(noteId)); return agents.forWindow(); },
+    memorize: (k, n) => { agents.memorize(String(k), n?.text, n?.origin); return agents.forWindow(); },
+    deleteAgent: k => { agents.remove(String(k)); return agents.forWindow(); },
+    restoreDeletedAgent: k => { agents.undo(String(k)); return agents.forWindow(); },
+    resetAgent: k => { agents.restoreItem(String(k)); return agents.forWindow(); },
+    /** A custom skill: the user points to a folder, the app copies it and turns it on for the agent whose screen asked for it. */
+    addSkill: async k => {
+      const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: T().addSkill, properties: ['openDirectory'] }); if (canceled || !filePaths[0]) return null;
+      const w = skillLibrary.add(filePaths[0]), r = agents.roles()[String(k)]; if (w.id && r) agents.change(String(k), { skillIds: [...r.skillIds, w.id] });
+      return { ...w, skills: skillLibrary.list(), agents: agents.forWindow() };
     },
-    usunSkill: id => { umiejetnosci.usun(String(id)); return { skille: umiejetnosci.lista(), agenci: agenci.dlaOkna() }; },
-    trescSkilla: id => umiejetnosci.tekst(String(id)),
-    /** Agenci z poprawkami jednego projektu. Dla projektu, którego jeszcze nie ma, okno podaje same poprawki. */
-    agenciProjektu: (id, zmiany) => (z(id) ? agenciProjektu(String(id)) : agenci.dlaOkna(agenci.oczyscProjekt(zmiany))),
-    /** Zmienia agenta („*”: cały zespół) tylko w tym projekcie. Null w polu albo w całej zmianie wraca do ustawień. */
-    zmienWProjekcie: (id, k, zmiana) => {
-      const p = z(id); if (!p) return null; const stare = p.zespol.stan.zmiany ?? {}, n = { ...stare }; k = String(k);
-      if (zmiana === null) delete n[k]; else n[k] = Object.fromEntries(Object.entries({ ...n[k], ...zmiana }).filter(([, v]) => v !== null));
-      p.zespol.ustawZmiany(agenci.oczyscProjekt(n)); return agenciProjektu(String(id));
+    deleteSkill: id => { skillLibrary.remove(String(id)); return { skills: skillLibrary.list(), agents: agents.forWindow() }; },
+    skillContent: id => skillLibrary.text(String(id)),
+    /** Agents with the overrides of one project. For a project that does not exist yet the window passes the overrides themselves. */
+    agentsOfProject: (id, changes) => (z(id) ? agentsOfProject(String(id)) : agents.forWindow(agents.cleanProject(changes))),
+    /** Changes an agent ("*": the whole team) only in this project. Null in a field or as the whole change goes back to the settings. */
+    changeInProject: (id, k, change) => {
+      const p = z(id); if (!p) return null; const old = p.team.state.changes ?? {}, n = { ...old }; k = String(k);
+      if (change === null) delete n[k]; else n[k] = Object.fromEntries(Object.entries({ ...n[k], ...change }).filter(([, v]) => v !== null));
+      p.team.setChanges(agents.cleanProject(n)); return agentsOfProject(String(id));
     },
-    zapiszKopie: async () => {
-      const { canceled, filePath } = await dialog.showSaveDialog(okno, { defaultPath: path.join(app.getPath('documents'), `OpenBlips ${new Date().toLocaleDateString('sv-SE')}.json`), filters: [{ name: 'OpenBlips', extensions: ['json'] }] }); if (canceled || !filePath) return null;
-      try { fs.writeFileSync(filePath, JSON.stringify(zbierz(ustawienia, umiejetnosci, DO_KOPII, app.getVersion()), null, 1)); return true; } catch (e) { dziennik('nie zapisano kopii ustawień', e.message); return false; }
+    saveBackup: async () => {
+      const { canceled, filePath } = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), `OpenBlips ${new Date().toLocaleDateString('sv-SE')}.json`), filters: [{ name: 'OpenBlips', extensions: ['json'] }] }); if (canceled || !filePath) return null;
+      try { fs.writeFileSync(filePath, JSON.stringify(gather(settings, skillLibrary, IN_BACKUP, app.getVersion()), null, 1)); return true; } catch (e) { logLine('settings backup not saved', e.message); return false; }
     },
-    wczytajKopie: async () => {
-      const { canceled, filePaths } = await dialog.showOpenDialog(okno, { properties: ['openFile'], filters: [{ name: 'OpenBlips', extensions: ['json'] }] }); if (canceled || !filePaths[0]) return null;
-      try { if (fs.statSync(filePaths[0]).size > 3e8) return false; const w = przyjmij(JSON.parse(fs.readFileSync(filePaths[0], 'utf8')), agenci, umiejetnosci); if (!w.ok) return false; for (const k of DO_KOPII) if (k === 'jezyk') zmienJezyk(w.ustawienia.jezyk); else if (Object.hasOwn(w.ustawienia, k)) ustaw(k, w.ustawienia[k]); return { jezyk: oJezyku(), ustawienia: dlaOkna(), agenci: agenci.dlaOkna(), skille: umiejetnosci.lista() }; } catch (e) { dziennik('nie wczytano kopii ustawień', e.message); return false; }
+    loadBackup: async () => {
+      const { canceled, filePaths } = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'OpenBlips', extensions: ['json'] }] }); if (canceled || !filePaths[0]) return null;
+      try { if (fs.statSync(filePaths[0]).size > 3e8) return false; const w = accept(JSON.parse(fs.readFileSync(filePaths[0], 'utf8')), agents, skillLibrary); if (!w.ok) return false; for (const k of IN_BACKUP) if (k === 'language') changeLanguage(w.settings.language); else if (Object.hasOwn(w.settings, k)) set(k, w.settings[k]); return { language: languageInfo(), settings: forWindow(), agents: agents.forWindow(), skills: skillLibrary.list() }; } catch (e) { logLine('settings backup not loaded', e.message); return false; }
     },
-    zapiszRozmowe: async id => {
-      const p = z(id); if (!p) return null; const nazwa = wiersz(String(id)).nazwa, role = agenci.role(p.zespol.stan.zmiany), { canceled, filePath } = await dialog.showSaveDialog(okno, { defaultPath: path.join(app.getPath('documents'), `${nazwa.replace(/[<>:"/\\|?*\x00-\x1f]+/g, ' ').trim() || id}.md`), filters: [{ name: 'Markdown', extensions: ['md'] }] }); if (canceled || !filePath) return null;
-      try { fs.writeFileSync(filePath, rozmowa({ nazwa, wpisy: p.zespol.wpisy }, k => role[k]?.wlasnaNazwa ?? T().role[k]?.nazwa ?? T().dawnyAgent, T(), oJezyku().lokal)); shell.showItemInFolder(filePath); return true; } catch (e) { dziennik('nie zapisano rozmowy', e.message); return false; }
+    saveConversation: async id => {
+      const p = z(id); if (!p) return null; const name = row(String(id)).name, roles = agents.roles(p.team.state.changes), { canceled, filePath } = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), `${name.replace(/[<>:"/\\|?*\x00-\x1f]+/g, ' ').trim() || id}.md`), filters: [{ name: 'Markdown', extensions: ['md'] }] }); if (canceled || !filePath) return null;
+      try { fs.writeFileSync(filePath, conversation({ name, entries: p.team.entries }, k => roles[k]?.customName ?? T().roles[k]?.name ?? T().formerAgent, T(), languageInfo().locale)); shell.showItemInFolder(filePath); return true; } catch (e) { logLine('conversation not saved', e.message); return false; }
     },
-    sklad: (id, lista) => z(id)?.zespol.zmienSklad(Array.isArray(lista) ? lista.map(String) : []) ?? false,
-    sprawdzAktualizacje: async () => (nowaWersja ? 'gotowa' : zainstaluj ? zainstaluj.sprawdz() : 'wylaczone'),
-    folderProjektow: () => shell.openPath(PROJEKTY),
-    strona: n => { const u = { claude: 'https://claude.com/claude-code', github: 'https://github.com/xsyntero/openblips', nowosci: 'https://github.com/xsyntero/openblips/releases', plany: 'https://claude.com/pricing' }[n]; if (u) shell.openExternal(u); },
-    utworz: (t, zmiany) => nowyProjekt(tresc(t) || T().nowyProjekt, zmiany),
-    otworz: id => { const p = z(id); return p ? { stan: p.zespol.stan, wpisy: p.zespol.wpisy, mysli: p.zespol.mysli, agenci: agenciProjektu(String(id)) } : null; },
-    napisz: async (id, t, d) => {
-      if (z(id)) await zapiszStary(String(id)); const p = z(id); if (!p) return; const zdjecia = zapiszZdjecia(p.zespol.folder, d?.zdjecia), pliki = zapiszPliki(p.zespol.folder, d?.pliki), cel = typeof d?.cel?.opis === 'string' ? { nazwa: String(d.cel.nazwa).slice(0, 40), opis: d.cel.opis.slice(0, 500) } : null;
-      if (tresc(t) || zdjecia.length || pliki.length) p.zespol.napisz(tresc(t), { zdjecia, pliki, cel, czat: typeof d?.czat === 'string' ? d.czat.slice(0, 40) : null });
+    lineup: (id, list) => z(id)?.team.changeLineup(Array.isArray(list) ? list.map(String) : []) ?? false,
+    checkForUpdates: async () => (newVersion ? 'ready' : install ? install.check() : 'off'),
+    projectsFolder: () => shell.openPath(PROJECTS),
+    page: n => { const u = { claude: 'https://claude.com/claude-code', github: 'https://github.com/xsyntero/openblips', releases: 'https://github.com/xsyntero/openblips/releases', plans: 'https://claude.com/pricing' }[n]; if (u) shell.openExternal(u); },
+    create: (t, changes) => newProject(content(t) || T().newProject, changes),
+    open: id => { const p = z(id); return p ? { state: p.team.state, entries: p.team.entries, thinking: p.team.thinking, agents: agentsOfProject(String(id)) } : null; },
+    sendMessage: async (id, t, d) => {
+      if (z(id)) await saveOldProject(String(id)); const p = z(id); if (!p) return; const photos = savePhotos(p.team.folder, d?.photos), files = saveFiles(p.team.folder, d?.files), target = typeof d?.target?.description === 'string' ? { name: String(d.target.name).slice(0, 40), description: d.target.description.slice(0, 500) } : null;
+      if (content(t) || photos.length || files.length) p.team.sendMessage(content(t), { photos, files, target, chat: typeof d?.chat === 'string' ? d.chat.slice(0, 40) : null });
     },
-    wskaz: id => (z(id) ? wskaz(okno, z(id).adres) : null), nieWskazuj: id => { if (z(id)) przerwijWskazywanie(okno, z(id).adres); },
-    wersja: (id, nr) => wrocDoWersji(String(id), String(nr)),
+    pick: id => (z(id) ? pick(win, z(id).address) : null), stopPicking: id => { if (z(id)) cancelPicking(win, z(id).address); },
+    version: (id, nr) => returnToVersion(String(id), String(nr)),
     zip: id => (z(id) ? zip(String(id)) : null),
-    odpowiedz: (id, w, odp) => z(id)?.zespol.odpowiedz(String(w), odp) ?? false,
-    stop: id => { z(id)?.zespol.stop(); },
-    wznow: id => { z(id)?.zespol.wznow(); },
-    otworzFolder, spoznione: () => JSON.parse(spoznione),
-    ustawRutyne: (id, r) => !!z(id)?.zespol.ustawRutyne(r) && (sprawdzRutyny(), true),
-    usunRutyne: (id, r) => { z(id)?.zespol.usunRutyne(String(r)); sprawdzRutyny(); },
-    uruchomRutyne: (id, r, t) => { z(id)?.zespol.uruchomRutyne(String(r), Number(t) || Date.now()); sprawdzRutyny(); },
-    pominRutyne: (id, r, t) => { z(id)?.zespol.pominRutyne(String(r), Number(t) || Date.now()); sprawdzRutyny(); },
-    przypnij: (id, tak) => { z(id)?.zespol.pokaz({ przypiety: tak === true }); },
-    szukaj: q => Object.fromEntries([...projekty].map(([id, p]) => [id, fragment(p.zespol.wpisy, String(q).slice(0, 80))]).filter(([, f]) => f)),
-    nazwij: (id, n) => { n = String(n).replace(/\s+/g, ' ').trim().slice(0, 60); if (n) z(id)?.zespol.nazwij(n); },
-    usun: id => usunProjekt(String(id)),
-    cofnij: n => cofnijUsuniecie(String(n)),
-    archiwum: () => archiwum.lista(),
-    podglad: id => { const p = z(id); return p && fs.existsSync(path.join(p.zespol.folder, 'index.html')) ? p.adres : null; },
-    wPrzegladarce: id => z(id) && shell.openPath(path.join(z(id).zespol.folder, 'index.html')),
-    aktualizuj,
-    jezyk: zmienJezyk,
-    zaloguj,
-    folder: id => z(id) && shell.openPath(z(id).zespol.folder),
-    plikiProjektu: id => (z(id) ? { adres: z(id).adres, pliki: plikiProjektu(z(id).zespol.folder) } : null),
-    pokazPlik: (id, s) => { const p = z(id), cel = p && path.join(p.zespol.folder, String(s)); if (cel && wFolderze(p.zespol.folder, cel) && fs.existsSync(cel)) shell.showItemInFolder(cel); },
+    answer: (id, w, answer) => z(id)?.team.answer(String(w), answer) ?? false,
+    stop: id => { z(id)?.team.stop(); },
+    resume: id => { z(id)?.team.resume(); },
+    openFolder, lateRoutines: () => JSON.parse(lateRoutines),
+    setRoutine: (id, r) => !!z(id)?.team.setRoutine(r) && (checkRoutines(), true),
+    deleteRoutine: (id, r) => { z(id)?.team.deleteRoutine(String(r)); checkRoutines(); },
+    runRoutine: (id, r, t) => { z(id)?.team.runRoutine(String(r), Number(t) || Date.now()); checkRoutines(); },
+    skipRoutine: (id, r, t) => { z(id)?.team.skipRoutine(String(r), Number(t) || Date.now()); checkRoutines(); },
+    pin: (id, yes) => { z(id)?.team.show({ pinned: yes === true }); },
+    search: q => Object.fromEntries([...projects].map(([id, p]) => [id, fragment(p.team.entries, String(q).slice(0, 80))]).filter(([, f]) => f)),
+    rename: (id, n) => { n = String(n).replace(/\s+/g, ' ').trim().slice(0, 60); if (n) z(id)?.team.rename(n); },
+    remove: id => deleteProject(String(id)),
+    undo: n => undoDelete(String(n)),
+    archive: () => archive.list(),
+    preview: id => { const p = z(id); return p && fs.existsSync(path.join(p.team.folder, 'index.html')) ? p.address : null; },
+    openInBrowser: id => z(id) && shell.openPath(path.join(z(id).team.folder, 'index.html')),
+    installUpdate,
+    language: changeLanguage,
+    signInNow,
+    folder: id => z(id) && shell.openPath(z(id).team.folder),
+    projectFiles: id => (z(id) ? { address: z(id).address, files: projectFiles(z(id).team.folder) } : null),
+    showFile: (id, s) => { const p = z(id), target = p && path.join(p.team.folder, String(s)); if (target && isInside(p.team.folder, target) && fs.existsSync(target)) shell.showItemInFolder(target); },
   };
-  for (const [n, fn] of Object.entries(obsluga)) ipcMain.handle(n, (e, ...a) => { if (e.senderFrame !== okno?.webContents.mainFrame) throw new Error('Niedozwolone.'); return fn(...a); });
+  for (const [n, fn] of Object.entries(handlers)) ipcMain.handle(n, (e, ...a) => { if (e.senderFrame !== win?.webContents.mainFrame) throw new Error('Not allowed.'); return fn(...a); });
 });

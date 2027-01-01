@@ -1,7 +1,7 @@
-// Składa src/assets z rozpakowanych paczek npm (npm pack <paczka>, potem tar -xf): node scripts/collect-assets.mjs <folder z paczkami>
+// Builds src/assets from unpacked npm packages (npm pack <package>, then tar -xf): node scripts/collect-assets.mjs <folder with packages>
 import fs from 'node:fs'; import path from 'node:path';
-const z = process.argv[2], cel = path.join(import.meta.dirname, '../src/assets'), paczka = p => path.join(z, fs.readdirSync(z).find(d => new RegExp(`^${p}-\\d[\\d.]*$`).test(d)), 'package'), wersja = p => JSON.parse(fs.readFileSync(path.join(paczka(p), 'package.json'), 'utf8')).version;
-const CZCIONKI = {
+const z = process.argv[2], target = path.join(import.meta.dirname, '../src/assets'), packagePath = p => path.join(z, fs.readdirSync(z).find(d => new RegExp(`^${p}-\\d[\\d.]*$`).test(d)), 'package'), version = p => JSON.parse(fs.readFileSync(path.join(packagePath(p), 'package.json'), 'utf8')).version;
+const FONT_LIST = {
   "figtree": "neutral, friendly, for longer texts",
   "hanken-grotesk": "neutral, calm, for dashboards and companies",
   "onest": "modern, soft, for apps",
@@ -18,18 +18,18 @@ const CZCIONKI = {
   "lora": "calm serif for reading",
   "caveat": "handwriting, for short notes",
 };
-const spis = {}; fs.mkdirSync(path.join(cel, 'fonts'), { recursive: true });
-for (const [slug, opis] of Object.entries(CZCIONKI)) {
-  const p = paczka(`fontsource-variable-${slug}`), css = fs.readFileSync(path.join(p, 'wght.css'), 'utf8'), blok = pod => css.split('@font-face').find(b => b.includes(`${slug}-${pod}-wght-normal.woff2`));
-  const wez = (b, k) => b.match(new RegExp(`${k}:\\s*([^;]+);`))[1].trim();
-  spis[slug] = { nazwa: wez(blok('latin'), 'font-family').replace(/['"]|\sVariable/g, ''), opis, wagi: wez(blok('latin'), 'font-weight'), latin: wez(blok('latin'), 'unicode-range'), ext: wez(blok('latin-ext'), 'unicode-range') };
-  for (const pod of ['latin', 'latin-ext']) fs.copyFileSync(path.join(p, 'files', `${slug}-${pod}-wght-normal.woff2`), path.join(cel, 'fonts', `${slug}-${pod}.woff2`));
-  fs.copyFileSync(path.join(p, 'LICENSE'), path.join(cel, 'fonts', `${slug}-LICENSE.txt`));
+const index = {}; fs.mkdirSync(path.join(target, 'fonts'), { recursive: true });
+for (const [slug, describe] of Object.entries(FONT_LIST)) {
+  const p = packagePath(`fontsource-variable-${slug}`), css = fs.readFileSync(path.join(p, 'wght.css'), 'utf8'), block = under => css.split('@font-face').find(b => b.includes(`${slug}-${under}-wght-normal.woff2`));
+  const take = (b, k) => b.match(new RegExp(`${k}:\\s*([^;]+);`))[1].trim();
+  index[slug] = { name: take(block('latin'), 'font-family').replace(/['"]|\sVariable/g, ''), description: describe, weights: take(block('latin'), 'font-weight'), latin: take(block('latin'), 'unicode-range'), ext: take(block('latin-ext'), 'unicode-range') };
+  for (const under of ['latin', 'latin-ext']) fs.copyFileSync(path.join(p, 'files', `${slug}-${under}-wght-normal.woff2`), path.join(target, 'fonts', `${slug}-${under}.woff2`));
+  fs.copyFileSync(path.join(p, 'LICENSE'), path.join(target, 'fonts', `${slug}-LICENSE.txt`));
 }
-fs.writeFileSync(path.join(cel, 'fonts', 'index.json'), JSON.stringify(spis, null, 1));
-const l = paczka('lucide-static'), wezly = JSON.parse(fs.readFileSync(path.join(l, 'icon-nodes.json'), 'utf8')), tagi = JSON.parse(fs.readFileSync(path.join(l, 'tags.json'), 'utf8'));
+fs.writeFileSync(path.join(target, 'fonts', 'index.json'), JSON.stringify(index, null, 1));
+const l = packagePath('lucide-static'), nodes = JSON.parse(fs.readFileSync(path.join(l, 'icon-nodes.json'), 'utf8')), tags = JSON.parse(fs.readFileSync(path.join(l, 'tags.json'), 'utf8'));
 const svg = w => w.map(([t, a]) => `<${t} ${Object.entries(a).filter(([k]) => k !== 'key').map(([k, v]) => `${k}="${v}"`).join(' ')}/>`).join('');
-fs.writeFileSync(path.join(cel, 'icons.json'), JSON.stringify(Object.fromEntries(Object.entries(wezly).map(([n, w]) => [n, [svg(w), (tagi[n] ?? []).join(' ')]]))));
-fs.copyFileSync(path.join(l, 'LICENSE'), path.join(cel, 'icons-LICENSE.txt'));
-const a = paczka('axe-core'); fs.copyFileSync(path.join(a, 'axe.min.js'), path.join(cel, 'axe.min.js')); fs.copyFileSync(path.join(a, 'LICENSE'), path.join(cel, 'axe-LICENSE.txt'));
-console.log(Object.keys(spis).length, 'czcionek,', Object.keys(wezly).length, 'ikon, axe', wersja('axe-core'), 'lucide', wersja('lucide-static'));
+fs.writeFileSync(path.join(target, 'icons.json'), JSON.stringify(Object.fromEntries(Object.entries(nodes).map(([n, w]) => [n, [svg(w), (tags[n] ?? []).join(' ')]]))));
+fs.copyFileSync(path.join(l, 'LICENSE'), path.join(target, 'icons-LICENSE.txt'));
+const a = packagePath('axe-core'); fs.copyFileSync(path.join(a, 'axe.min.js'), path.join(target, 'axe.min.js')); fs.copyFileSync(path.join(a, 'LICENSE'), path.join(target, 'axe-LICENSE.txt'));
+console.log(Object.keys(index).length, 'fonts,', Object.keys(nodes).length, 'icons, axe', version('axe-core'), 'lucide', version('lucide-static'));

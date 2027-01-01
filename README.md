@@ -236,7 +236,7 @@ The first start downloads Electron. `npm run build` builds the window, and `npm 
 | [`test/`](test) | Tests. Some run on their own, such as `node test/versions.mjs`. Others drive the real window, and a few use your Claude limit. |
 | [`scripts/`](scripts) | Release script and asset collector |
 
-It's an Electron app built on the [Claude Agent SDK](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk), and it runs the Claude Code installed on your computer. Files and folders have English names, and the agents' instructions are in English. Comments and names inside the code are still in Polish.
+It's an Electron app built on the [Claude Agent SDK](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk), and it runs the Claude Code installed on your computer. The code, its comments and the agents' instructions are in English. A few names on disk, such as the `rozmowy` folder, stay Polish so that projects made with older versions still open.
 
 ## Report a problem or suggest something
 

@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
   "appId": "app.openblips.desktop",
   "productName": "OpenBlips",
-  "directories": { "output": "wydanie", "buildResources": "build" },
+  "directories": { "output": "release", "buildResources": "build" },
   "files": ["src/**/*", "package.json", "!node_modules/**/*.{d.ts,d.mts,d.cts,map,md}", "!node_modules/@anthropic-ai/sdk/src/**", "!node_modules/zod/src/**", "!src/window/dist/licenses.txt", "node_modules/**/{LICENSE,license,LICENCE,licence,NOTICE,notice}*", "!node_modules/@anthropic-ai/claude-agent-sdk-*/**"],
   "extraFiles": [{ "from": "src/window/dist/licenses.txt", "to": "LICENSES.txt" }, { "from": "LICENSE.md", "to": "LICENSE.OpenBlips.md" }, { "from": "NOTICE.md", "to": "NOTICE.OpenBlips.md" }],
   "electronLanguages": ["pl", "en-US"],

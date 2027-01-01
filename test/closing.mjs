@@ -1,10 +1,10 @@
-// Zamknięcie okna w trakcie pracy: pyta, „Zostaję" nie przerywa, „Zamknij" zapisuje pracę do wznowienia. Uruchom z --widoczne zamiast --ukryte.
+// Closing the window during work: it asks, "Stay" does not interrupt, "Close" saves the work for resuming. Run with --visible instead of --hidden.
 import { dialog } from 'electron'; import fs from 'node:fs'; import path from 'node:path';
-export default async ({ w, czekaj, napisz, spij, js }) => {
-  let odp = 1, pytania = []; dialog.showMessageBoxSync = (_o, d) => { pytania.push(d.message); return odp; };
-  await napisz('Strona dla kawiarni Mokka'); await czekaj(`!document.getElementById('stop').hidden`, 20000); await spij(1500);
-  w.close(); await spij(500); console.log('Zostaję → okno:', !w.isDestroyed(), 'faza:', await js(`document.getElementById('stopTekst').textContent`), pytania);
-  const k = process.argv.find(a => a.startsWith('--korzen=')).slice(9);
-  process.on('exit', () => { const r = path.join(k, 'rozmowy'), d = JSON.parse(fs.readFileSync(path.join(r, fs.readdirSync(r)[0]), 'utf8')); console.log('Zamknij → zapisana faza:', d.stan.faza, 'krok:', !!d.krok, 'pytań:', pytania.length); });
-  odp = 0; w.close(); await spij(3000);
+export default async ({ w, waitFor, sendMessage, sleep, js }) => {
+  let answer = 1, questions = []; dialog.showMessageBoxSync = (_o, d) => { questions.push(d.message); return answer; };
+  await sendMessage('Strona dla kawiarni Mokka'); await waitFor(`!document.getElementById('stop').hidden`, 20000); await sleep(1500);
+  w.close(); await sleep(500); console.log('Stay → window:', !w.isDestroyed(), 'phase:', await js(`document.getElementById('stopText').textContent`), questions);
+  const k = process.argv.find(a => a.startsWith('--root=')).slice(7);
+  process.on('exit', () => { const r = path.join(k, 'rozmowy'), d = JSON.parse(fs.readFileSync(path.join(r, fs.readdirSync(r)[0]), 'utf8')); console.log('Close → saved phase:', d.state.phase, 'step:', !!d.step, 'questions:', questions.length); });
+  answer = 0; w.close(); await sleep(3000);
 };

@@ -1,44 +1,44 @@
-// Więcej agentów niż podstawowa piątka: kto jest proponowany, kto przygotowuje, a kto buduje, i do kogo wracają poprawki. Bez okna i bez Claude: node test/team-presets.mjs
+// More agents than the basic five: who is proposed, who prepares and who builds, and who the fixes go back to. Without a window and without Claude: node test/team-presets.mjs
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { ROLE } from '../src/roles.mjs'; import { Agenci, TRYBY } from '../src/agents.mjs'; import { Zespol } from '../src/team.mjs'; import { JEZYKI } from '../src/i18n.mjs'; import { WYGLAD_ROLI } from '../src/appearance.mjs'; import { zaczal } from '../renderer/text.js';
-const DODATKOWI = Object.keys(ROLE).filter(k => ROLE[k].dodatkowa); for (const k of ['badacz', 'analityk', 'grafik', 'dzwiekowiec', 'redaktor', 'tlumacz']) assert(DODATKOWI.includes(k), k);
-// Każdy gotowy agent ma wygląd, którego nie ma nikt inny, opis w obu językach, miejsce w trybach i instrukcję z częścią zablokowaną.
-const wyglady = Object.values(WYGLAD_ROLI).map(w => w.kolor + w.glowa); assert.equal(new Set(wyglady).size, wyglady.length); assert.deepEqual(Object.keys(WYGLAD_ROLI).sort(), Object.keys(ROLE).sort());
-for (const [k, r] of Object.entries(ROLE)) { for (const t of ['oszczedny', 'dokladny']) assert(TRYBY[t][k], `${k} w trybie ${t}`); assert(r.instrukcja.startsWith('You are the'), k); assert(r.prompt.startsWith(r.instrukcja)); assert(r.prompt.length > r.instrukcja.length + 200); assert(!/oddaj|werdykt|zaproponuj_zespol/.test(r.instrukcja), `${k}: nazwa narzędzia w części do edycji`); assert(r.kiedy || ['planista', 'budowniczy', 'programista', 'tester', 'narzedziowiec'].includes(k), k);
-  for (const J of Object.values(JEZYKI)) { const s = J.role[k]; for (const p of ['nazwa', 'komu', 'opis', 'kiedy', 'nie']) assert(s[p], `${k}.${p}`); assert(s.umie.length >= 3); assert(J.wskazowkiNp[k], k); } }
-// Internet ma tylko ten, kto go potrzebuje. Nikt z internetem nie dostaje poleceń systemowych w zwykłym projekcie.
-for (const [k, r] of Object.entries(ROLE)) assert.equal(r.narzedzia.includes('WebFetch'), k === 'badacz');
+import { ROLES } from '../src/roles.mjs'; import { Agents, MODES } from '../src/agents.mjs'; import { Team } from '../src/team.mjs'; import { LANGUAGES } from '../src/i18n.mjs'; import { ROLE_LOOKS } from '../src/appearance.mjs'; import { hasStarted } from '../renderer/text.js';
+const EXTRAS = Object.keys(ROLES).filter(k => ROLES[k].optionalRole); for (const k of ['researcher', 'analyst', 'artist', 'soundDesigner', 'editor', 'translator']) assert(EXTRAS.includes(k), k);
+// Every built-in agent has a look nobody else has, a description in both languages, a place in the modes and instructions with a locked part.
+const looks = Object.values(ROLE_LOOKS).map(w => w.color + w.head); assert.equal(new Set(looks).size, looks.length); assert.deepEqual(Object.keys(ROLE_LOOKS).sort(), Object.keys(ROLES).sort());
+for (const [k, r] of Object.entries(ROLES)) { for (const t of ['light', 'thorough']) assert(MODES[t][k], `${k} in mode ${t}`); assert(r.instructions.startsWith('You are the'), k); assert(r.prompt.startsWith(r.instructions)); assert(r.prompt.length > r.instructions.length + 200); assert(!/hand_in|verdict|propose_team/.test(r.instructions), `${k}: tool name in the editable part`); assert(r.when || ['planner', 'builder', 'coder', 'tester', 'toolmaker'].includes(k), k);
+  for (const J of Object.values(LANGUAGES)) { const s = J.roles[k]; for (const p of ['name', 'whom', 'description', 'when', 'no']) assert(s[p], `${k}.${p}`); assert(s.can.length >= 3); assert(J.wishesExample[k], k); } }
+// Only those who need the internet have it. Nobody with the internet gets system commands in an ordinary project.
+for (const [k, r] of Object.entries(ROLES)) assert.equal(r.tools.includes('WebFetch'), k === 'researcher');
 
-const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'druzyna-')), a = new Agenci({}), stany = [], plan = [], proszono = []; let z;
-const nowy = () => { stany.length = 0; z = new Zespol({ folder, claude: () => null, przegladarka: {}, wyslij: (typ, d) => { if (typ === 'stan' && z) stany.push(structuredClone(z.stan)); }, role: () => a.role() }); z.tura = async (rola, prompt) => { z.ustaw(rola, 'pracuje', ['czytaZadanie']); proszono.push([rola, prompt]); const [kto, w] = plan.shift() ?? []; assert.equal(rola, kto); return w; }; return z; };
-const narz = (rola, n, w = {}, krok = {}) => z.narzedzia(rola, w, krok).find(x => x.name === n), karta = () => z.wpisy.findLast(w => w.t === 'zespol');
-const zaproponuj = async (d, wybor) => { const t = narz('planista', 'zaproponuj_zespol').handler({ typ: 'strona', nazwa_projektu: 'X', plan: ['a', 'b'], dodatkowi: [], ...d }); const k = karta(); z.odpowiedz(k.id, wybor ?? k.etapy.filter(e => e.wlaczona).map(e => e.rola)); await t; return k; };
-// Na karcie są wszyscy możliwi, w kolejności pracy. Włączeni są tylko ci, których wybrał Planista, i ci z zestawu.
-nowy(); let k = await zaproponuj({ dodatkowi: ['redaktor', 'badacz'] }); assert.deepEqual(k.etapy.map(e => e.rola), ['badacz', 'budowniczy', 'analityk', 'grafik', 'dzwiekowiec', 'redaktor', 'tlumacz', 'tester']); assert.deepEqual(z.etapy, ['badacz', 'budowniczy', 'redaktor', 'tester']); assert.equal(z.glowny(), 'budowniczy'); assert(k.etapy.every(e => e.opcja || e.rola === 'budowniczy'));
-nowy(); k = await zaproponuj({ typ: 'gra', dodatkowi: ['dzwiekowiec'] }); assert.deepEqual(z.etapy, ['programista', 'grafik', 'dzwiekowiec', 'tester']); nowy(); await zaproponuj({}); assert.deepEqual(z.etapy, ['budowniczy', 'tester']);
-// Własny agent „zawsze” pracuje po gotowych, przed Testerem.
-const w1 = a.dodaj({ nazwa: 'Ada', opis: 'Dodaje podpis.', zawsze: true }); nowy(); await zaproponuj({ dodatkowi: ['tlumacz'] }); assert.deepEqual(z.etapy, ['budowniczy', 'tlumacz', w1, 'tester']); a.usun(w1);
-// Opis narzędzia mówi Planiście, kiedy kogo wziąć.
-const opisD = narz('planista', 'zaproponuj_zespol').inputSchema.dodatkowi.description ?? JSON.stringify(narz('planista', 'zaproponuj_zespol').inputSchema.dodatkowi); for (const x of DODATKOWI) assert(opisD.includes(`${x}:`), x);
+const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'team-')), a = new Agents({}), states = [], plan = [], asked = []; let z;
+const newTeam = () => { states.length = 0; z = new Team({ folder, claude: () => null, browser: {}, send: (type, d) => { if (type === 'state' && z) states.push(structuredClone(z.state)); }, roles: () => a.roles() }); z.turn = async (role, prompt) => { z.set(role, 'working', ['readsTask']); asked.push([role, prompt]); const [who, w] = plan.shift() ?? []; assert.equal(role, who); return w; }; return z; };
+const tools = (role, n, w = {}, step = {}) => z.tools(role, w, step).find(x => x.name === n), tab = () => z.entries.findLast(w => w.t === 'team');
+const proposeTeam = async (d, choice) => { const t = tools('planner', 'propose_team').handler({ type: 'page', project_name: 'X', plan: ['a', 'b'], extra_people: [], ...d }); const k = tab(); z.answer(k.id, choice ?? k.stages.filter(e => e.enabled).map(e => e.role)); await t; return k; };
+// The card shows everyone possible, in working order. Only those the Planner chose and those from the ready-made team are on.
+newTeam(); let k = await proposeTeam({ extra_people: ['editor', 'researcher'] }); assert.deepEqual(k.stages.map(e => e.role), ['researcher', 'builder', 'analyst', 'artist', 'soundDesigner', 'editor', 'translator', 'tester']); assert.deepEqual(z.stages, ['researcher', 'builder', 'editor', 'tester']); assert.equal(z.main(), 'builder'); assert(k.stages.every(e => e.option || e.role === 'builder'));
+newTeam(); k = await proposeTeam({ type: 'game', extra_people: ['soundDesigner'] }); assert.deepEqual(z.stages, ['coder', 'artist', 'soundDesigner', 'tester']); newTeam(); await proposeTeam({}); assert.deepEqual(z.stages, ['builder', 'tester']);
+// A custom agent marked "always" works after the built-in ones, before the Tester.
+const w1 = a.add({ name: 'Ada', description: 'Dodaje podpis.', always: true }); newTeam(); await proposeTeam({ extra_people: ['translator'] }); assert.deepEqual(z.stages, ['builder', 'translator', w1, 'tester']); a.remove(w1);
+// The tool description tells the Planner when to take whom.
+const descriptionOf = tools('planner', 'propose_team').inputSchema.extra_people.description ?? JSON.stringify(tools('planner', 'propose_team').inputSchema.extra_people); for (const x of EXTRAS) assert(descriptionOf.includes(`${x}:`), x);
 
-// Pełny przebieg: Badacz przygotowuje, Budowniczy buduje, usterki wracają do Budowniczego, nie do Badacza.
-const zad = { tytul: 't', opis: 'OPIS', gotowe_gdy: ['WARUNEK'], skrot: 's' }, oddaje = { oddane: { tytul: 'T', wiadomosc: 'W', uwagi: [] } }, zle = { werdykt: { dziala: false, wiadomosc: 'w', uwagi: ['USTERKA'], sprawdzone: [] } }, dobrze = { werdykt: { dziala: true, wiadomosc: 'w', uwagi: [], sprawdzone: ['s'] } };
-const biegnij = async (co, ...kroki) => { proszono.length = 0; plan.push(...kroki); await co(); await z.koniec; assert.equal(plan.length, 0, z.wpisy.at(-1).tekst); return proszono.map(x => x[0]); };
-nowy(); await zaproponuj({ dodatkowi: ['badacz', 'redaktor'] }); const start = async zaczyna => { const w = {}; const r = await narz('planista', 'rozdaj_zadanie', w).handler({ jezyk: 'Polish', ...zad, zaczyna }); assert(!r.isError, r.content[0].text); return w; };
-let w = await start(); assert.equal(w.start, 'badacz');
-assert.deepEqual(await biegnij(() => z.napisz('x'), ['planista', w], ['badacz', oddaje], ['budowniczy', oddaje], ['redaktor', oddaje], ['tester', zle], ['budowniczy', oddaje], ['tester', dobrze], ['planista', { wynik: 'w' }]), ['planista', 'badacz', 'budowniczy', 'redaktor', 'tester', 'budowniczy', 'tester', 'planista']);
-assert.match(proszono[2][1], /Researcher[\s\S]*WARUNEK[\s\S]*OPIS/); assert.match(proszono[5][1], /USTERKA/); assert(!/WARUNEK/.test(proszono[1][1]) || /OPIS/.test(proszono[1][1])); assert.deepEqual(z.stan.zrobione, z.stan.sklad);
-for (const [i, s] of stany.entries()) if (s.poprawka) assert(s.zrobione.includes('badacz'), `stan ${i}: Badacz czeka w trakcie poprawek`); assert(stany.some(s => s.ma === 'badacz' && !zaczal(s, 'budowniczy')));
-// Zmiana w gotowym projekcie zaczyna się od budującego, chyba że Planista wskaże Badacza.
-fs.writeFileSync(path.join(folder, 'index.html'), 'x'); assert.equal((await start()).start, 'budowniczy'); assert.equal((await start('Researcher')).start, 'badacz'); assert.equal((await start('Editor')).start, 'redaktor');
-// Wiadomość wprost do Badacza: oddaje notatki i na tym koniec, Tester nie ma czego sprawdzać.
-assert.deepEqual(await biegnij(() => z.napisz('sprawdź ceny', { czat: 'badacz' }), ['badacz', oddaje]), ['badacz']); assert.equal(z.stan.faza, 'wolne'); assert.equal(z.wpisy.at(-1).t, 'final');
-assert.deepEqual(await biegnij(() => z.napisz('popraw', { czat: 'redaktor' }), ['redaktor', oddaje], ['tester', zle], ['redaktor', oddaje], ['tester', dobrze]), ['redaktor', 'tester', 'redaktor', 'tester']);
-// Zmiana zespołu: budujący zostaje, reszta do woli, kolejność zawsze ta sama.
-assert(z.zmienSklad(['tlumacz', 'badacz', 'tester', 'programista', 'planista'])); assert.deepEqual(z.etapy, ['badacz', 'budowniczy', 'tlumacz', 'tester']); assert(z.zmienSklad([])); assert.deepEqual(z.etapy, ['budowniczy']);
-// Badacz oddaje pracę dopiero z notatkami w pliku. Reszta potrzebuje projektu.
-fs.rmSync(path.join(folder, 'index.html')); const oddaj = rola => narz(rola, 'oddaj').handler({ tytul: 't', wiadomosc: 'w', uwagi: [] }); assert((await oddaj('badacz')).isError); assert((await oddaj('redaktor')).isError); fs.mkdirSync(path.join(folder, 'notes')); fs.writeFileSync(path.join(folder, 'notes', 'research.md'), 'x'); assert(!(await oddaj('badacz')).isError); assert((await oddaj('budowniczy')).isError);
-// Internet bez pytania dostaje tylko ten, kto ma go w swoich narzędziach.
-assert.equal((await z.zgoda('badacz', 'WebSearch', { query: 'x' })).behavior, 'allow'); assert.equal((await z.zgoda('badacz', 'WebFetch', { url: 'https://example.com/' })).behavior, 'allow'); assert.equal((await z.zgoda('budowniczy', 'WebFetch', { url: 'https://example.com/' })).behavior, 'deny'); assert.equal((await z.zgoda('badacz', 'Bash', { command: 'dir' })).behavior, 'deny');
-for (const u of ['http://localhost:3000/', 'http://192.168.1.1/', 'file:///c:/x', 'http://127.0.0.1/', 'http://[::1]/', 'zly']) assert.equal((await z.zgoda('badacz', 'WebFetch', { url: u })).behavior, 'deny', u);
-fs.rmSync(folder, { recursive: true }); console.log('OK drużyna');
+// A full run: the Researcher prepares, the Builder builds, faults go back to the Builder, not to the Researcher.
+const req = { title: 't', description: 'OPIS', done_when: ['WARUNEK'], summary: 's' }, handsIn = { handedIn: { title: 'T', message: 'W', remarks: [] } }, bad = { verdict: { works: false, message: 'w', remarks: ['USTERKA'], checked: [] } }, well = { verdict: { works: true, message: 'w', remarks: [], checked: ['s'] } };
+const runSteps = async (what, ...steps) => { asked.length = 0; plan.push(...steps); await what(); await z.end; assert.equal(plan.length, 0, z.entries.at(-1).text); return asked.map(x => x[0]); };
+newTeam(); await proposeTeam({ extra_people: ['researcher', 'editor'] }); const start = async starts => { const w = {}; const r = await tools('planner', 'assign_task', w).handler({ language: 'Polish', ...req, starts }); assert(!r.isError, r.content[0].text); return w; };
+let w = await start(); assert.equal(w.start, 'researcher');
+assert.deepEqual(await runSteps(() => z.sendMessage('x'), ['planner', w], ['researcher', handsIn], ['builder', handsIn], ['editor', handsIn], ['tester', bad], ['builder', handsIn], ['tester', well], ['planner', { result: 'w' }]), ['planner', 'researcher', 'builder', 'editor', 'tester', 'builder', 'tester', 'planner']);
+assert.match(asked[2][1], /Researcher[\s\S]*WARUNEK[\s\S]*OPIS/); assert.match(asked[5][1], /USTERKA/); assert(!/WARUNEK/.test(asked[1][1]) || /OPIS/.test(asked[1][1])); assert.deepEqual(z.state.finished, z.state.lineup);
+for (const [i, s] of states.entries()) if (s.isFix) assert(s.finished.includes('researcher'), `state ${i}: the Researcher waits during fixes`); assert(states.some(s => s.holder === 'researcher' && !hasStarted(s, 'builder')));
+// A change in a finished project starts with the builder, unless the Planner points to the Researcher.
+fs.writeFileSync(path.join(folder, 'index.html'), 'x'); assert.equal((await start()).start, 'builder'); assert.equal((await start('Researcher')).start, 'researcher'); assert.equal((await start('Editor')).start, 'editor');
+// A message directly to the Researcher: it hands in notes and that is all, the Tester has nothing to check.
+assert.deepEqual(await runSteps(() => z.sendMessage('sprawdź ceny', { chat: 'researcher' }), ['researcher', handsIn]), ['researcher']); assert.equal(z.state.phase, 'idle'); assert.equal(z.entries.at(-1).t, 'final');
+assert.deepEqual(await runSteps(() => z.sendMessage('popraw', { chat: 'editor' }), ['editor', handsIn], ['tester', bad], ['editor', handsIn], ['tester', well]), ['editor', 'tester', 'editor', 'tester']);
+// Changing the team: the builder stays, the others as you like, the order is always the same.
+assert(z.changeLineup(['translator', 'researcher', 'tester', 'coder', 'planner'])); assert.deepEqual(z.stages, ['researcher', 'builder', 'translator', 'tester']); assert(z.changeLineup([])); assert.deepEqual(z.stages, ['builder']);
+// The Researcher hands in work only with notes in a file. The others need a project.
+fs.rmSync(path.join(folder, 'index.html')); const hand_in = role => tools(role, 'hand_in').handler({ title: 't', message: 'w', remarks: [] }); assert((await hand_in('researcher')).isError); assert((await hand_in('editor')).isError); fs.mkdirSync(path.join(folder, 'notes')); fs.writeFileSync(path.join(folder, 'notes', 'research.md'), 'x'); assert(!(await hand_in('researcher')).isError); assert((await hand_in('builder')).isError);
+// Only someone who has the internet in their tools gets it without a question.
+assert.equal((await z.permission('researcher', 'WebSearch', { query: 'x' })).behavior, 'allow'); assert.equal((await z.permission('researcher', 'WebFetch', { url: 'https://example.com/' })).behavior, 'allow'); assert.equal((await z.permission('builder', 'WebFetch', { url: 'https://example.com/' })).behavior, 'deny'); assert.equal((await z.permission('researcher', 'Bash', { command: 'dir' })).behavior, 'deny');
+for (const u of ['http://localhost:3000/', 'http://192.168.1.1/', 'file:///c:/x', 'http://127.0.0.1/', 'http://[::1]/', 'invalid']) assert.equal((await z.permission('researcher', 'WebFetch', { url: u })).behavior, 'deny', u);
+fs.rmSync(folder, { recursive: true }); console.log('OK team presets');

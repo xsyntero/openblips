@@ -1,16 +1,16 @@
-// Samo okno, bez Claude: przewijanie, limit, błąd, brak logowania.
-export default async ({ w, js, zrzut, spij, klik }) => {
-  const s = (t, d) => w.webContents.send('zdarzenie', t, d, null), dol = () => js(`(() => { const l = document.getElementById('lista'); return Math.round(l.scrollHeight - l.scrollTop - l.clientHeight); })()`);
-  const stan = (o = {}) => s('stan', { faza: 'praca', nazwa: 'Test', sklad: ['planista', 'budowniczy', 'tester'], agenci: { planista: { stan: 'pracuje', teraz: 'Pisze' }, budowniczy: { stan: 'czeka', teraz: 'x' }, tester: { stan: 'czeka', teraz: 'x' } }, ma: 'planista', zrobione: [], ...o });
-  let n = 0; const wpis = d => s('wpis', { id: `t${++n}`, czas: Date.now(), ...d });
-  stan(); s('mysli', 'planista');
-  for (let i = 0; i < 12; i++) { wpis({ t: 'wiad', kto: 'planista', tekst: `Wiadomość ${i} `.repeat(12) }); await spij(120); }
-  await spij(1500); console.log('od dołu po serii:', await dol());
-  wpis({ t: 'kroki', kto: 'planista', lista: ['a'], teraz: '', trwa: false }); wpis({ t: 'wiad', kto: 'planista', tekst: 'Ostatnia wiadomość' }); s('mysli', null); stan({ faza: 'wolne' });
-  await spij(1500); console.log('od dołu po końcu:', await dol());
-  wpis({ t: 'limit', kiedy: Date.now() / 1000 + 7200 }); stan({ faza: 'limit' }); await spij(1200); console.log('od dołu, limit:', await dol()); await zrzut('limit');
-  wpis({ t: 'blad', tekst: 'Brak połączenia z internetem.' }); stan({ faza: 'blad' }); await spij(1200); console.log('od dołu, błąd:', await dol());
-  await js(`document.getElementById('lista').scrollTop = 0; document.getElementById('lista').dispatchEvent(new WheelEvent('wheel', { bubbles: true }))`); await spij(200);
-  wpis({ t: 'wiad', kto: 'planista', tekst: 'Nowa, gdy ktoś czyta wyżej' }); await spij(800); console.log('czytam wyżej, scrollTop:', await js(`document.getElementById('lista').scrollTop`), 'przycisk:', await js(`!!document.getElementById('najnowsze')`));
-  await klik('#najnowsze'); await spij(1200); console.log('po „Najnowsze”:', await dol());
+// The window alone, without Claude: scrolling, a limit, an error, no sign-in.
+export default async ({ w, js, screenshot, sleep, click }) => {
+  const s = (t, d) => w.webContents.send('event', t, d, null), bottom = () => js(`(() => { const l = document.getElementById('list'); return Math.round(l.scrollHeight - l.scrollTop - l.clientHeight); })()`);
+  const state = (o = {}) => s('state', { phase: 'work', name: 'Test', lineup: ['planner', 'builder', 'tester'], agents: { planner: { state: 'working', now: 'Typing' }, builder: { state: 'waiting', now: 'x' }, tester: { state: 'waiting', now: 'x' } }, holder: 'planner', finished: [], ...o });
+  let n = 0; const entry = d => s('entry', { id: `t${++n}`, time: Date.now(), ...d });
+  state(); s('thinking', 'planner');
+  for (let i = 0; i < 12; i++) { entry({ t: 'message', who: 'planner', text: `Wiadomość ${i} `.repeat(12) }); await sleep(120); }
+  await sleep(1500); console.log('from the bottom after a series:', await bottom());
+  entry({ t: 'steps', who: 'planner', list: ['a'], now: '', running: false }); entry({ t: 'message', who: 'planner', text: 'Ostatnia wiadomość' }); s('thinking', null); state({ phase: 'idle' });
+  await sleep(1500); console.log('from the bottom after the end:', await bottom());
+  entry({ t: 'limit', when: Date.now() / 1000 + 7200 }); state({ phase: 'limit' }); await sleep(1200); console.log('from the bottom, limit:', await bottom()); await screenshot('limit');
+  entry({ t: 'error', text: 'Brak połączenia z internetem.' }); state({ phase: 'error' }); await sleep(1200); console.log('from the bottom, error:', await bottom());
+  await js(`document.getElementById('list').scrollTop = 0; document.getElementById('list').dispatchEvent(new WheelEvent('wheel', { bubbles: true }))`); await sleep(200);
+  entry({ t: 'message', who: 'planner', text: 'Nowa, gdy ktoś czyta wyżej' }); await sleep(800); console.log('reading above, scrollTop:', await js(`document.getElementById('list').scrollTop`), 'button:', await js(`!!document.getElementById('newest')`));
+  await click('#newest'); await sleep(1200); console.log('after "Newest":', await bottom());
 };

@@ -1,7 +1,7 @@
-// Łączy klasy tak, jak oczekują komponenty z shadcn: późniejsza klasa Tailwind wygrywa z wcześniejszą.
+// Joins classes the way shadcn components expect: a later Tailwind class wins over an earlier one.
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
-export function cn(...klasy) {
-  return twMerge(clsx(klasy));
+export function cn(...classes) {
+  return twMerge(clsx(classes));
 }

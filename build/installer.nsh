@@ -1,5 +1,5 @@
-; Instalator domyślnie kilka razy uruchamia PowerShell, żeby sprawdzić, czy aplikacja jest zamknięta. To ok. 8 sekund przy każdej aktualizacji.
-; Tu od razu bierzemy jego własny drugi sposób (tasklist i taskkill), przewidziany dla komputerów bez PowerShella.
+; By default the installer starts PowerShell several times to check whether the app is closed. That takes about 8 seconds with every update.
+; Here we go straight to its own second way (tasklist and taskkill), meant for computers without PowerShell.
 !include "getProcessInfo.nsh"
 Var pid
 !macro customCheckAppRunning

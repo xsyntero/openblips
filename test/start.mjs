@@ -1,1 +1,1 @@
-export default async ({ zrzut }) => { await zrzut('start'); };
+export default async ({ screenshot }) => { await screenshot('start'); };

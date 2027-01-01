@@ -1,20 +1,20 @@
-// Plik tekstowy, tabela albo PDF idzie dalej bez zmian. Zdjęcie z dysku, schowka albo upuszczone → mniejszy WebP i miniatura. Przerysowanie usuwa z pliku dane o miejscu i aparacie.
-const BOK = 2000, MINI = 260;
-async function rysuj(bmp, bok, jakosc) {
-  const s = Math.min(1, bok / Math.max(bmp.width, bmp.height)), c = new OffscreenCanvas(Math.max(1, Math.round(bmp.width * s)), Math.max(1, Math.round(bmp.height * s)));
+// A text file, a table or a PDF goes on unchanged. A photo from the disk, the clipboard or dropped → a smaller WebP and a thumbnail. Redrawing removes the data about the place and the camera from the file.
+const MAX_SIDE = 2000, MINI = 260;
+async function draw(bmp, side, quality) {
+  const s = Math.min(1, side / Math.max(bmp.width, bmp.height)), c = new OffscreenCanvas(Math.max(1, Math.round(bmp.width * s)), Math.max(1, Math.round(bmp.height * s)));
   const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, c.width, c.height);
-  return { blob: await c.convertToBlob({ type: 'image/webp', quality: jakosc }), szer: c.width, wys: c.height };
+  return { blob: await c.convertToBlob({ type: 'image/webp', quality: quality }), width: c.width, height: c.height };
 }
-const jakoTekst = b => new Promise((ok, nie) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = nie; r.readAsDataURL(b); });
+const toDataUrl = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
 let nr = 0;
-export const PLIKI = ['txt', 'csv', 'tsv', 'md', 'json', 'pdf'], rozszerzenie = n => String(n).split('.').pop().toLowerCase();
-async function zwykly(plik) {
-  if (!plik.size || plik.size > (rozszerzenie(plik.name) === 'pdf' ? 20e6 : 5e6)) throw new Error('rozmiar');
-  return { id: ++nr, nazwa: plik.name, dane: new Uint8Array(await plik.arrayBuffer()), rozmiar: plik.size };
+export const FILE_TYPES = ['txt', 'csv', 'tsv', 'md', 'json', 'pdf'], extension = n => String(n).split('.').pop().toLowerCase();
+async function plainFile(file) {
+  if (!file.size || file.size > (extension(file.name) === 'pdf' ? 20e6 : 5e6)) throw new Error('size');
+  return { id: ++nr, name: file.name, data: new Uint8Array(await file.arrayBuffer()), size: file.size };
 }
-export async function przygotuj(plik) {
-  if (PLIKI.includes(rozszerzenie(plik.name))) return zwykly(plik);
-  const bmp = await createImageBitmap(plik, { imageOrientation: 'from-image' });
-  try { const duze = await rysuj(bmp, BOK, .86), male = await rysuj(bmp, MINI, .72); return { id: ++nr, nazwa: plik.name || 'photo.png', dane: new Uint8Array(await duze.blob.arrayBuffer()), szer: duze.szer, wys: duze.wys, mini: await jakoTekst(male.blob) }; }
+export async function prepare(file) {
+  if (FILE_TYPES.includes(extension(file.name))) return plainFile(file);
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  try { const large = await draw(bmp, MAX_SIDE, .86), smallCopy = await draw(bmp, MINI, .72); return { id: ++nr, name: file.name || 'photo.png', data: new Uint8Array(await large.blob.arrayBuffer()), width: large.width, height: large.height, mini: await toDataUrl(smallCopy.blob) }; }
   finally { bmp.close(); }
 }

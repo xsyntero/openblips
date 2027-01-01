@@ -1,21 +1,21 @@
-// Gra: odpowiedź własnymi słowami, Stop w trakcie budowy, Wznów, potem do końca.
-export default async ({ js, zrzut, czekaj, napisz, klik, faza, spij }) => {
-  await napisz('Chcę małą grę o kocie, który zbiera ryby w porcie');
-  await czekaj(`document.querySelector('.karta form')`, 120000);
-  await napisz('Wybierz wszystko za mnie, ma być prosto i szybko');
-  await czekaj(`[...document.querySelectorAll('.karta .guzik')].some(b => b.textContent === 'Zaczynamy')`, 120000); await spij(500); await zrzut('zespol-gra');
-  await klik('.karta .lacze'); await spij(300); await zrzut('zmien');
-  await js(`[...document.querySelectorAll('.karta .guzik')].find(b => b.textContent === 'Zaczynamy').click()`);
-  await czekaj(`document.querySelector('#rozmowy li:nth-of-type(3) .kropki') && document.querySelector('.przekazanie')`, 180000);
-  await spij(6000); await klik('#stop'); await faza('stop'); await spij(400); await zrzut('stop');
-  const przed = await js(`document.querySelectorAll('.wpisy > li').length`); await spij(4000);
-  console.log('PO STOPIE NIC NOWEGO:', przed === await js(`document.querySelectorAll('.wpisy > li').length`));
-  await klik('#stop'); await spij(1500); await zrzut('wznowione');
-  let bylo = '';
+// A game: an answer in the user's own words, Stop during building, Resume, then to the end.
+export default async ({ js, screenshot, waitFor, sendMessage, click, phase, sleep }) => {
+  await sendMessage('Chcę małą grę o kocie, który zbiera ryby w porcie');
+  await waitFor(`document.querySelector('.card form')`, 120000);
+  await sendMessage('Wybierz wszystko za mnie, ma być prosto i szybko');
+  await waitFor(`[...document.querySelectorAll('.card .btn')].some(b => b.textContent === 'Zaczynamy')`, 120000); await sleep(500); await screenshot('team-game');
+  await click('.card .link'); await sleep(300); await screenshot('change');
+  await js(`[...document.querySelectorAll('.card .btn')].find(b => b.textContent === 'Zaczynamy').click()`);
+  await waitFor(`document.querySelector('#conversations li:nth-of-type(3) .dots') && document.querySelector('.handover')`, 180000);
+  await sleep(6000); await click('#stop'); await phase('stop'); await sleep(400); await screenshot('stop');
+  const before = await js(`document.querySelectorAll('.entries > li').length`); await sleep(4000);
+  console.log('NOTHING NEW AFTER STOP:', before === await js(`document.querySelectorAll('.entries > li').length`));
+  await click('#stop'); await sleep(1500); await screenshot('resumed');
+  let was = '';
   for (;;) {
-    const teraz = await js(`document.querySelectorAll('.przekazanie').length + '|' + document.getElementById('stop').hidden + '|' + document.getElementById('stopTekst').textContent`);
-    if (teraz !== bylo) { bylo = teraz; await spij(1200); await zrzut('etap'); if (teraz.includes('|true|') || teraz.endsWith('Wznów')) break; }
-    await spij(1000);
+    const now = await js(`document.querySelectorAll('.handover').length + '|' + document.getElementById('stop').hidden + '|' + document.getElementById('stopText').textContent`);
+    if (now !== was) { was = now; await sleep(1200); await screenshot('stage'); if (now.includes('|true|') || now.endsWith('Wznów')) break; }
+    await sleep(1000);
   }
-  if (await js(`!!document.querySelector('.final .guzik')`)) { await klik('.final .guzik'); await spij(2500); await zrzut('podglad'); }
+  if (await js(`!!document.querySelector('.final .btn')`)) { await click('.final .btn'); await sleep(2500); await screenshot('preview'); }
 };

@@ -1,9 +1,9 @@
-// Po awarii: projekty wróciły, Wznów kończy budowę, drugi projekt pyta ponownie. Potem zwykłe zamknięcie okna w trakcie pracy.
-export default async ({ w, js, zrzut, czekaj, klik, faza, spij }) => {
-  const lista = () => js(`[...document.querySelectorAll('.wiersz-p')].map(b => b.innerText.replace(/\\n/g, ' | '))`), otworz = t => js(`[...document.querySelectorAll('.wiersz-p')].find(b => /${t}/i.test(b.dataset.id)).click()`);
-  console.log('PO POWROCIE', await lista()); await otworz('wizyt'); await spij(400); await zrzut('po-powrocie');
-  await klik('#stop'); await spij(500); await otworz('odlicz'); await spij(400); await klik('#stop');
-  await czekaj(`document.querySelector('.karta form')`, 60000); await zrzut('drugi-pyta-znowu');
-  await otworz('wizyt'); await czekaj(`document.querySelector('.final')`, 400000); await faza('wolne'); await spij(500); await zrzut('dokonczone'); console.log('NA KONIEC', await lista());
-  w.close(); await spij(3000);
+// After a crash: the projects are back, Resume finishes the building, the second project asks again. Then a normal close of the window during work.
+export default async ({ w, js, screenshot, waitFor, click, phase, sleep }) => {
+  const list = () => js(`[...document.querySelectorAll('.project-row')].map(b => b.innerText.replace(/\\n/g, ' | '))`), open = t => js(`[...document.querySelectorAll('.project-row')].find(b => /${t}/i.test(b.dataset.id)).click()`);
+  console.log('AFTER COMING BACK', await list()); await open('wizyt'); await sleep(400); await screenshot('after-return');
+  await click('#stop'); await sleep(500); await open('odlicz'); await sleep(400); await click('#stop');
+  await waitFor(`document.querySelector('.card form')`, 60000); await screenshot('second-asks-again');
+  await open('wizyt'); await waitFor(`document.querySelector('.final')`, 400000); await phase('idle'); await sleep(500); await screenshot('finished'); console.log('AT THE END', await list());
+  w.close(); await sleep(3000);
 };

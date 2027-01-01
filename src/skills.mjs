@@ -1,83 +1,84 @@
-// Skille: krótkie instrukcje, które agent czyta dopiero wtedy, gdy są mu potrzebne. Gotowe leżą w src/skills, własne użytkownika kopiujemy do danych aplikacji.
-// Format jest ten sam co w Claude Code: SKILL.md z polami `name` i `description` na górze. Nazwy gotowych dla ludzi są w i18n.mjs (pole `skille`).
+// Skills: short instructions an agent reads only when it needs them. Built-in ones are in src/skills, the user's own are copied to the app data.
+// The format is the same as in Claude Code: SKILL.md with `name` and `description` at the top. Names of the built-in ones for people are in i18n.mjs (the `skills` field).
 import fs from 'node:fs';
 import path from 'node:path';
+import { readSkillInfo } from './legacy-format.mjs';
 
-const TU = path.join(import.meta.dirname, 'skills');
-export const MAKS_PLIKOW = 300, MAKS_ROZMIAR = 5e6, MAKS_CZYTANIA = 60000, MAKS_MOICH = 30;
+const HERE = path.join(import.meta.dirname, 'skills');
+export const MAX_FILES = 300, MAX_SIZE = 5e6, MAX_READ = 60000, MAX_OWN = 30;
 
-/** Rozdziela opis z góry pliku od treści. Opis bywa w cudzysłowie albo zawinięty na kilka linii. */
-export function czytajOpis(t) {
-  t = String(t).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'); const m = t.match(/^---\n([\s\S]*?)\n---(?:\n|$)/), pola = {}; let pole = null;
+/** Separates the description at the top of the file from the content. The description may be quoted or wrapped over several lines. */
+export function parseSkill(t) {
+  t = String(t).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'); const m = t.match(/^---\n([\s\S]*?)\n---(?:\n|$)/), fields = {}; let field = null;
   for (const l of m?.[1].split('\n') ?? []) {
     const k = l.match(/^([\w-]+):\s*(.*)$/);
-    if (k) { pole = k[1].toLowerCase(); pola[pole] = /^[>|][+-]?$/.test(k[2].trim()) ? '' : k[2].trim(); } else if (pole && /^\s+\S/.test(l)) pola[pole] = `${pola[pole]} ${l.trim()}`.trim();
+    if (k) { field = k[1].toLowerCase(); fields[field] = /^[>|][+-]?$/.test(k[2].trim()) ? '' : k[2].trim(); } else if (field && /^\s+\S/.test(l)) fields[field] = `${fields[field]} ${l.trim()}`.trim();
   }
-  const czysty = x => x?.replace(/^(["'])([\s\S]*)\1$/, '$2').replace(/\s+/g, ' ').trim() || null;
-  return { nazwa: czysty(pola.name), opis: czysty(pola.description), tresc: (m ? t.slice(m[0].length) : t).trim() };
+  const clean = x => x?.replace(/^(["'])([\s\S]*)\1$/, '$2').replace(/\s+/g, ' ').trim() || null;
+  return { name: clean(fields.name), description: clean(fields.description), content: (m ? t.slice(m[0].length) : t).trim() };
 }
 
-export const GOTOWE = Object.fromEntries(fs.readdirSync(TU).filter(f => f.endsWith('.md')).sort().map(f => { const d = czytajOpis(fs.readFileSync(path.join(TU, f), 'utf8')); return [f.slice(0, -3), { opis: d.opis, tresc: d.tresc }]; }));
+export const BUILT_IN = Object.fromEntries(fs.readdirSync(HERE).filter(f => f.endsWith('.md')).sort().map(f => { const d = parseSkill(fs.readFileSync(path.join(HERE, f), 'utf8')); return [f.slice(0, -3), { description: d.description, content: d.content }]; }));
 
-/** Pliki folderu, względnie i bez dowiązań. Przerywa, gdy jest ich za dużo, zanim cokolwiek skopiujemy. */
-function spis(folder) {
-  const pliki = []; let rozmiar = 0;
-  const idz = gdzie => { for (const e of fs.readdirSync(path.join(folder, gdzie), { withFileTypes: true })) {
-    if (e.name.startsWith('.') || e.name === 'node_modules' || e.isSymbolicLink()) continue; const s = gdzie ? `${gdzie}/${e.name}` : e.name;
-    if (e.isDirectory()) { if (s.split('/').length < 8) idz(s); } else if (e.isFile()) { pliki.push(s); rozmiar += fs.statSync(path.join(folder, s)).size; }
-    if (pliki.length > MAKS_PLIKOW || rozmiar > MAKS_ROZMIAR) throw Object.assign(new Error('za duży'), { powod: 'zaDuzy' });
+/** The files of a folder, relative and without links. Stops when there are too many, before anything is copied. */
+function index(folder) {
+  const files = []; let size = 0;
+  const walk = where => { for (const e of fs.readdirSync(path.join(folder, where), { withFileTypes: true })) {
+    if (e.name.startsWith('.') || e.name === 'node_modules' || e.isSymbolicLink()) continue; const s = where ? `${where}/${e.name}` : e.name;
+    if (e.isDirectory()) { if (s.split('/').length < 8) walk(s); } else if (e.isFile()) { files.push(s); size += fs.statSync(path.join(folder, s)).size; }
+    if (files.length > MAX_FILES || size > MAX_SIZE) throw Object.assign(new Error('too big'), { reason: 'tooLarge' });
   } };
-  idz(''); return pliki.sort();
+  walk(''); return files.sort();
 }
-const GLOWNY = /^skill\.md$/i;
+const MAIN_FILE = /^skill\.md$/i;
 
-export class Umiejetnosci {
-  constructor(folder, log = () => {}) { this.folder = folder; this.log = log; this.moje = new Map(); this.wczytaj(); }
-  wczytaj() {
-    this.moje.clear(); let lista = []; try { lista = fs.readdirSync(this.folder, { withFileTypes: true }); } catch { return; }
-    for (const e of lista) if (e.isDirectory() && /^m-[a-z0-9]{4,12}$/.test(e.name)) try {
-      const gdzie = path.join(this.folder, e.name), pliki = spis(gdzie), glowny = pliki.find(p => GLOWNY.test(p)), d = czytajOpis(fs.readFileSync(path.join(gdzie, glowny), 'utf8')); let info = {}; try { info = JSON.parse(fs.readFileSync(path.join(gdzie, '.info.json'), 'utf8')); } catch {}
-      this.moje.set(e.name, { id: e.name, nazwa: (d.nazwa ?? String(info.folder ?? e.name)).slice(0, 60), opis: (d.opis ?? '').slice(0, 500), dodano: Number(info.dodano) || 0, tresc: d.tresc, pliki: pliki.filter(p => p !== glowny) });
-    } catch (x) { this.log('pominięto skill', e.name, x.message); }
+export class SkillLibrary {
+  constructor(folder, log = () => {}) { this.folder = folder; this.log = log; this.own = new Map(); this.load(); }
+  load() {
+    this.own.clear(); let list = []; try { list = fs.readdirSync(this.folder, { withFileTypes: true }); } catch { return; }
+    for (const e of list) if (e.isDirectory() && /^m-[a-z0-9]{4,12}$/.test(e.name)) try {
+      const where = path.join(this.folder, e.name), files = index(where), mainFile = files.find(p => MAIN_FILE.test(p)), d = parseSkill(fs.readFileSync(path.join(where, mainFile), 'utf8')); let info = {}; try { info = readSkillInfo(JSON.parse(fs.readFileSync(path.join(where, '.info.json'), 'utf8'))); } catch {}
+      this.own.set(e.name, { id: e.name, name: (d.name ?? String(info.folder ?? e.name)).slice(0, 60), description: (d.description ?? '').slice(0, 500), addedAt: Number(info.addedAt) || 0, content: d.content, files: files.filter(p => p !== mainFile) });
+    } catch (x) { this.log('skill skipped', e.name, x.message); }
   }
-  /** Własne skille, bez treści. */
-  lista() { return [...this.moje.values()].sort((a, b) => a.dodano - b.dodano).map(({ id, nazwa, opis, pliki }) => ({ id, nazwa, opis, pliki: pliki.length })); }
-  znane() { return [...Object.keys(GOTOWE), ...this.moje.keys()]; }
-  /** Nazwa i opis dla agenta. */
-  opis(id) { const m = this.moje.get(id); return m ? { nazwa: m.nazwa, opis: m.opis || 'The user added this skill without a description.', wlasny: true } : Object.hasOwn(GOTOWE, id) ? { nazwa: id, opis: GOTOWE[id].opis, wlasny: false } : null; }
-  pliki(id) { return this.moje.get(id)?.pliki ?? []; }
-  /** Treść skilla albo jednego z jego plików. Tylko to, co jest w spisie, więc ścieżka nie wyjdzie poza folder. */
-  tekst(id, plik = null) {
-    if (!plik) return this.moje.get(id)?.tresc ?? (Object.hasOwn(GOTOWE, id) ? GOTOWE[id].tresc : null);
-    const p = this.pliki(id).find(x => x === String(plik).replaceAll('\\', '/').replace(/^\.\//, '')); if (!p) return null;
-    try { const b = fs.readFileSync(path.join(this.folder, id, p)); return b.includes(0) ? null : b.toString('utf8').slice(0, MAKS_CZYTANIA); } catch { return null; }
+  /** The user's own skills, without content. */
+  list() { return [...this.own.values()].sort((a, b) => a.addedAt - b.addedAt).map(({ id, name, description: describe, files }) => ({ id, name, description: describe, files: files.length })); }
+  known() { return [...Object.keys(BUILT_IN), ...this.own.keys()]; }
+  /** Name and description for the agent. */
+  description(id) { const m = this.own.get(id); return m ? { name: m.name, description: m.description || 'The user added this skill without a description.', custom: true } : Object.hasOwn(BUILT_IN, id) ? { name: id, description: BUILT_IN[id].description, custom: false } : null; }
+  files(id) { return this.own.get(id)?.files ?? []; }
+  /** The content of a skill or of one of its files. Only what is in the index, so the path cannot leave the folder. */
+  text(id, file = null) {
+    if (!file) return this.own.get(id)?.content ?? (Object.hasOwn(BUILT_IN, id) ? BUILT_IN[id].content : null);
+    const p = this.files(id).find(x => x === String(file).replaceAll('\\', '/').replace(/^\.\//, '')); if (!p) return null;
+    try { const b = fs.readFileSync(path.join(this.folder, id, p)); return b.includes(0) ? null : b.toString('utf8').slice(0, MAX_READ); } catch { return null; }
   }
-  /** Kopiuje skill z folderu użytkownika. Oryginału nie rusza. */
-  dodaj(zrodlo) {
-    if (this.moje.size >= MAKS_MOICH) return { powod: 'zaDuzo' };
-    let pliki, cel = null; try {
-      pliki = spis(zrodlo); const glowny = pliki.find(p => GLOWNY.test(p)); if (!glowny) return { powod: 'brakPliku' };
-      if (!czytajOpis(fs.readFileSync(path.join(zrodlo, glowny), 'utf8')).tresc) return { powod: 'pusty' };
+  /** Copies a skill from the user's folder. The original is not touched. */
+  add(source) {
+    if (this.own.size >= MAX_OWN) return { reason: 'tooMany' };
+    let files, target = null; try {
+      files = index(source); const mainFile = files.find(p => MAIN_FILE.test(p)); if (!mainFile) return { reason: 'fileMissing' };
+      if (!parseSkill(fs.readFileSync(path.join(source, mainFile), 'utf8')).content) return { reason: 'empty' };
       let id; do id = `m-${Math.random().toString(36).slice(2, 8).padEnd(6, '0')}`; while (fs.existsSync(path.join(this.folder, id)));
-      cel = path.join(this.folder, id); for (const p of pliki) { const d = path.join(cel, p); fs.mkdirSync(path.dirname(d), { recursive: true }); fs.copyFileSync(path.join(zrodlo, p), d); }
-      fs.writeFileSync(path.join(cel, '.info.json'), JSON.stringify({ folder: path.basename(zrodlo), dodano: Date.now() })); this.wczytaj(); return this.moje.has(id) ? { id } : { powod: 'blad' };
+      target = path.join(this.folder, id); for (const p of files) { const d = path.join(target, p); fs.mkdirSync(path.dirname(d), { recursive: true }); fs.copyFileSync(path.join(source, p), d); }
+      fs.writeFileSync(path.join(target, '.info.json'), JSON.stringify({ folder: path.basename(source), addedAt: Date.now() })); this.load(); return this.own.has(id) ? { id } : { reason: 'error' };
     } catch (e) {
-      if (e.powod) return { powod: e.powod }; if (!pliki) return { powod: 'brakPliku' };
-      this.log('nie dodano skilla', e.message); if (cel) try { this.schowaj(path.basename(cel)); } catch {} return { powod: 'blad' };
+      if (e.reason) return { reason: e.reason }; if (!files) return { reason: 'fileMissing' };
+      this.log('skill not added', e.message); if (target) try { this.stash(path.basename(target)); } catch {} return { reason: 'error' };
     }
   }
-  /** Własne skille do kopii ustawień, z treścią plików. */
-  spakuj() { return [...this.moje.keys()].map(id => { const gdzie = path.join(this.folder, id); return { id, pliki: Object.fromEntries([...spis(gdzie), '.info.json'].filter(p => fs.existsSync(path.join(gdzie, p))).map(p => [p, fs.readFileSync(path.join(gdzie, p)).toString('base64')])) }; }); }
-  /** Dokłada skille z kopii. Te, które już są, zostają bez zmian. */
-  rozpakuj(lista) {
-    for (const s of lista.slice(0, MAKS_MOICH)) try {
-      const wpisy = Object.entries(s?.pliki ?? {}), gdzie = path.join(this.folder, String(s?.id)); if (!/^m-[a-z0-9]{4,12}$/.test(s?.id) || fs.existsSync(gdzie) || this.moje.size >= MAKS_MOICH) continue;
-      if (!wpisy.some(([p]) => GLOWNY.test(p)) || wpisy.length > MAKS_PLIKOW + 1 || wpisy.some(([p, t]) => typeof t !== 'string' || /(^|[\\/])\.\.([\\/]|$)|^[\\/]|[:\x00-\x1f]/.test(p)) || wpisy.reduce((n, [, t]) => n + t.length, 0) > MAKS_ROZMIAR * 1.4) continue;
-      for (const [p, t] of wpisy) { const d = path.join(gdzie, p); fs.mkdirSync(path.dirname(d), { recursive: true }); fs.writeFileSync(d, Buffer.from(t, 'base64')); }
-    } catch (e) { this.log('nie wczytano skilla z kopii', e.message); }
-    this.wczytaj();
+  /** The user's own skills for a settings backup, with the content of their files. */
+  pack() { return [...this.own.keys()].map(id => { const where = path.join(this.folder, id); return { id, files: Object.fromEntries([...index(where), '.info.json'].filter(p => fs.existsSync(path.join(where, p))).map(p => [p, fs.readFileSync(path.join(where, p)).toString('base64')])) }; }); }
+  /** Adds skills from a backup. Those already here stay unchanged. */
+  unpack(list) {
+    for (const s of list.slice(0, MAX_OWN)) try {
+      const entries = Object.entries(s?.files ?? {}), where = path.join(this.folder, String(s?.id)); if (!/^m-[a-z0-9]{4,12}$/.test(s?.id) || fs.existsSync(where) || this.own.size >= MAX_OWN) continue;
+      if (!entries.some(([p]) => MAIN_FILE.test(p)) || entries.length > MAX_FILES + 1 || entries.some(([p, t]) => typeof t !== 'string' || /(^|[\\/])\.\.([\\/]|$)|^[\\/]|[:\x00-\x1f]/.test(p)) || entries.reduce((n, [, t]) => n + t.length, 0) > MAX_SIZE * 1.4) continue;
+      for (const [p, t] of entries) { const d = path.join(where, p); fs.mkdirSync(path.dirname(d), { recursive: true }); fs.writeFileSync(d, Buffer.from(t, 'base64')); }
+    } catch (e) { this.log('skill not loaded from the backup', e.message); }
+    this.load();
   }
-  schowaj(id) { const a = path.join(this.folder, '_archive'); fs.mkdirSync(a, { recursive: true }); fs.renameSync(path.join(this.folder, id), path.join(a, `${id}-${Date.now()}`)); }
-  /** Zabiera skill z listy. Pliki zostają w archiwum. */
-  usun(id) { if (!this.moje.has(id)) return false; try { this.schowaj(id); } catch (e) { this.log('nie usunięto skilla', e.message); return false; } this.moje.delete(id); return true; }
+  stash(id) { const a = path.join(this.folder, '_archive'); fs.mkdirSync(a, { recursive: true }); fs.renameSync(path.join(this.folder, id), path.join(a, `${id}-${Date.now()}`)); }
+  /** Takes a skill off the list. Its files stay in the archive. */
+  remove(id) { if (!this.own.has(id)) return false; try { this.stash(id); } catch (e) { this.log('skill not removed', e.message); return false; } this.own.delete(id); return true; }
 }

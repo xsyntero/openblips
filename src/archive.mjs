@@ -1,49 +1,50 @@
-// „Usuń" niczego nie kasuje: folder projektu i rozmowa jadą razem do archiwum i da się je przywrócić.
+// "Delete" erases nothing: the project folder and the conversation go to the archive together and can be restored.
 import fs from 'node:fs';
 import path from 'node:path';
+import { readTitle } from './legacy-format.mjs';
 
-const spij = ms => new Promise(r => setTimeout(r, ms));
-/** Windows trzyma folder jeszcze chwilę po zatrzymaniu agenta, dlatego kilka prób. */
-export async function przenies(z, na, proby = 25) {
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+/** Windows holds a folder for a moment after an agent stops, hence the few attempts. */
+export async function move(z, target, attempts = 25) {
   for (let i = 1; ; i++) {
-    try { return fs.renameSync(z, na); }
+    try { return fs.renameSync(z, target); }
     catch (e) {
-      // Dokumenty bywają na innym dysku niż dane aplikacji: wtedy plik rozmowy trzeba skopiować.
-      if (e.code === 'EXDEV' && fs.statSync(z).isFile()) { fs.copyFileSync(z, na); fs.rmSync(z); return; }
-      if (i >= proby || !['EPERM', 'EBUSY', 'EACCES', 'ENOTEMPTY'].includes(e.code)) throw e; await spij(200); }
+      // Documents can be on another drive than the app data: then the conversation file has to be copied.
+      if (e.code === 'EXDEV' && fs.statSync(z).isFile()) { fs.copyFileSync(z, target); fs.rmSync(z); return; }
+      if (i >= attempts || !['EPERM', 'EBUSY', 'EACCES', 'ENOTEMPTY'].includes(e.code)) throw e; await sleep(200); }
   }
 }
-export class Archiwum {
-  constructor(folder, { proby } = {}) { this.folder = folder; this.proby = proby; }
-  /** Przenosi oba elementy albo żaden. Zwraca nazwę wpisu w archiwum. */
-  async schowaj(id, folder, rozmowa, wersje) {
+export class Archive {
+  constructor(folder, { attempts } = {}) { this.folder = folder; this.attempts = attempts; }
+  /** Moves both items or neither. Returns the name of the archive entry. */
+  async stash(id, folder, conversation, versions) {
     const d = new Date(), z2 = n => String(n).padStart(2, '0');
-    const baza = `${id}_${d.getFullYear()}-${z2(d.getMonth() + 1)}-${z2(d.getDate())}_${z2(d.getHours())}${z2(d.getMinutes())}${z2(d.getSeconds())}`;
-    let nazwa = baza, n = 1; while (fs.existsSync(path.join(this.folder, nazwa))) nazwa = `${baza}-${++n}`;
-    const cel = path.join(this.folder, nazwa); fs.mkdirSync(cel, { recursive: true });
-    const sa = fs.existsSync(folder);
-    if (sa) await przenies(folder, path.join(cel, 'pliki'), this.proby);
-    try { await przenies(rozmowa, path.join(cel, 'rozmowa.json'), this.proby); }
-    catch (e) { if (sa) await przenies(path.join(cel, 'pliki'), folder, this.proby); throw e; }
-    // Wersje to dodatek: gdy się nie przeniosą, projekt i tak jest bezpieczny w archiwum.
-    if (wersje && fs.existsSync(wersje)) await przenies(wersje, path.join(cel, 'wersje'), this.proby).catch(() => {});
-    return nazwa;
+    const base = `${id}_${d.getFullYear()}-${z2(d.getMonth() + 1)}-${z2(d.getDate())}_${z2(d.getHours())}${z2(d.getMinutes())}${z2(d.getSeconds())}`;
+    let name = base, n = 1; while (fs.existsSync(path.join(this.folder, name))) name = `${base}-${++n}`;
+    const target = path.join(this.folder, name); fs.mkdirSync(target, { recursive: true });
+    const hasItems = fs.existsSync(folder);
+    if (hasItems) await move(folder, path.join(target, 'pliki'), this.attempts);
+    try { await move(conversation, path.join(target, 'rozmowa.json'), this.attempts); }
+    catch (e) { if (hasItems) await move(path.join(target, 'pliki'), folder, this.attempts); throw e; }
+    // Versions are an extra: if they cannot be moved, the project is still safe in the archive.
+    if (versions && fs.existsSync(versions)) await move(versions, path.join(target, 'wersje'), this.attempts).catch(() => {});
+    return name;
   }
-  /** Nazwa projektu z nazwy wpisu, albo null, gdy to nie jest wpis archiwum. */
-  id(nazwa) { const m = /^([a-z0-9-]+)_\d{4}-\d\d-\d\d_\d{6}(-\d+)?$/.exec(nazwa); return m && fs.existsSync(path.join(this.folder, nazwa, 'rozmowa.json')) ? m[1] : null; }
-  /** Projekty do przywrócenia, od ostatnio usuniętego. Uszkodzone wpisy pomija. */
-  lista() {
-    let nazwy = []; try { nazwy = fs.readdirSync(this.folder); } catch {}
-    return nazwy.filter(n => this.id(n)).flatMap(n => {
-      try { const { stan } = JSON.parse(fs.readFileSync(path.join(this.folder, n, 'rozmowa.json'), 'utf8')), [, r, m, d, g, i, s] = /_(\d{4})-(\d\d)-(\d\d)_(\d\d)(\d\d)(\d\d)/.exec(n).map(Number); return [{ archiwum: n, nazwa: stan.nazwa || stan.tytul, usunieto: +new Date(r, m - 1, d, g, i, s) }]; } catch { return []; }
-    }).sort((a, b) => b.usunieto - a.usunieto);
+  /** The project name from an entry name, or null when it is not an archive entry. */
+  id(name) { const m = /^([a-z0-9-]+)_\d{4}-\d\d-\d\d_\d{6}(-\d+)?$/.exec(name); return m && fs.existsSync(path.join(this.folder, name, 'rozmowa.json')) ? m[1] : null; }
+  /** Projects that can be restored, most recently deleted first. Damaged entries are skipped. */
+  list() {
+    let names = []; try { names = fs.readdirSync(this.folder); } catch {}
+    return names.filter(n => this.id(n)).flatMap(n => {
+      try { const title = readTitle(JSON.parse(fs.readFileSync(path.join(this.folder, n, 'rozmowa.json'), 'utf8'))), [, r, m, d, g, i, s] = /_(\d{4})-(\d\d)-(\d\d)_(\d\d)(\d\d)(\d\d)/.exec(n).map(Number); return [{ archive: n, name: title, deletedAt: +new Date(r, m - 1, d, g, i, s) }]; } catch { return []; }
+    }).sort((a, b) => b.deletedAt - a.deletedAt);
   }
-  async przywroc(nazwa, folder, rozmowa, wersje) {
-    const z = path.join(this.folder, nazwa), pliki = path.join(z, 'pliki'), sa = fs.existsSync(pliki);
-    if (sa) await przenies(pliki, folder, this.proby);
-    try { await przenies(path.join(z, 'rozmowa.json'), rozmowa, this.proby); }
-    catch (e) { if (sa) await przenies(folder, pliki, this.proby); throw e; }
-    if (wersje && fs.existsSync(path.join(z, 'wersje'))) { fs.mkdirSync(path.dirname(wersje), { recursive: true }); await przenies(path.join(z, 'wersje'), wersje, this.proby).catch(() => {}); }
-    try { fs.rmdirSync(z); } catch {}     // tylko pusty folder
+  async restoreItem(name, folder, conversation, versions) {
+    const z = path.join(this.folder, name), files = path.join(z, 'pliki'), hasItems = fs.existsSync(files);
+    if (hasItems) await move(files, folder, this.attempts);
+    try { await move(path.join(z, 'rozmowa.json'), conversation, this.attempts); }
+    catch (e) { if (hasItems) await move(folder, files, this.attempts); throw e; }
+    if (versions && fs.existsSync(path.join(z, 'wersje'))) { fs.mkdirSync(path.dirname(versions), { recursive: true }); await move(path.join(z, 'wersje'), versions, this.attempts).catch(() => {}); }
+    try { fs.rmdirSync(z); } catch {}     // only an empty folder
   }
 }

@@ -1,36 +1,36 @@
-// Teksty w wybranym języku i małe pomocnicze funkcje. Same słowa są w src/i18n.mjs.
-import { JEZYKI } from '../src/i18n.mjs';
-/** Bieżący słownik. Po zmianie języka okno rysuje się od nowa, więc zawsze czytaj T w chwili rysowania. */
-export let T = JEZYKI.en, lokal = 'en-GB';
-export function ustawJezyk({ jezyk, lokal: l }) { T = JEZYKI[jezyk]; lokal = l; document.documentElement.lang = jezyk; }
+// Texts in the chosen language and small helper functions. The words themselves are in src/i18n.mjs.
+import { LANGUAGES } from '../src/i18n.mjs';
+/** The current dictionary. After a language change the window is drawn again, so always read T while rendering. */
+export let T = LANGUAGES.en, locale = 'en-GB';
+export function setLanguage({ language, locale: l }) { T = LANGUAGES[language]; locale = l; document.documentElement.lang = language; }
 
-/** Format godziny z ustawień: 'auto' zostawia ten, którego używa Windows. */
-let zegar = 'auto'; export const ustawZegar = z => { zegar = z; };
-/** Data i godzina w języku okna, z wybranym zegarem. */
-export const termin = (t, opcje) => new Date(t).toLocaleString(lokal, { ...opcje, hour: 'numeric', minute: '2-digit', ...(zegar !== 'auto' && { hourCycle: zegar === '12' ? 'h12' : 'h23' }) });
-export const godzina = t => termin(t, {});
-/** Dzień i godzina, gdy sama data nie wystarczy. */
-export const chwila = t => { const k = kiedy(t), g = godzina(t); return k === g ? g : `${k}, ${g}`; };
-export const kiedy = t => { const d = new Date(t), dni = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return dni <= 0 ? godzina(t) : dni === 1 ? T.wczoraj : d.toLocaleDateString(lokal, { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }); };
-export const duza = t => (t ? t[0].toUpperCase() + t.slice(1) : t);
-export const dlugo = ms => { const x = Math.max(0, Math.round(ms / 1000)); return x < 60 ? `${x} s` : `${Math.floor(x / 60)} min ${x % 60} s`; };
-/** Kod czynności z silnika → zdanie. Stare rozmowy mają w tym miejscu gotowy tekst. */
-export const czynnosc = (x, zrobione = false) => { if (!Array.isArray(x)) return x ?? ''; const [k, ...a] = x; return T.krok[k] ? T.krok[k](...a)[zrobione ? 1 : 0] : T.teraz[k]?.(...a.map(ktoTo)) ?? ''; };
-/** Imiona agentów do zdań: klucz roli → { nazwa, komu }. Agent, którego nie ma już w ustawieniach, to „Dawny agent”, a nie jego klucz. */
-let imiona = {}; export const ustawImiona = i => { imiona = i; }; export const ktoTo = k => imiona[k] ?? { nazwa: T.dawnyAgent, komu: T.dawnemuAgentowi };
-export const opisProjektu = (p, role) => (p.pyta ? T.czekaNaOdp : p.faza === 'praca' ? T.pracuje(role[p.kto]?.nazwa) : T.fazy[p.faza] ?? (p.gotowy ? T.gotowy : T.czekaNaWiad));
-/** Poprawki po Testerze. Silnik cofa `zrobione` chwilę przed tym, jak zapisze `poprawka`, a wtedy zadanie trzyma jeszcze Tester, który już skończył. */
-const poprawki = s => !!s.poprawka || (s.ma === 'tester' && s.agenci.tester?.stan === 'skończył');
-/** Czy agent zaczął już w tej rundzie. Po nowym zadaniu silnik pamięta jeszcze stany z poprzedniego, więc samo „skończył” (a w trakcie pracy „zatrzymany”) nie wystarcza. Poprawki po Testerze to wciąż ta sama runda, choć silnik cofa wtedy `zrobione`. Kto nie bierze udziału w rundzie, na nic nie czeka i wygląda tak, jak mówi silnik: jedyny agent projektu, ktoś spoza zespołu, a po prośbie wprost (`czat`) każdy poza adresatem i Testerem. */
-export function zaczal(s, k) {
-  const stan = s.agenci[k]?.stan ?? 'czeka';
-  if (s.sklad.length < 2 || !s.sklad.includes(k) || s.zrobione.includes(k) || s.ma === k) return true;
-  if (s.czat && ![s.czat, 'tester'].includes(k)) return stan !== 'czeka';
-  return ['pracuje', 'pyta', s.faza !== 'praca' && 'zatrzymany'].includes(stan) || poprawki(s);
+/** The time format from the settings: 'auto' keeps the one Windows uses. */
+let clock = 'auto'; export const setClock = z => { clock = z; };
+/** Date and time in the language of the window, with the chosen clock. */
+export const due = (t, options) => new Date(t).toLocaleString(locale, { ...options, hour: 'numeric', minute: '2-digit', ...(clock !== 'auto' && { hourCycle: clock === '12' ? 'h12' : 'h23' }) });
+export const timeOf = t => due(t, {});
+/** Day and time, when the date alone is not enough. */
+export const momentOf = t => { const k = whenText(t), g = timeOf(t); return k === g ? g : `${k}, ${g}`; };
+export const whenText = t => { const d = new Date(t), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return days <= 0 ? timeOf(t) : days === 1 ? T.yesterday : d.toLocaleDateString(locale, { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }); };
+export const capitalize = t => (t ? t[0].toUpperCase() + t.slice(1) : t);
+export const duration = ms => { const x = Math.max(0, Math.round(ms / 1000)); return x < 60 ? `${x} s` : `${Math.floor(x / 60)} min ${x % 60} s`; };
+/** An activity code from the engine → a sentence. Old conversations have ready text in this place. */
+export const activity = (x, finished = false) => { if (!Array.isArray(x)) return x ?? ''; const [k, ...a] = x; return T.step[k] ? T.step[k](...a)[finished ? 1 : 0] : T.now[k]?.(...a.map(whoIs)) ?? ''; };
+/** Agent names for sentences: role key → { name, whom }. An agent no longer in the settings is a "Former agent", not its key. */
+let names = {}; export const setNames = i => { names = i; }; export const whoIs = k => names[k] ?? { name: T.formerAgent, whom: T.toFormerAgent };
+export const projectStatus = (p, roles) => (p.asks ? T.waitingForAnswer : p.phase === 'work' ? T.working(roles[p.who]?.name) : T.phases[p.phase] ?? (p.finishedTeam ? T.finishedTeam : T.waitingForMessage));
+/** Fixes after the Tester. The engine rolls back `finished` a moment before it saves `isFix`, and the task is then still held by the Tester, who has already finished. */
+const fixRounds = s => !!s.isFix || (s.holder === 'tester' && s.agents.tester?.state === 'finished');
+/** Whether the agent has started in this round. After a new task the engine still remembers the states of the previous one, so "finished" alone (or "stopped" while work is going on) is not enough. Fixes after the Tester are still the same round, although the engine rolls back `finished`. Whoever takes no part in the round waits for nothing and looks as the engine says: the project's only agent, someone outside the team, and after a direct request (`chat`) everyone but the recipient and the Tester. */
+export function hasStarted(s, k) {
+  const state = s.agents[k]?.state ?? 'waiting';
+  if (s.lineup.length < 2 || !s.lineup.includes(k) || s.finished.includes(k) || s.holder === k) return true;
+  if (s.chat && ![s.chat, 'tester'].includes(k)) return state !== 'waiting';
+  return ['working', 'asks', s.phase !== 'work' && 'stopped'].includes(state) || fixRounds(s);
 }
-/** Stan agenta tak, jak ma go pokazać okno: kto nie zaczął w tej rundzie, czeka, bez czynności i czasu z poprzedniej. */
-export const wRundzie = (s, k) => (zaczal(s, k) ? s.agenci[k] : { stan: 'czeka', teraz: [k === 'planista' ? 'czeka' : 'czekaZadanie'], czas: 0 });
-/** Stan agenta dla miny i dla czytnika ekranu. Kto oddał swój etap, jest gotowy, także Planista, który ma wtedy w silniku „czeka”. */
-export const stanAgenta = (s, k) => (s.zrobione.includes(k) && s.ma !== k ? 'skończył' : wRundzie(s, k)?.stan ?? 'czeka');
-export const nazwaStanu = (s, k) => T.stan[stanAgenta(s, k)];
-export const opisStanu = (s, role) => { const k = s.sklad.find(x => ['pracuje', 'pyta'].includes(s.agenci[x]?.stan)); return s.faza === 'praca' && k ? (s.agenci[k].stan === 'pyta' ? T.czekaNaCiebie : T.pracuje(role[k].nazwa)) : T.fazy[s.faza] ?? (s.sklad.length > 1 && s.sklad.every(x => s.zrobione.includes(x)) ? T.gotowe : T.czekaNaWiad); };
+/** The agent's state as the window should show it: whoever has not started in this round is waiting, without the activity and time of the previous one. */
+export const inRound = (s, k) => (hasStarted(s, k) ? s.agents[k] : { state: 'waiting', now: [k === 'planner' ? 'waiting' : 'awaitingTask'], time: 0 });
+/** The agent's state for its mood and for screen readers. Whoever handed in their stage is done, also the Planner, who is then "waiting" in the engine. */
+export const agentState = (s, k) => (s.finished.includes(k) && s.holder !== k ? 'finished' : inRound(s, k)?.state ?? 'waiting');
+export const stateName = (s, k) => T.state[agentState(s, k)];
+export const teamStatus = (s, roles) => { const k = s.lineup.find(x => ['working', 'asks'].includes(s.agents[x]?.state)); return s.phase === 'work' && k ? (s.agents[k].state === 'asks' ? T.waitingForYou : T.working(roles[k].name)) : T.phases[s.phase] ?? (s.lineup.length > 1 && s.lineup.every(x => s.finished.includes(x)) ? T.done : T.waitingForMessage); };

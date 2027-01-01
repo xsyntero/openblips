@@ -1,106 +1,106 @@
-// Agenci po zmianach użytkownika: gotowe role z roles.mjs, poprawki do nich i agenci dodani własnoręcznie.
-// W ustawieniach zapisujemy tylko to, co różni się od zaleceń, więc nowa wersja aplikacji może zalecenia ulepszyć.
-// Kolejność, od najważniejszego: zmiana agenta w projekcie, zmiana całego zespołu w projekcie („*”), ustawienia agenta, model dla całego zespołu, tryb pracy.
-import { ROLE, WLASNY, DOBRANY, polecenie } from './roles.mjs';
-import { KOLORY, GLOWY, WYGLAD_ROLI, WYSILKI } from './appearance.mjs';
-import { GOTOWE } from './skills.mjs';
-import { poprawny } from './models.mjs';
+// Agents with the user's changes: the built-in roles from roles.mjs, overrides for them, and agents the user added.
+// The settings hold only what differs from the recommendations, so a new version of the app can improve the recommendations.
+// Order, most important first: a change of the agent in the project, a change of the whole team in the project ("*"), the agent's settings, the model for the whole team, the work mode.
+import { ROLES, CUSTOM, PICKED, command } from './roles.mjs';
+import { COLORS, HEADS, ROLE_LOOKS, EFFORTS } from './appearance.mjs';
+import { BUILT_IN } from './skills.mjs';
+import { isValid } from './models.mjs';
 
-/** Ile limitu może zużywać zespół: rola → [model, wysiłek]. „zalecany" bierze wartości z roles.mjs. */
-export const TRYBY = {
-  oszczedny: { planista: ['sonnet', 'low'], budowniczy: ['sonnet', 'medium'], programista: ['sonnet', 'medium'], narzedziowiec: ['sonnet', 'medium'], grafik: ['sonnet', 'low'], tester: ['sonnet', 'low'], badacz: ['sonnet', 'low'], analityk: ['sonnet', 'medium'], dzwiekowiec: ['sonnet', 'low'], redaktor: ['sonnet', 'low'], tlumacz: ['sonnet', 'low'], wlasny: ['sonnet', 'low'] },
-  zalecany: null,
-  dokladny: { planista: ['opus', 'medium'], budowniczy: ['opus', 'high'], programista: ['opus', 'high'], narzedziowiec: ['opus', 'high'], grafik: ['opus', 'high'], tester: ['opus', 'medium'], badacz: ['opus', 'medium'], analityk: ['opus', 'high'], dzwiekowiec: ['opus', 'high'], redaktor: ['opus', 'medium'], tlumacz: ['opus', 'high'], wlasny: ['opus', 'high'] },
+/** How much of the limit the team may use: role → [model, effort]. "recommended" takes the values from roles.mjs. */
+export const MODES = {
+  light: { planner: ['sonnet', 'low'], builder: ['sonnet', 'medium'], coder: ['sonnet', 'medium'], toolmaker: ['sonnet', 'medium'], artist: ['sonnet', 'low'], tester: ['sonnet', 'low'], researcher: ['sonnet', 'low'], analyst: ['sonnet', 'medium'], soundDesigner: ['sonnet', 'low'], editor: ['sonnet', 'low'], translator: ['sonnet', 'low'], custom: ['sonnet', 'low'] },
+  recommended: null,
+  thorough: { planner: ['opus', 'medium'], builder: ['opus', 'high'], coder: ['opus', 'high'], toolmaker: ['opus', 'high'], artist: ['opus', 'high'], tester: ['opus', 'medium'], researcher: ['opus', 'medium'], analyst: ['opus', 'high'], soundDesigner: ['opus', 'high'], editor: ['opus', 'medium'], translator: ['opus', 'high'], custom: ['opus', 'high'] },
 };
-export const MAKS_WLASNYCH = 6, MAKS_NOTATEK = 40;
-const SIEC = ['WebSearch', 'WebFetch'], POLECENIA = ['PowerShell'];
-const linia = (t, ile) => String(t ?? '').replace(/[\s\x00-\x1f]+/g, ' ').trim().slice(0, ile), akapit = (t, ile) => String(t ?? '').replace(/\r/g, '').replace(/[\x00-\x09\x0b-\x1f]/g, ' ').trim().slice(0, ile);
+export const MAX_CUSTOM = 6, MAX_NOTES = 40;
+const WEB_TOOLS = ['WebSearch', 'WebFetch'], COMMANDS = ['PowerShell'];
+const line = (t, count) => String(t ?? '').replace(/[\s\x00-\x1f]+/g, ' ').trim().slice(0, count), paragraph = (t, count) => String(t ?? '').replace(/\r/g, '').replace(/[\x00-\x09\x0b-\x1f]/g, ' ').trim().slice(0, count);
 
-/** Zostawia tylko znane pola z dozwolonymi wartościami. Pusta wartość albo null oznacza „jak w zaleceniach". */
-function oczysc(z, wlasny) {
-  const w = {}, z_listy = (pole, lista) => { if (pole in z) w[pole] = lista.includes(z[pole]) ? z[pole] : null; }, tak_nie = pole => { if (pole in z) w[pole] = typeof z[pole] === 'boolean' ? z[pole] : null; };
-  if ('nazwa' in z) w.nazwa = linia(z.nazwa, 24) || null;
-  if ('wskazowki' in z) w.wskazowki = akapit(z.wskazowki, 2000) || null;
-  if ('instrukcja' in z) w.instrukcja = akapit(z.instrukcja, 8000) || null;
-  if ('model' in z) w.model = poprawny(z.model) ? z.model : null;
-  z_listy('kolor', Object.keys(KOLORY)); z_listy('glowa', GLOWY); z_listy('wysilek', WYSILKI); tak_nie('siec'); tak_nie('polecenia');
-  if ('umiejetnosci' in z) w.umiejetnosci = Array.isArray(z.umiejetnosci) ? [...new Set(z.umiejetnosci.filter(x => typeof x === 'string' && /^[a-z0-9-]{1,40}$/.test(x)))].slice(0, 60) : null;
-  if (wlasny) { if ('opis' in z) w.opis = akapit(z.opis, 4000) || null; if ('zawsze' in z) w.zawsze = z.zawsze === true; }
+/** Keeps only known fields with allowed values. An empty value or null means "as recommended". */
+function clean(z, custom) {
+  const w = {}, from_list = (field, list) => { if (field in z) w[field] = list.includes(z[field]) ? z[field] : null; }, boolean = field => { if (field in z) w[field] = typeof z[field] === 'boolean' ? z[field] : null; };
+  if ('name' in z) w.name = line(z.name, 24) || null;
+  if ('wishes' in z) w.wishes = paragraph(z.wishes, 2000) || null;
+  if ('instructions' in z) w.instructions = paragraph(z.instructions, 8000) || null;
+  if ('model' in z) w.model = isValid(z.model) ? z.model : null;
+  from_list('color', Object.keys(COLORS)); from_list('head', HEADS); from_list('effort', EFFORTS); boolean('web'); boolean('commands');
+  if ('skillIds' in z) w.skillIds = Array.isArray(z.skillIds) ? [...new Set(z.skillIds.filter(x => typeof x === 'string' && /^[a-z0-9-]{1,40}$/.test(x)))].slice(0, 60) : null;
+  if (custom) { if ('description' in z) w.description = paragraph(z.description, 4000) || null; if ('always' in z) w.always = z.always === true; }
   return w;
 }
-const nowyNumer = () => `n${Math.random().toString(36).slice(2, 8).padEnd(6, '0')}`;
-const takieSame = (a, b) => (Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every(x => b.includes(x)) : a === b);
-const niepuste = a => Object.fromEntries(Object.entries(a).filter(([, v]) => v !== null && v !== undefined));
-/** Agent dobrany tylko do jednego projektu. Nie ma go w ustawieniach. */
-export const TYLKO_TU = /^p-[a-z0-9]{1,16}$/;
+const newNumber = () => `n${Math.random().toString(36).slice(2, 8).padEnd(6, '0')}`;
+const sameKind = (a, b) => (Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every(x => b.includes(x)) : a === b);
+const nonEmpty = a => Object.fromEntries(Object.entries(a).filter(([, v]) => v !== null && v !== undefined));
+/** An agent picked for one project only. It is not in the settings. */
+export const ONLY_HERE = /^p-[a-z0-9]{1,16}$/;
 
-export class Agenci {
-  /** `u` to obiekt ustawień: czytamy i zmieniamy `u.agenci`, `u.tryb`, `u.modelZespolu` i `u.pamiec`. `zapisz` woła się po każdej zmianie. `skille` i `modele` mówią, co jest teraz dostępne (null: jeszcze nie wiadomo). */
-  constructor(u, zapisz = () => {}, { skille = () => Object.keys(GOTOWE), modele = () => null } = {}) {
-    Object.assign(this, { u, zapisz, skille, modele });
-    const stare = u.agenci && typeof u.agenci === 'object' ? u.agenci : {}; u.agenci = {};
-    if (!(u.tryb in TRYBY)) u.tryb = 'zalecany'; if (!poprawny(u.modelZespolu)) u.modelZespolu = null;
-    // Plik ustawień mógł ktoś zmienić ręcznie, więc przechodzi przez to samo sito co okno.
-    for (const [k, a] of Object.entries(stare)) if (a && typeof a === 'object' && (ROLE[k] || (/^w-[a-z0-9]{1,16}$/.test(k) && a.nazwa && a.opis))) { const n = { ...this.bezPustych(k, oczysc(a, !ROLE[k])), ...(a.usuniety && !ROLE[k] && { usuniety: true }) }; if (Object.keys(n).length) u.agenci[k] = n; }
-    const pamiec = u.pamiec && typeof u.pamiec === 'object' ? u.pamiec : {}; u.pamiec = {};
-    for (const [k, l] of Object.entries(pamiec)) if ((ROLE[k] || u.agenci[k]) && Array.isArray(l)) { const d = l.filter(x => x && typeof x === 'object' && linia(x.tekst, 300)).slice(-MAKS_NOTATEK).map(x => ({ id: /^n[a-z0-9]{4,12}$/.test(x.id) ? x.id : nowyNumer(), tekst: linia(x.tekst, 300), skad: linia(x.skad, 60), czas: Number(x.czas) || 0 })); if (d.length) u.pamiec[k] = d; }
+export class Agents {
+  /** `u` is the settings object: `u.agents`, `u.mode`, `u.teamModel` and `u.memory` are read and changed. `save` is called after every change. `skills` and `models` say what is available now (null: not known yet). */
+  constructor(u, save = () => {}, { skills = () => Object.keys(BUILT_IN), models = () => null } = {}) {
+    Object.assign(this, { u, save, skills, models });
+    const old = u.agents && typeof u.agents === 'object' ? u.agents : {}; u.agents = {};
+    if (!(u.mode in MODES)) u.mode = 'recommended'; if (!isValid(u.teamModel)) u.teamModel = null;
+    // Someone may have edited the settings file by hand, so it goes through the same filter as the window.
+    for (const [k, a] of Object.entries(old)) if (a && typeof a === 'object' && (ROLES[k] || (/^w-[a-z0-9]{1,16}$/.test(k) && a.name && a.description))) { const n = { ...this.withoutEmpty(k, clean(a, !ROLES[k])), ...(a.deleted && !ROLES[k] && { deleted: true }) }; if (Object.keys(n).length) u.agents[k] = n; }
+    const memory = u.memory && typeof u.memory === 'object' ? u.memory : {}; u.memory = {};
+    for (const [k, l] of Object.entries(memory)) if ((ROLES[k] || u.agents[k]) && Array.isArray(l)) { const d = l.filter(x => x && typeof x === 'object' && line(x.text, 300)).slice(-MAX_NOTES).map(x => ({ id: /^n[a-z0-9]{4,12}$/.test(x.id) ? x.id : newNumber(), text: line(x.text, 300), origin: line(x.origin, 60), time: Number(x.time) || 0 })); if (d.length) u.memory[k] = d; }
   }
-  /** Zapisuje na stałe coś, co użytkownik ustalił. `zamiast` to numer notatki, którą nowa zastępuje. Zwraca notatkę albo null. */
-  zapamietaj(k, tekst, skad = '', zamiast = null) {
-    const t = linia(tekst, 300); if (!t || !(ROLE[k] || (this.u.agenci[k] && !this.u.agenci[k].usuniety))) return null;
-    const l = (this.u.pamiec[k] ?? []).filter(x => x.id !== zamiast), jest = l.find(x => x.tekst.toLowerCase() === t.toLowerCase()); if (jest) { this.u.pamiec[k] = l; this.zapisz(); return jest; }
-    const n = { id: nowyNumer(), tekst: t, skad: linia(skad, 60), czas: Date.now() }; this.u.pamiec[k] = [...l, n].slice(-MAKS_NOTATEK); this.zapisz(); return n;
+  /** Saves for good something the user decided. `replaces` is the number of the note the new one replaces. Returns the note or null. */
+  memorize(k, text, origin = '', replaces = null) {
+    const t = line(text, 300); if (!t || !(ROLES[k] || (this.u.agents[k] && !this.u.agents[k].deleted))) return null;
+    const l = (this.u.memory[k] ?? []).filter(x => x.id !== replaces), exists = l.find(x => x.text.toLowerCase() === t.toLowerCase()); if (exists) { this.u.memory[k] = l; this.save(); return exists; }
+    const n = { id: newNumber(), text: t, origin: line(origin, 60), time: Date.now() }; this.u.memory[k] = [...l, n].slice(-MAX_NOTES); this.save(); return n;
   }
-  zapomnij(k, id) { const l = this.u.pamiec[k]; if (!l?.some(x => x.id === id)) return false; const n = l.filter(x => x.id !== id); if (n.length) this.u.pamiec[k] = n; else delete this.u.pamiec[k]; this.zapisz(); return true; }
-  /** Model z listy konta. Gdy konto go już nie ma, wraca null, czyli „weź następny”. */
-  jest(id) { const l = this.modele(); return id && (!l || l.includes(id)) ? id : null; }
-  zalecane(k) { const baza = ROLE[k] ?? (TYLKO_TU.test(k) ? DOBRANY : WLASNY), [model, wysilek] = TRYBY[this.u.tryb]?.[ROLE[k] ? k : 'wlasny'] ?? [baza.model, baza.effort]; return { model: this.jest(this.u.modelZespolu) ?? model, wysilek, umiejetnosci: baza.umiejetnosci, instrukcja: ROLE[k]?.instrukcja, siec: baza.narzedzia.includes(SIEC[0]), polecenia: baza.narzedzia.includes(POLECENIA[0]), ...(WYGLAD_ROLI[k] ?? { kolor: 'fiolet', glowa: 'kapsula' }) }; }
-  bezPustych(k, a) { const z = this.zalecane(k); return Object.fromEntries(Object.entries(niepuste(a)).filter(([p, v]) => !ROLE[k] || !takieSame(v, z[p]))); }
+  forget(k, id) { const l = this.u.memory[k]; if (!l?.some(x => x.id === id)) return false; const n = l.filter(x => x.id !== id); if (n.length) this.u.memory[k] = n; else delete this.u.memory[k]; this.save(); return true; }
+  /** A model from the account's list. When the account no longer has it, null comes back, which means "take the next one". */
+  has(id) { const l = this.models(); return id && (!l || l.includes(id)) ? id : null; }
+  recommendedIds(k) { const base = ROLES[k] ?? (ONLY_HERE.test(k) ? PICKED : CUSTOM), [model, effort] = MODES[this.u.mode]?.[ROLES[k] ? k : 'custom'] ?? [base.model, base.effort]; return { model: this.has(this.u.teamModel) ?? model, effort, skillIds: base.skillIds, instructions: ROLES[k]?.instructions, web: base.tools.includes(WEB_TOOLS[0]), commands: base.tools.includes(COMMANDS[0]), ...(ROLE_LOOKS[k] ?? { color: 'violet', head: 'capsule' }) }; }
+  withoutEmpty(k, a) { const z = this.recommendedIds(k); return Object.fromEntries(Object.entries(nonEmpty(a)).filter(([p, v]) => !ROLES[k] || !sameKind(v, z[p]))); }
 
-  /** Zmiany zapisane w projekcie przechodzą przez to samo sito. Klucz „*” to model i wysiłek całego zespołu. */
-  oczyscProjekt(zmiany) {
-    const w = {}; for (const [k, a] of Object.entries(zmiany && typeof zmiany === 'object' ? zmiany : {})) {
-      if (!a || typeof a !== 'object') continue; const tu = TYLKO_TU.test(k); if (k !== '*' && !tu && !ROLE[k] && !this.u.agenci[k]) continue;
-      let c = niepuste(oczysc(a, !ROLE[k])); if (k === '*') c = niepuste({ model: c.model, wysilek: c.wysilek }); if (tu && (!c.nazwa || !c.opis)) continue; if (Object.keys(c).length) w[k] = c;
+  /** Changes saved in a project go through the same filter. The key "*" is the model and effort of the whole team. */
+  cleanProject(changes) {
+    const w = {}; for (const [k, a] of Object.entries(changes && typeof changes === 'object' ? changes : {})) {
+      if (!a || typeof a !== 'object') continue; const here = ONLY_HERE.test(k); if (k !== '*' && !here && !ROLES[k] && !this.u.agents[k]) continue;
+      let c = nonEmpty(clean(a, !ROLES[k])); if (k === '*') c = nonEmpty({ model: c.model, effort: c.effort }); if (here && (!c.name || !c.description)) continue; if (Object.keys(c).length) w[k] = c;
     } return w;
   }
-  /** Pełne role dla silnika, w kolejności pracy. Tester jest zawsze ostatni. Usunięci zostają, bo starsze projekty wciąż ich mają. */
-  role(zmiany = {}) {
-    const sa = this.skille(), { model, wysilek } = zmiany['*'] ?? {}, rola = k => {
-      const a = { ...this.u.agenci[k], ...(model && { model }), ...(wysilek && { wysilek }), ...zmiany[k] }, z = this.zalecane(k), g = ROLE[k], baza = g ?? (TYLKO_TU.test(k) ? DOBRANY : WLASNY);
-      const moze = (pole, lista) => (k !== 'planista' && (a[pole] ?? z[pole]) ? lista : []), narzedzia = k === 'planista' ? baza.narzedzia : [...baza.narzedzia.filter(n => !SIEC.includes(n) && !POLECENIA.includes(n)), ...(this.u.internet === false ? [] : moze('siec', SIEC)), ...moze('polecenia', POLECENIA)];
-      return { ...baza, prompt: polecenie(baza, a.instrukcja ?? (g ? g.instrukcja : WLASNY.instrukcja(a.nazwa, a.opis))), narzedzia, nazwa: a.nazwa ?? baza.nazwa, wlasnaNazwa: a.nazwa, model: this.jest(a.model) ?? z.model, effort: a.wysilek ?? z.wysilek, wskazowki: a.wskazowki, umiejetnosci: sa.filter(x => (a.umiejetnosci ?? z.umiejetnosci).includes(x)), wlasny: !g, opis: a.opis, zawsze: a.zawsze === true, usuniety: a.usuniety === true, tylkoTu: TYLKO_TU.test(k), notatki: this.u.pamiec[k] ?? [] };
+  /** Full roles for the engine, in working order. The Tester is always last. Deleted ones stay, because older projects still have them. */
+  roles(changes = {}) {
+    const hasItems = this.skills(), { model, effort } = changes['*'] ?? {}, role = k => {
+      const a = { ...this.u.agents[k], ...(model && { model }), ...(effort && { effort }), ...changes[k] }, z = this.recommendedIds(k), g = ROLES[k], base = g ?? (ONLY_HERE.test(k) ? PICKED : CUSTOM);
+      const can = (field, list) => (k !== 'planner' && (a[field] ?? z[field]) ? list : []), tools = k === 'planner' ? base.tools : [...base.tools.filter(n => !WEB_TOOLS.includes(n) && !COMMANDS.includes(n)), ...(this.u.internet === false ? [] : can('web', WEB_TOOLS)), ...can('commands', COMMANDS)];
+      return { ...base, prompt: command(base, a.instructions ?? (g ? g.instructions : CUSTOM.instructions(a.name, a.description))), tools, name: a.name ?? base.name, customName: a.name, model: this.has(a.model) ?? z.model, effort: a.effort ?? z.effort, wishes: a.wishes, skillIds: hasItems.filter(x => (a.skillIds ?? z.skillIds).includes(x)), custom: !g, description: a.description, always: a.always === true, deleted: a.deleted === true, onlyHere: ONLY_HERE.test(k), notes: this.u.memory[k] ?? [] };
     };
-    // Agenci ułożeni do projektu budują go, więc idą zaraz po tych, którzy przygotowują materiały.
-    const gotowi = Object.keys(ROLE).filter(k => k !== 'tester'), ile = gotowi.findIndex(k => k !== 'planista' && !ROLE[k].przygotowuje);
-    return Object.fromEntries([...gotowi.slice(0, ile), ...Object.keys(zmiany).filter(k => TYLKO_TU.test(k)), ...gotowi.slice(ile), ...Object.keys(this.u.agenci).filter(k => !ROLE[k]), 'tester'].map(k => [k, rola(k)]));
+    // Agents made for a project build it, so they go right after those who prepare materials.
+    const builtIn = Object.keys(ROLES).filter(k => k !== 'tester'), count = builtIn.findIndex(k => k !== 'planner' && !ROLES[k].prepares);
+    return Object.fromEntries([...builtIn.slice(0, count), ...Object.keys(changes).filter(k => ONLY_HERE.test(k)), ...builtIn.slice(count), ...Object.keys(this.u.agents).filter(k => !ROLES[k]), 'tester'].map(k => [k, role(k)]));
   }
-  /** To samo dla okna, bez poleceń. */
-  dlaOkna(zmiany = {}) {
-    return Object.fromEntries(Object.entries(this.role(zmiany)).map(([k, r]) => { const a = { ...this.u.agenci[k], ...zmiany[k] }, z = this.zalecane(k);
-      return [k, { nazwa: a.nazwa ?? null, opis: a.opis ?? null, kolor: a.kolor ?? z.kolor, glowa: a.glowa ?? z.glowa, model: r.model, wysilek: r.effort, wskazowki: a.wskazowki ?? '', notatki: r.notatki, umiejetnosci: r.umiejetnosci, wlasny: r.wlasny, zawsze: r.zawsze, usuniety: r.usuniety, dodatkowa: !!r.dodatkowa, przygotowuje: !!r.przygotowuje, tylkoTu: r.tylkoTu, siec: r.narzedzia.includes(SIEC[0]), polecenia: r.narzedzia.includes(POLECENIA[0]), zmieniony: !r.wlasny && !!this.u.agenci[k], wlasne: Object.keys(this.u.agenci[k] ?? {}), wProjekcie: Object.keys(zmiany[k] ?? {}), zalecany: { model: z.model, umiejetnosci: this.skille().filter(x => z.umiejetnosci.includes(x)) } }]; }));
+  /** The same for the window, without the prompts. */
+  forWindow(changes = {}) {
+    return Object.fromEntries(Object.entries(this.roles(changes)).map(([k, r]) => { const a = { ...this.u.agents[k], ...changes[k] }, z = this.recommendedIds(k);
+      return [k, { name: a.name ?? null, description: a.description ?? null, color: a.color ?? z.color, head: a.head ?? z.head, model: r.model, effort: r.effort, wishes: a.wishes ?? '', notes: r.notes, skillIds: r.skillIds, custom: r.custom, always: r.always, deleted: r.deleted, optionalRole: !!r.optionalRole, prepares: !!r.prepares, onlyHere: r.onlyHere, web: r.tools.includes(WEB_TOOLS[0]), commands: r.tools.includes(COMMANDS[0]), modified: !r.custom && !!this.u.agents[k], ownFields: Object.keys(this.u.agents[k] ?? {}), inProject: Object.keys(changes[k] ?? {}), recommended: { model: z.model, skillIds: this.skills().filter(x => z.skillIds.includes(x)) } }]; }));
   }
-  /** Instrukcja do pokazania i zmiany oraz zasady, których zmienić nie można. */
-  instrukcja(k, zmiany = {}) { const r = this.role(zmiany)[k]; if (!r) return null; const a = { ...this.u.agenci[k], ...zmiany[k] }, zalecana = ROLE[k]?.instrukcja ?? WLASNY.instrukcja(a.nazwa, a.opis); return { tresc: a.instrukcja ?? zalecana, zalecana, zasady: (ROLE[k] ?? (TYLKO_TU.test(k) ? DOBRANY : WLASNY)).zasady.join('\n\n'), zmieniona: !!a.instrukcja }; }
-  zmien(k, zmiana) {
-    const jest = this.u.agenci[k]; if (!ROLE[k] && (!jest || jest.usuniety)) return false;
-    const c = oczysc(zmiana ?? {}, !ROLE[k]); if (!ROLE[k]) for (const p of ['nazwa', 'opis']) if (p in c && !c[p]) delete c[p];     // własny agent musi mieć nazwę i zajęcie
-    const n = this.bezPustych(k, { ...jest, ...c }); if (Object.keys(n).length) this.u.agenci[k] = n; else delete this.u.agenci[k];
-    this.zapisz(); return true;
+  /** The instructions to show and change, and the rules that cannot be changed. */
+  instructions(k, changes = {}) { const r = this.roles(changes)[k]; if (!r) return null; const a = { ...this.u.agents[k], ...changes[k] }, recommended = ROLES[k]?.instructions ?? CUSTOM.instructions(a.name, a.description); return { content: a.instructions ?? recommended, recommended, rules: (ROLES[k] ?? (ONLY_HERE.test(k) ? PICKED : CUSTOM)).rules.join('\n\n'), customized: !!a.instructions }; }
+  change(k, change) {
+    const exists = this.u.agents[k]; if (!ROLES[k] && (!exists || exists.deleted)) return false;
+    const c = clean(change ?? {}, !ROLES[k]); if (!ROLES[k]) for (const p of ['name', 'description']) if (p in c && !c[p]) delete c[p];     // a custom agent needs a name and a job
+    const n = this.withoutEmpty(k, { ...exists, ...c }); if (Object.keys(n).length) this.u.agents[k] = n; else delete this.u.agents[k];
+    this.save(); return true;
   }
-  dodaj(dane) {
-    const a = oczysc(dane ?? {}, true); if (!a.nazwa || !a.opis || Object.entries(this.u.agenci).filter(([k, x]) => !ROLE[k] && !x.usuniety).length >= MAKS_WLASNYCH) return null;
-    let k; do k = `w-${Math.random().toString(36).slice(2, 8)}`; while (this.u.agenci[k]);
-    this.u.agenci[k] = this.bezPustych(k, a); this.zapisz(); return k;
+  add(data) {
+    const a = clean(data ?? {}, true); if (!a.name || !a.description || Object.entries(this.u.agents).filter(([k, x]) => !ROLES[k] && !x.deleted).length >= MAX_CUSTOM) return null;
+    let k; do k = `w-${Math.random().toString(36).slice(2, 8)}`; while (this.u.agents[k]);
+    this.u.agents[k] = this.withoutEmpty(k, a); this.save(); return k;
   }
-  /** Własny agent znika z list, ale projekty, które go mają, dalej wiedzą, kto to jest. */
-  usun(k) { const a = this.u.agenci[k]; if (!a || ROLE[k]) return false; a.usuniety = true; this.zapisz(); return true; }
-  cofnij(k) { const a = this.u.agenci[k]; if (!a?.usuniety) return false; delete a.usuniety; this.zapisz(); return true; }
-  przywroc(k) { if (!ROLE[k]) return false; delete this.u.agenci[k]; this.zapisz(); return true; }
-  /** Zespół z kopii ustawień. Własni agenci, których w kopii nie ma, zostają. */
-  wczytaj({ agenci, tryb, modelZespolu, pamiec = this.u.pamiec }) { const moi = Object.fromEntries(Object.entries(this.u.agenci).filter(([k]) => !ROLE[k])); Object.assign(this.u, { agenci: { ...moi, ...agenci }, tryb, modelZespolu, pamiec }); new Agenci(this.u, () => {}, this); this.zapisz(); }
-  /** Tryb ustawia model i wysiłek całemu zespołowi, także tym, których wcześniej zmieniono ręcznie. */
-  tryb(t) { if (!(t in TRYBY)) return false; this.u.tryb = t; this.u.modelZespolu = null; for (const [k, a] of Object.entries(this.u.agenci)) { delete a.model; delete a.wysilek; if (!Object.keys(a).length) delete this.u.agenci[k]; } this.zapisz(); return true; }
-  /** Jeden model dla wszystkich, poza tymi, którzy mają ustawiony własny. Null wraca do trybu pracy. */
-  model(id) { if (id !== null && !poprawny(id)) return false; this.u.modelZespolu = id; this.zapisz(); return true; }
+  /** A custom agent disappears from the lists, but projects that have it still know who it is. */
+  remove(k) { const a = this.u.agents[k]; if (!a || ROLES[k]) return false; a.deleted = true; this.save(); return true; }
+  undo(k) { const a = this.u.agents[k]; if (!a?.deleted) return false; delete a.deleted; this.save(); return true; }
+  restoreItem(k) { if (!ROLES[k]) return false; delete this.u.agents[k]; this.save(); return true; }
+  /** The team from a settings backup. Custom agents missing from the backup stay. */
+  load({ agents, mode, teamModel, memory = this.u.memory }) { const mine = Object.fromEntries(Object.entries(this.u.agents).filter(([k]) => !ROLES[k])); Object.assign(this.u, { agents: { ...mine, ...agents }, mode, teamModel, memory }); new Agents(this.u, () => {}, this); this.save(); }
+  /** A mode sets the model and effort for the whole team, also for those changed by hand before. */
+  mode(t) { if (!(t in MODES)) return false; this.u.mode = t; this.u.teamModel = null; for (const [k, a] of Object.entries(this.u.agents)) { delete a.model; delete a.effort; if (!Object.keys(a).length) delete this.u.agents[k]; } this.save(); return true; }
+  /** One model for everyone except those who have their own. Null goes back to the work mode. */
+  model(id) { if (id !== null && !isValid(id)) return false; this.u.teamModel = id; this.save(); return true; }
 }

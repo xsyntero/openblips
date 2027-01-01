@@ -1,11 +1,11 @@
-// Kiedy pytać o nową wersję: przy starcie, co pół godziny i gdy użytkownik wraca do okna. Działająca aplikacja ma się o niej dowiedzieć bez ponownego otwierania.
-const MIN = 60_000, CO_ILE = 30 * MIN, ODSTEP = 10 * MIN, PO_BLEDZIE = MIN / 4;
-/** `sprawdz` zwraca obietnicę: true, gdy serwer odpowiedział. `okazja()` pyta tylko wtedy, gdy ostatnie pytanie było dość dawno. */
-export function rytm({ sprawdz, teraz = Date.now, powtarzaj = (fn, ms) => setInterval(fn, ms).unref() }) {
-  let nastepne = 0;
-  const pytaj = async () => { nastepne = teraz() + ODSTEP; if (!await sprawdz()) nastepne = teraz() + PO_BLEDZIE; };
-  pytaj(); powtarzaj(pytaj, CO_ILE);
-  return { okazja: () => { if (teraz() >= nastepne) pytaj(); } };
+// When to ask about a new version: at start, every half hour and when the user returns to the window. A running app should learn about it without being reopened.
+const MIN = 60_000, EVERY = 30 * MIN, GAP = 10 * MIN, AFTER_ERROR = MIN / 4;
+/** `check` returns a promise: true when the server answered. `opportunity()` asks only when the last question was long enough ago. */
+export function updateSchedule({ check, now = Date.now, repeatEvery = (fn, ms) => setInterval(fn, ms).unref() }) {
+  let nextIdeas = 0;
+  const ask = async () => { nextIdeas = now() + GAP; if (!await check()) nextIdeas = now() + AFTER_ERROR; };
+  ask(); repeatEvery(ask, EVERY);
+  return { opportunity: () => { if (now() >= nextIdeas) ask(); } };
 }
-/** Za ile wznowić pracę po limicie: minutę po jego odnowieniu. Claude Code podaje godzinę w sekundach. Bez godziny albo przy odległej o ponad tydzień zostaje przycisk „Wznów”. */
-export function zaIleWznowic(kiedy, teraz = Date.now()) { if (!kiedy) return null; const za = Math.max(0, (kiedy < 1e12 ? kiedy * 1000 : kiedy) - teraz) + 60000; return za > 8 * 864e5 ? null : za; }
+/** How soon to resume work after a limit: a minute after it resets. Claude Code gives the time in seconds. Without a time, or with one more than a week away, the "Resume" button stays. */
+export function resumeDelay(whenText, now = Date.now()) { if (!whenText) return null; const delay = Math.max(0, (whenText < 1e12 ? whenText * 1000 : whenText) - now) + 60000; return delay > 8 * 864e5 ? null : delay; }

@@ -1,40 +1,41 @@
-// Modele, które Claude Code ma dla konta użytkownika. Pytamy go o listę przy starcie (bez zużywania limitu) i pamiętamy ostatnią odpowiedź.
+// The models Claude Code has for the user's account. We ask for the list at start (without using the limit) and remember the last answer.
 import fs from 'node:fs';
-import { WYSILKI } from './appearance.mjs';
-import { duza, rodzina, zNazwy } from './model-names.mjs';
-export { nazwaModelu, rodzina } from './model-names.mjs';
+import { readModels } from './legacy-format.mjs';
+import { EFFORTS } from './appearance.mjs';
+import { capitalize, family, nameFromId } from './model-names.mjs';
+export { modelName, family } from './model-names.mjs';
 
-/** Identyfikatory, które wolno zapisać i przekazać dalej: krótkie nazwy zawsze najnowszych modeli albo dokładna wersja. */
-export const poprawny = id => typeof id === 'string' && /^(opus|sonnet|haiku|claude-[a-z0-9-]{3,60}(\[1m\])?)$/.test(id);
-const ZAPAS = ['opus', 'sonnet', 'haiku'].map(id => ({ id, nazwa: duza(id), pelne: id, starszy: false, wysilki: WYSILKI }));
-const KOLEJ = ['fable', 'opus', 'sonnet', 'haiku', 'inny'];
+/** Identifiers that may be saved and passed on: short names of the always newest models or an exact version. */
+export const isValid = id => typeof id === 'string' && /^(opus|sonnet|haiku|claude-[a-z0-9-]{3,60}(\[1m\])?)$/.test(id);
+const FALLBACK = ['opus', 'sonnet', 'haiku'].map(id => ({ id, name: capitalize(id), fullId: id, older: false, efforts: EFFORTS }));
+const ORDER = ['fable', 'opus', 'sonnet', 'haiku', 'another'];
 
-/** Odpowiedź Claude Code → lista dla okna. Najpierw bieżące, od najmocniejszego, potem starsze wersje. */
-export function uporzadkuj(odp) {
-  const l = (Array.isArray(odp) ? odp : []).filter(m => m && m.value !== 'default' && poprawny(m.value)).map(m => ({ id: m.value, nazwa: String(m.displayName || zNazwy(m.value)).slice(0, 40), pelne: poprawny(m.resolvedModel) ? m.resolvedModel : m.value, starszy: m.overflow === true, wysilki: WYSILKI.filter(w => m.supportedEffortLevels?.includes(w)) }));
-  return [...l.filter(m => !m.starszy).sort((a, b) => KOLEJ.indexOf(rodzina(a.id)) - KOLEJ.indexOf(rodzina(b.id))), ...l.filter(m => m.starszy)];
+/** Claude Code's answer → a list for the window. Current ones first, strongest first, then older versions. */
+export function sortModels(answer) {
+  const l = (Array.isArray(answer) ? answer : []).filter(m => m && m.value !== 'default' && isValid(m.value)).map(m => ({ id: m.value, name: String(m.displayName || nameFromId(m.value)).slice(0, 40), fullId: isValid(m.resolvedModel) ? m.resolvedModel : m.value, older: m.overflow === true, efforts: EFFORTS.filter(w => m.supportedEffortLevels?.includes(w)) }));
+  return [...l.filter(m => !m.older).sort((a, b) => ORDER.indexOf(family(a.id)) - ORDER.indexOf(family(b.id))), ...l.filter(m => m.older)];
 }
 
-/** Pyta oficjalny program o modele i od razu go zamyka. Żadna wiadomość do modelu nie wychodzi. */
-async function zClaudeCode(claude, folder) {
-  const { query } = await import('@anthropic-ai/claude-agent-sdk'), ac = new AbortController(), nic = (async function* () { await new Promise(r => ac.signal.addEventListener('abort', r, { once: true })); })();
-  const q = query({ prompt: nic, options: { cwd: folder, settingSources: [], strictMcpConfig: true, skills: [], tools: [], pathToClaudeCodeExecutable: claude, abortController: ac } });
-  let zegar; try { return await Promise.race([q.supportedModels(), new Promise((_, nie) => { zegar = setTimeout(() => nie(new Error('Claude Code nie odpowiada')), 20000); })]); } finally { clearTimeout(zegar); ac.abort(); }
+/** Asks the official program about the models and closes it at once. No message goes to a model. */
+async function fromClaudeCode(claude, folder) {
+  const { query } = await import('@anthropic-ai/claude-agent-sdk'), ac = new AbortController(), nothing = (async function* () { await new Promise(r => ac.signal.addEventListener('abort', r, { once: true })); })();
+  const q = query({ prompt: nothing, options: { cwd: folder, settingSources: [], strictMcpConfig: true, skills: [], tools: [], pathToClaudeCodeExecutable: claude, abortController: ac } });
+  let clock; try { return await Promise.race([q.supportedModels(), new Promise((_, no) => { clock = setTimeout(() => no(new Error('Claude Code nie odpowiada')), 20000); })]); } finally { clearTimeout(clock); ac.abort(); }
 }
 
-export class Modele {
-  constructor(plik, { log = () => {}, pytaj = zClaudeCode, folder } = {}) {
-    Object.assign(this, { plik, log, pytaj, folder }); this.pobrane = null;
-    try { const d = JSON.parse(fs.readFileSync(plik, 'utf8')); const l = uporzadkuj(d.odp); if (l.length) this.pobrane = l; } catch {}
+export class Models {
+  constructor(file, { log = () => {}, ask = fromClaudeCode, folder } = {}) {
+    Object.assign(this, { file, log, ask, folder }); this.fetched = null;
+    try { const d = JSON.parse(fs.readFileSync(file, 'utf8')); const l = sortModels(readModels(d).answer); if (l.length) this.fetched = l; } catch {}
   }
-  lista() { return this.pobrane ?? ZAPAS; }
-  /** Same identyfikatory albo null, gdy jeszcze nie wiadomo, co ma to konto. */
-  znane() { return this.pobrane?.flatMap(m => [m.id, m.pelne]) ?? null; }
-  async odswiez(claude) {
+  list() { return this.fetched ?? FALLBACK; }
+  /** Only the identifiers, or null when we don't know yet what this account has. */
+  known() { return this.fetched?.flatMap(m => [m.id, m.fullId]) ?? null; }
+  async refresh(claude) {
     if (!claude) return false;
     try {
-      const odp = await this.pytaj(claude, this.folder), l = uporzadkuj(odp); if (!l.length) return false;
-      this.pobrane = l; fs.writeFileSync(this.plik, JSON.stringify({ kiedy: Date.now(), odp })); return true;
-    } catch (e) { this.log('nie pobrano listy modeli', e.message); return false; }
+      const answer = await this.ask(claude, this.folder), l = sortModels(answer); if (!l.length) return false;
+      this.fetched = l; fs.writeFileSync(this.file, JSON.stringify({ when: Date.now(), answer })); return true;
+    } catch (e) { this.log('list of models not fetched', e.message); return false; }
   }
 }

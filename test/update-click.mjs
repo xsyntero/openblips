@@ -1,14 +1,14 @@
-// Nowa wersja instaluje się tylko po kliknięciu, nigdy sama przy zamykaniu aplikacji: node test/update-click.mjs. Logika z prawdziwego electron-updater, podmieniony jest tylko electron i samo uruchomienie instalatora.
+// A new version installs only after a click, never by itself when the app closes: node test/update-click.mjs. The logic comes from the real electron-updater; only electron and the start of the installer are replaced.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import assert from 'node:assert/strict'; import { registerHooks, createRequire } from 'node:module';
-const zrodla = { electron: 'const z = { on() {}, emit() {} }; exports.app = Object.assign({ isPackaged: true }, z); exports.powerMonitor = z; exports.autoUpdater = z;', 'electron-updater': 'module.exports = { autoUpdater: globalThis.probny };' };
-registerHooks({ resolve: (n, c, dalej) => (Object.hasOwn(zrodla, n) ? { url: `atrapa:${n}`, shortCircuit: true } : dalej(n, c)), load: (u, c, dalej) => (u.startsWith('atrapa:') ? { format: 'commonjs', source: zrodla[u.slice(7)], shortCircuit: true } : dalej(u, c)) });
+const sources = { electron: 'const z = { on() {}, emit() {} }; exports.app = Object.assign({ isPackaged: true }, z); exports.powerMonitor = z; exports.autoUpdater = z;', 'electron-updater': 'module.exports = { autoUpdater: globalThis.trial };' };
+registerHooks({ resolve: (n, c, next) => (Object.hasOwn(sources, n) ? { url: `dummy:${n}`, shortCircuit: true } : next(n, c)), load: (u, c, next) => (u.startsWith('dummy:') ? { format: 'commonjs', source: sources[u.slice(6)], shortCircuit: true } : next(u, c)) });
 const { BaseUpdater } = createRequire(import.meta.url)('../node_modules/electron-updater/out/BaseUpdater.js');
-process.resourcesPath = fs.mkdtempSync(path.join(os.tmpdir(), 'klik-')); fs.writeFileSync(path.join(process.resourcesPath, 'app-update.yml'), 'provider: github\n');
-let przyZamknieciu = () => {}, instalacje = 0, gotowa = null;
-class Probny extends BaseUpdater { doInstall() { instalacje++; return true; } async checkForUpdates() { return null; } }
-const u = globalThis.probny = new Probny(null, { version: '1.0.0', name: 'proba', isPackaged: true, whenReady: async () => {}, onQuit: f => { przyZamknieciu = f; }, quit() {} });
-const { pilnujAktualizacji } = await import('../src/updates.mjs'), zainstaluj = await pilnujAktualizacji({ gotowa: n => { gotowa = n; }, log() {} });
-// Tak biblioteka kończy pobieranie: zdarzenie, a potem ewentualne dopięcie instalacji do zamknięcia programu.
+process.resourcesPath = fs.mkdtempSync(path.join(os.tmpdir(), 'click-')); fs.writeFileSync(path.join(process.resourcesPath, 'app-update.yml'), 'provider: github\n');
+let onClosing = () => {}, installs = 0, ready = null;
+class Trial extends BaseUpdater { doInstall() { installs++; return true; } async checkForUpdates() { return null; } }
+const u = globalThis.trial = new Trial(null, { version: '1.0.0', name: 'attempt', isPackaged: true, whenReady: async () => {}, onQuit: f => { onClosing = f; }, quit() {} });
+const { watchUpdates } = await import('../src/updates.mjs'), install = await watchUpdates({ ready: n => { ready = n; }, log() {} });
+// This is how the library finishes a download: an event, then possibly attaching the installation to the closing of the program.
 u.downloadedUpdateHelper = { file: 'instalator.exe', downloadedFileInfo: { isAdminRightsRequired: false } }; u.dispatchUpdateDownloaded({ version: '1.1.0' }); u.addQuitHandler();
-assert.equal(gotowa, '1.1.0'); przyZamknieciu(0); assert.equal(instalacje, 0, 'nowa wersja zainstalowała się sama przy zamykaniu'); console.log('OK zamknięcie aplikacji niczego nie instaluje');
-zainstaluj(); assert.equal(instalacje, 1); console.log('OK kliknięcie instaluje'); process.exit(0);
+assert.equal(ready, '1.1.0'); onClosing(0); assert.equal(installs, 0, 'the new version installed itself on closing'); console.log('OK closing the app installs nothing');
+install(); assert.equal(installs, 1); console.log('OK a click installs'); process.exit(0);

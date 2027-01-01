@@ -1,4 +1,4 @@
-# Lista dozwolonych: wszystko, czego tu nie ma, zostaje na dysku (projekty, rozmowy, logi, instalatory).
+# An allowlist: everything not named here stays on the disk (projects, conversations, logs, installers).
 /*
 !/.gitignore
 !/.gitattributes

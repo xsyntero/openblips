@@ -1,13 +1,13 @@
-// Lista projektów w oknie, bez Claude. Rozmowy przygotowuje test/project-list-data.mjs.
-export default async ({ w, js, zrzut, spij, klik }) => {
-  const t = k => js(k), wiersze = () => js(`[...document.querySelectorAll('.wiersz-p')].map(b => b.innerText.replace(/\\n/g, ' | ') + (b.getAttribute('aria-current') ? ' <-' : '') + (b.querySelector('i') ? ' *' : ''))`);
-  console.log('start', await wiersze()); await zrzut('lista');
-  await t(`document.getElementById('pole').value = 'szkic pierwszego'`);
-  await klik('.wiersz-p', 1); await spij(300); console.log('po kliknięciu', (await wiersze()).slice(0, 3), await t(`document.getElementById('nazwa').textContent + ' / wpisów ' + document.querySelectorAll('.wpisy > li').length + ' / pole „' + document.getElementById('pole').value + '”'`));
-  const id = await t(`document.querySelectorAll('.wiersz-p')[0].dataset.id`), s = (typ, d) => w.webContents.send('zdarzenie', typ, d, id);
-  s('wpis', { id: 'obcy', t: 'info', czas: 1, tekst: 'Z INNEGO PROJEKTU' }); s('projekt', { id, nazwa: 'Pierwszy', faza: 'praca', kto: 'planista', pyta: true, zmieniono: Date.now() }); await spij(200);
-  console.log('w tle', (await wiersze())[0], 'przeciek:', await t(`document.body.innerText.includes('Z INNEGO PROJEKTU')`)); await zrzut('w-tle');
-  await klik('.wiersz-p', 0); await spij(300); console.log('powrót', (await wiersze())[0], await t(`document.getElementById('pole').value`));
-  await klik('#nowy'); await spij(300); console.log('nowy', await t(`document.getElementById('nazwa').textContent + ' / ' + !!document.querySelector('.pusto') + ' / zaznaczonych ' + document.querySelectorAll('[aria-current=true]').length`)); await zrzut('nowy');
-  await t(`(() => { const b = [...document.querySelectorAll('.wiersz-p')]; b[2].click(); b[3].click(); b[4].click(); })()`); await spij(400); console.log('szybkie klikanie', await t(`document.querySelector('[aria-current=true]').dataset.id === document.querySelectorAll('.wiersz-p')[4].dataset.id`), await t(`document.querySelectorAll('.wpisy > li').length`));
+// The project list in the window, without Claude. test/project-list-data.mjs prepares the conversations.
+export default async ({ w, js, screenshot, sleep, click }) => {
+  const t = k => js(k), rowList = () => js(`[...document.querySelectorAll('.project-row')].map(b => b.innerText.replace(/\\n/g, ' | ') + (b.getAttribute('aria-current') ? ' <-' : '') + (b.querySelector('i') ? ' *' : ''))`);
+  console.log('start', await rowList()); await screenshot('list');
+  await t(`document.getElementById('field').value = 'szkic pierwszego'`);
+  await click('.project-row', 1); await sleep(300); console.log('after a click', (await rowList()).slice(0, 3), await t(`document.getElementById('name').textContent + ' / entries ' + document.querySelectorAll('.entries > li').length + ' / field "' + document.getElementById('field').value + '"'`));
+  const id = await t(`document.querySelectorAll('.project-row')[0].dataset.id`), s = (type, d) => w.webContents.send('event', type, d, id);
+  s('entry', { id: 'stranger', t: 'info', time: 1, text: 'Z INNEGO PROJEKTU' }); s('project', { id, name: 'Pierwszy', phase: 'work', who: 'planner', asks: true, changedAt: Date.now() }); await sleep(200);
+  console.log('in the background', (await rowList())[0], 'leak:', await t(`document.body.innerText.includes('Z INNEGO PROJEKTU')`)); await screenshot('in-background');
+  await click('.project-row', 0); await sleep(300); console.log('back', (await rowList())[0], await t(`document.getElementById('field').value`));
+  await click('#newProject'); await sleep(300); console.log('created', await t(`document.getElementById('name').textContent + ' / ' + !!document.querySelector('.blank') + ' / selected '  + document.querySelectorAll('[aria-current=true]').length`)); await screenshot('created');
+  await t(`(() => { const b = [...document.querySelectorAll('.project-row')]; b[2].click(); b[3].click(); b[4].click(); })()`); await sleep(400); console.log('fast clicking', await t(`document.querySelector('[aria-current=true]').dataset.id === document.querySelectorAll('.project-row')[4].dataset.id`), await t(`document.querySelectorAll('.entries > li').length`));
 };

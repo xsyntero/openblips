@@ -1,485 +1,485 @@
-// Wygląd „Wyspy ze sztafetą” w oknie, bez Claude: wymiary, zaczepy i ciasne rozmiary. Dane: node test/project-list-data.mjs <korzeń>
-// Całość po kolei trwa ok. 3,5 minuty. Szybciej pięcioma częściami, najwyżej cztery okna naraz, każda na własnym korzeniu (jedna część: opcja --czesc=1 do 5):
-//   for c in 1 2 3 4 5; do [ $c = 5 ] && wait -n; (K="$(cygpath -m "$(mktemp -d)")"; node test/project-list-data.mjs "$K"; LIM=90 bash notatki/okno.sh wyspy "$K" "$K/zrzuty" --czesc=$c > "$K/wynik.txt" 2>&1; echo "część $c: $(grep -E 'BŁĄD|KONIEC' "$K/wynik.txt") $K") & done; wait
-// Nowy blok: funkcja, która zaczyna i kończy w stanie wyjściowym (rozmowa zespołu, panel zwinięty, 1360 × 860, ciemny motyw), dopisana do CZESCI na dole pliku.
+// The look "Islands with a relay" in the window, without Claude: dimensions, hooks and tight sizes. Data: node test/project-list-data.mjs <root>
+// The whole thing in sequence takes about 3.5 minutes. Faster in five parts, four windows at most at a time, each on its own root (one part: the option --part=1 to 5):
+//   for c in 1 2 3 4 5; do [ $c = 5 ] && wait -n; (K="$(cygpath -m "$(mktemp -d)")"; node test/project-list-data.mjs "$K"; timeout 90 node_modules/electron/dist/electron.exe test/driver.mjs --root="$K" --part=$c --hidden layout "$K/screenshots" > "$K/result.txt" 2>&1; echo "part $c: $(grep -E '^END' "$K/result.txt") $K") & done; wait
+// A new block: a function that starts and ends in the initial state (team conversation, collapsed panel, 1360 × 860, dark theme), added to PARTS at the bottom of the file.
 import fs from 'node:fs'; import path from 'node:path'; import assert from 'node:assert/strict'; import { ipcMain, nativeTheme } from 'electron';
-export default async ({ w, js, zrzut, spij, klik, czekaj, menu }) => {
-  if (process.argv.includes('--widoczne')) { w.setAlwaysOnTop(true); w.moveTop(); await spij(8000); return; }     // samo okno do zdjęcia paska przycisków Windows. Bez opcji electrona --disable-features=CalculateNativeWinOcclusion zdjęcie jest puste
-  nativeTheme.themeSource = 'dark'; w.setContentSize(1360, 860); await spij(400);
-  const id = await js(`document.querySelector('.wiersz-p[aria-current]').dataset.id`), s = (typ, d) => w.webContents.send('zdarzenie', typ, d, id), t = Date.now();
-  const prost = sel => js(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); })()`);
-  // Znaczek roli celowo wystaje 8 punktów poza twarz, więc na czas pomiaru znika. Reszta liczy się bez wyjątków.
-  const przepelnienie = () => js(`(() => { const zn = [...document.querySelectorAll('#okno [class^="ag-"] > .absolute.-right-2')]; zn.forEach(e => { e.style.display = 'none'; }); try { return [...document.querySelectorAll('#okno *')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'visible' && e.clientWidth && getComputedStyle(e).display !== 'inline').map(e => e.tagName + '.' + String(e.className).slice(0, 60)).slice(0, 5); } finally { zn.forEach(e => { e.style.display = ''; }); } })()`);
-  const CZTERECH = ['planista', 'programista', 'grafik', 'tester'], DZIESIEC = ['planista', 'budowniczy', 'programista', 'grafik', 'tester', 'w-a', 'w-b', 'w-c', 'w-d', 'w-e'];     // w-… to agenci, których już nie ma
-  // Dwaj pierwsi skończyli, trzeci pracuje, reszta czeka.
-  const stan = async (sklad, o = {}) => { s('stan', { faza: 'praca', nazwa: 'Kot w porcie', sklad, ma: sklad[2] ?? null, zrobione: sklad.slice(0, 2), podglad: 'gra', agenci: Object.fromEntries(sklad.map((k, i) => [k, i < 2 ? { stan: 'skończył', teraz: ['oddal'], czas: 61000 } : i === 2 ? { stan: 'pracuje', teraz: ['poprawia', 'gra.js'], od: t - 5000, czas: 0 } : { stan: 'czeka', teraz: ['czekaZadanie'], czas: 0 }])), ...o }); await spij(150); };
-  // Druga runda: agenci mają jeszcze stan, czynność i czas z poprzedniej, ale zaczął dopiero drugi.
-  const drugaRunda = () => stan(CZTERECH, { ma: 'programista', zrobione: ['planista'], agenci: Object.fromEntries(CZTERECH.map(k => [k, k === 'programista' ? { stan: 'pracuje', teraz: ['poprawia', 'gra.js'], od: t - 5000, czas: 0 } : { stan: 'skończył', teraz: ['oddal'], czas: 61000 }])) });
-  const wolnyRog = () => js(`[10, 40, 74, 108, 138].every(x => !document.elementsFromPoint(innerWidth - x, 26).some(e => e.matches('button, a, input, textarea, [role=tab], [role=separator]')))`);
-  // Uchwyt panelu prawdziwą myszą.
-  const szerokosc = async sel => { const [l, , p] = await prost(sel); return p - l; }, mysz = (type, x) => w.webContents.sendInputEvent({ type, x, y: 300, button: 'left', clickCount: 1, modifiers: type === 'mouseUp' ? [] : ['leftButtonDown'] });
-  const przesun = async o => { const x = (await prost('#panel'))[0] + 5; mysz('mouseDown', x); await spij(50); mysz('mouseMove', x + o); await spij(100); mysz('mouseUp', x + o); await spij(100); return szerokosc('#panel'); };
-  const klatki = () => js(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`);
-  // Pasek zna swoją szerokość dopiero po klatce, a ukryte okno rysuje jedną na sekundę: dwie klatki i chwila na przerysowanie.
-  const rozmiar = async (sz, wy, zoom) => { w.setContentSize(sz, wy); w.webContents.setZoomFactor(zoom); await czekaj(`Math.abs(innerWidth - ${sz / zoom}) < 4 && Math.abs(innerHeight - ${wy / zoom}) < 4`, 5000); await klatki(); await spij(150); };
-  const wpis = d => s('wpis', { czas: t, ...d }), tlo = sel => js(`getComputedStyle(document.querySelector(${JSON.stringify(sel)})).backgroundColor`);
-  // Pomocnicze do pola pisania. ResizeObserver działa dopiero przy klatce, więc po zmianie wysokości czekamy na skutek.
-  const DOL = `(l => l.scrollHeight - l.scrollTop - l.clientHeight < 2)(document.getElementById('lista'))`;
-  const NAD = `[...document.querySelectorAll('.wpisy > li')].at(-1).getBoundingClientRect().bottom <= document.getElementById('pisanie').getBoundingClientRect().top + 1`;     // nad całą osłoną, więc także nie za mgłą gradientu
-  const ZMIERZONE = `Math.abs(parseFloat(document.querySelector('main').style.getPropertyValue('--pole')) - document.getElementById('pisanie').getBoundingClientRect().height) <= 1`;
-  const DZIEWIEC = Array(9).fill('linia tekstu').join('\n'), BIALY = 'rgb(244, 242, 246)';
-  const wPolu = async tekst => { await js(`(() => { const p = document.getElementById('pole'); p.value = ${JSON.stringify(tekst)}; p.dispatchEvent(new Event('input', { bubbles: true })); })()`); await czekaj(ZMIERZONE, 5000); };
-  const wyzej = async (y = 0) => { await js(`(l => { l.scrollTop = ${y}; l.dispatchEvent(new WheelEvent('wheel', { bubbles: true })); })(document.getElementById('lista'))`); await spij(150); }, gdzieLista = () => js(`Math.round(document.getElementById('lista').scrollTop)`);
-  const zeton = () => js(`(z => [z.innerText.trim(), z.querySelectorAll('.blip').length, z.tagName, getComputedStyle(z).color].join('|'))(document.getElementById('zeton'))`);
-  const adresat = () => js(`(p => [p.placeholder, p.getAttribute('aria-label')])(document.getElementById('pole'))`);
-  const rzedy = () => js(`(() => { const r = i => document.getElementById(i).getBoundingClientRect(), s = i => { const b = r(i); return (b.top + b.bottom) / 2; }, y = ['dodajZdjecia', 'stop', 'wyslij'].map(s); return { nad: r('pole').bottom <= r('dodajZdjecia').top, rowno: Math.max(...y) - Math.min(...y) <= 1, wyslij: [r('wyslij').width, r('wyslij').height].map(Math.round).join() }; })()`);
-  // Rozmowa dłuższa niż okno, z pytaniem w środku.
-  const dlugaRozmowa = async () => {
-    for (let i = 0; i < 6; i++) wpis({ id: `e${i}`, t: 'wiad', kto: 'planista', tekst: `Wiadomość ${i}. `.repeat(20) });
-    wpis({ id: 'g1', t: 'pytania', kto: 'planista', pytania: [{ pytanie: 'Jaki ma być kot?', odpowiedzi: ['Rudy', 'Czarny'] }] });
-    for (let i = 0; i < 4; i++) wpis({ id: `h${i}`, t: 'wiad', kto: 'planista', tekst: `Dopisek ${i}. `.repeat(20) });
-    await czekaj(`document.querySelector('[data-id=h3]') && ${ZMIERZONE} && ${DOL} && ${NAD}`, 5000);
+export default async ({ w, js, screenshot, sleep, click, waitFor, menu }) => {
+  if (process.argv.includes('--visible')) { w.setAlwaysOnTop(true); w.moveTop(); await sleep(8000); return; }     // the window alone, for a picture of the Windows button bar. Without the electron option --disable-features=CalculateNativeWinOcclusion the picture is empty
+  nativeTheme.themeSource = 'dark'; w.setContentSize(1360, 860); await sleep(400);
+  const id = await js(`document.querySelector('.project-row[aria-current]').dataset.id`), s = (type, d) => w.webContents.send('event', type, d, id), t = Date.now();
+  const rectOf = sel => js(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); })()`);
+  // The role badge deliberately sticks out 8 points beyond the face, so it disappears while measuring. The rest counts without exceptions.
+  const overflowText = () => js(`(() => { const zn = [...document.querySelectorAll('#window [class^="ag-"] > .absolute.-right-2')]; zn.forEach(e => { e.style.display = 'none'; }); try { return [...document.querySelectorAll('#window *')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'visible' && e.clientWidth && getComputedStyle(e).display !== 'inline').map(e => e.tagName + '.' + String(e.className).slice(0, 60)).slice(0, 5); } finally { zn.forEach(e => { e.style.display = ''; }); } })()`);
+  const FOUR = ['planner', 'coder', 'artist', 'tester'], TEN = ['planner', 'builder', 'coder', 'artist', 'tester', 'w-a', 'w-b', 'w-c', 'w-d', 'w-e'];     // w-… are agents that no longer exist
+  // The first two have finished, the third is working, the rest are waiting.
+  const state = async (lineup, o = {}) => { s('state', { phase: 'work', name: 'Kot w porcie', lineup, holder: lineup[2] ?? null, finished: lineup.slice(0, 2), preview: 'game', agents: Object.fromEntries(lineup.map((k, i) => [k, i < 2 ? { state: 'finished', now: ['finishedWork'], time: 61000 } : i === 2 ? { state: 'working', now: ['fixes', 'gra.js'], from: t - 5000, time: 0 } : { state: 'waiting', now: ['awaitingTask'], time: 0 }])), ...o }); await sleep(150); };
+  // The second round: agents still have the state, activity and time of the previous one, but only the second has started.
+  const secondRound = () => state(FOUR, { holder: 'coder', finished: ['planner'], agents: Object.fromEntries(FOUR.map(k => [k, k === 'coder' ? { state: 'working', now: ['fixes', 'gra.js'], from: t - 5000, time: 0 } : { state: 'finished', now: ['finishedWork'], time: 61000 }])) });
+  const cornerFree = () => js(`[10, 40, 74, 108, 138].every(x => !document.elementsFromPoint(innerWidth - x, 26).some(e => e.matches('button, a, input, textarea, [role=tab], [role=separator]')))`);
+  // The panel handle with a real mouse.
+  const widthOf = async sel => { const [l, , p] = await rectOf(sel); return p - l; }, mouse = (type, x) => w.webContents.sendInputEvent({ type, x, y: 300, button: 'left', clickCount: 1, modifiers: type === 'mouseUp' ? [] : ['leftButtonDown'] });
+  const shiftDays = async o => { const x = (await rectOf('#panel'))[0] + 5; mouse('mouseDown', x); await sleep(50); mouse('mouseMove', x + o); await sleep(100); mouse('mouseUp', x + o); await sleep(100); return widthOf('#panel'); };
+  const frames = () => js(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+  // The bar knows its width only after a frame, and a hidden window draws one per second: two frames and a moment to repaint.
+  const size = async (width, height, zoom) => { w.setContentSize(width, height); w.webContents.setZoomFactor(zoom); await waitFor(`Math.abs(innerWidth - ${width / zoom}) < 4 && Math.abs(innerHeight - ${height / zoom}) < 4`, 5000); await frames(); await sleep(150); };
+  const entry = d => s('entry', { time: t, ...d }), background = sel => js(`getComputedStyle(document.querySelector(${JSON.stringify(sel)})).backgroundColor`);
+  // Helpers for the message field. ResizeObserver works only with a frame, so after a change of height we wait for the effect.
+  const AT_BOTTOM = `(l => l.scrollHeight - l.scrollTop - l.clientHeight < 2)(document.getElementById('list'))`;
+  const ABOVE = `[...document.querySelectorAll('.entries > li')].at(-1).getBoundingClientRect().bottom <= document.getElementById('composing').getBoundingClientRect().top + 1`;     // above the whole cover, so not behind the gradient's haze either
+  const MEASURED = `Math.abs(parseFloat(document.querySelector('main').style.getPropertyValue('--field')) - document.getElementById('composing').getBoundingClientRect().height) <= 1`;
+  const NINE = Array(9).fill('line of text').join('\n'), WHITE = 'rgb(244, 242, 246)';
+  const inField = async text => { await js(`(() => { const p = document.getElementById('field'); p.value = ${JSON.stringify(text)}; p.dispatchEvent(new Event('input', { bubbles: true })); })()`); await waitFor(MEASURED, 5000); };
+  const scrollUp = async (y = 0) => { await js(`(l => { l.scrollTop = ${y}; l.dispatchEvent(new WheelEvent('wheel', { bubbles: true })); })(document.getElementById('list'))`); await sleep(150); }, listPosition = () => js(`Math.round(document.getElementById('list').scrollTop)`);
+  const chip = () => js(`(z => [z.innerText.trim(), z.querySelectorAll('.blip').length, z.tagName, getComputedStyle(z).color].join('|'))(document.getElementById('chip'))`);
+  const recipient = () => js(`(p => [p.placeholder, p.getAttribute('aria-label')])(document.getElementById('field'))`);
+  const rows = () => js(`(() => { const r = i => document.getElementById(i).getBoundingClientRect(), s = i => { const b = r(i); return (b.top + b.bottom) / 2; }, y = ['addPhotos', 'stop', 'send'].map(s); return { over: r('field').bottom <= r('addPhotos').top, level: Math.max(...y) - Math.min(...y) <= 1, send: [r('send').width, r('send').height].map(Math.round).join() }; })()`);
+  // A conversation longer than the window, with a question in the middle.
+  const longConversation = async () => {
+    for (let i = 0; i < 6; i++) entry({ id: `e${i}`, t: 'message', who: 'planner', text: `Wiadomość ${i}. `.repeat(20) });
+    entry({ id: 'g1', t: 'questions', who: 'planner', questions: [{ question: 'Jaki ma być kot?', answers: ['Rudy', 'Czarny'] }] });
+    for (let i = 0; i < 4; i++) entry({ id: `h${i}`, t: 'message', who: 'planner', text: `Dopisek ${i}. `.repeat(20) });
+    await waitFor(`document.querySelector('[data-id=h3]') && ${MEASURED} && ${AT_BOTTOM} && ${ABOVE}`, 5000);
   };
-  // Kto czyta wyżej, tego nic nie przewija: ani rosnące pole, ani nowy wpis. Przycisk powrotu mieści się w jednej linii tuż nad polem.
-  const czytamWyzej = async gdzie => {
-    await wPolu(''); await wyzej(40); await czekaj(`document.getElementById('najnowsze')`, 3000);
-    wpis({ id: `f${gdzie}`, t: 'wiad', kto: 'planista', tekst: 'Nowy wpis, gdy ktoś czyta wyżej' }); await czekaj(`document.querySelector('[data-id="f${gdzie}"]')`, 3000);
-    await wPolu(DZIEWIEC);     // klatka z nową wysokością pola obsłużyła też nowy wpis
-    assert.equal(await gdzieLista(), 40, `lista uciekła czytającemu, ${gdzie}`);
-    for (const t of [DZIEWIEC, '']) {
-      await wPolu(t);
-      const n = await js(`(() => { const e = document.getElementById('najnowsze'), b = e.getBoundingClientRect(), f = document.getElementById('formularz').getBoundingClientRect(), s = document.getElementById('stop').getBoundingClientRect(), z = document.createRange(); z.selectNodeContents(e.lastChild); return { linie: z.getClientRects().length, wysokosc: Math.round(b.height), miesci: e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight && b.left >= f.left && b.right <= f.right, odstep: f.top - b.bottom, stop: s.height > 0 && s.top >= b.bottom, klik: !!document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2).closest('#najnowsze') }; })()`);
-      assert(n.odstep >= 4 && n.odstep <= 16, `przycisk powrotu nie siedzi tuż nad polem: ${n.odstep}, ${gdzie}`);
-      assert.deepEqual({ ...n, odstep: 0 }, { linie: 1, wysokosc: 36, miesci: true, odstep: 0, stop: true, klik: true }, `przycisk powrotu, ${gdzie}`);
+  // Nothing scrolls someone reading higher up: neither a growing field nor a new entry. The button for going back fits on one line just above the field.
+  const readingAbove = async where => {
+    await inField(''); await scrollUp(40); await waitFor(`document.getElementById('newest')`, 3000);
+    entry({ id: `f${where}`, t: 'message', who: 'planner', text: 'Nowy wpis, gdy ktoś czyta wyżej' }); await waitFor(`document.querySelector('[data-id="f${where}"]')`, 3000);
+    await inField(NINE);     // the frame with the new field height handled the new entry as well
+    assert.equal(await listPosition(), 40, `the list ran away from the reader, ${where}`);
+    for (const t of [NINE, '']) {
+      await inField(t);
+      const n = await js(`(() => { const e = document.getElementById('newest'), b = e.getBoundingClientRect(), f = document.getElementById('composer').getBoundingClientRect(), s = document.getElementById('stop').getBoundingClientRect(), z = document.createRange(); z.selectNodeContents(e.lastChild); return { lines: z.getClientRects().length, height: Math.round(b.height), fits: e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight && b.left >= f.left && b.right <= f.right, gap: f.top - b.bottom, stop: s.height > 0 && s.top >= b.bottom, click: !!document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2).closest('#newest') }; })()`);
+      assert(n.gap >= 4 && n.gap <= 16, `the back button does not sit right above the field: ${n.gap}, ${where}`);
+      assert.deepEqual({ ...n, gap: 0 }, { lines: 1, height: 36, fits: true, gap: 0, stop: true, click: true }, `back button, ${where}`);
     }
-    await zrzut(`czytam-wyzej-${gdzie}`); await klik('#najnowsze'); await czekaj(`${DOL} && ${NAD} && !document.getElementById('najnowsze')`, 5000);
+    await screenshot(`reading-above-${where}`); await click('#newest'); await waitFor(`${AT_BOTTOM} && ${ABOVE} && !document.getElementById('newest')`, 5000);
   };
-  // Element pod polem po dostaniu fokusu wjeżdża w widoczne miejsce. `widac` to to, co człowiek widzi zamiast ukrytego pola radio.
-  const fokusNad = async (sel, gdzie, widac = sel) => {
-    await js(`document.querySelector('#lista').focus()`);
-    await js(`(() => { const l = document.getElementById('lista'), e = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(), w = document.getElementById('wyslij').getBoundingClientRect(); l.scrollTop += e.top - w.top; l.dispatchEvent(new WheelEvent('wheel', { bubbles: true })); })()`); await spij(150);
-    assert.deepEqual(await js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}), x = document.querySelector(${JSON.stringify(widac)}), f = document.getElementById('formularz').getBoundingClientRect(), bylo = x.getBoundingClientRect().bottom > f.top; e.focus(); return [bylo, x.getBoundingClientRect().bottom <= f.top, document.activeElement === e, document.getElementById('srodek').scrollTop]; })()`), [true, true, true, 0], `${sel} zostaje pod polem albo przesuwa całe okno, ${gdzie}`);
+  // An element under the field moves to a visible place when it gets focus. `visible` is what a person sees instead of the hidden radio input.
+  const focusAbove = async (sel, where, visible = sel) => {
+    await js(`document.querySelector('#list').focus()`);
+    await js(`(() => { const l = document.getElementById('list'), e = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(), w = document.getElementById('send').getBoundingClientRect(); l.scrollTop += e.top - w.top; l.dispatchEvent(new WheelEvent('wheel', { bubbles: true })); })()`); await sleep(150);
+    assert.deepEqual(await js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}), x = document.querySelector(${JSON.stringify(visible)}), f = document.getElementById('composer').getBoundingClientRect(), was = x.getBoundingClientRect().bottom > f.top; e.focus(); return [was, x.getBoundingClientRect().bottom <= f.top, document.activeElement === e, document.getElementById('middle').scrollTop]; })()`), [true, true, true, 0], `${sel} stays under the field or moves the whole window, ${where}`);
   };
-  // Tab prawdziwym klawiszem: którędy idzie fokus, zaczynając od `skad`.
-  const tabem = async (skad, ile) => {
-    await js(`document.getElementById('${skad}').focus()`); const droga = [skad];
-    for (let i = 0; i < ile; i++) { for (const type of ['keyDown', 'keyUp']) w.webContents.sendInputEvent({ type, keyCode: 'Tab' }); await spij(120); droga.push(await js(`document.activeElement.id`)); }
-    return droga;
+  // Tab with a real key: which way the focus goes, starting from `origin`.
+  const byTab = async (origin, count) => {
+    await js(`document.getElementById('${origin}').focus()`); const way = [origin];
+    for (let i = 0; i < count; i++) { for (const type of ['keyDown', 'keyUp']) w.webContents.sendInputEvent({ type, keyCode: 'Tab' }); await sleep(120); way.push(await js(`document.activeElement.id`)); }
+    return way;
   };
 
-  // Najdłuższe dozwolone imię: 24 znaki. Bloki 2-5 go potrzebują, a zmiana jest widoczna po ponownym wczytaniu okna.
-  await js(`window.zespol.zmienAgenta('budowniczy', { nazwa: 'Budowniczy Wielkich Gier' })`); await js('location.reload()'); await spij(800); await czekaj(`document.querySelector('.wiersz-p[aria-current]')`, 20000);
+  // The longest allowed name: 24 characters. Blocks 2-5 need it, and the change is visible after the window reloads.
+  await js(`window.team.changeAgent('builder', { name: 'Budowniczy Wielkich Gier' })`); await js('location.reload()'); await sleep(800); await waitFor(`document.querySelector('.project-row[aria-current]')`, 20000);
 
-  // 1. Układ: tło, trzy kolumny, wyspy.
-  const uklad = async () => {
-    await stan(CZTERECH);
+  // 1. Layout: background, three columns, islands.
+  const layout = async () => {
+    await state(FOUR);
     assert.equal(await js(`getComputedStyle(document.body).backgroundColor`), 'rgb(17, 16, 19)');
-    let [, g, , d] = await prost('#srodek'); assert.deepEqual([g, d], [10, 850]); assert.equal(await js(`getComputedStyle(document.getElementById('srodek')).borderTopLeftRadius`), '22px');
-    assert.equal((await prost('#listwa'))[2], 1350); assert(await wolnyRog(), 'coś klikalnego pod przyciskami okna (panel zwinięty)');
-    await klik('#listwa-postep'); await spij(400); const [pl, pg, pp] = await prost('#panel'); assert.deepEqual([pg, pp], [10, 1350]); assert.equal(pl - (await prost('#srodek'))[2], 10); assert(await wolnyRog(), 'coś klikalnego pod przyciskami okna (panel otwarty)');
-    assert((await prost('#srodek'))[2] - (await prost('#srodek'))[0] >= 420, 'rozmowa węższa niż 420 obok panelu');
-    // Chwycenie nie rusza panelu, ruch zmienia szerokość o tyle samo, a na maksimum rozmowa ma dalej 420.
-    assert.equal(await szerokosc('#panel'), 440); assert.equal(await przesun(0), 440, 'panel skacze przy chwyceniu'); assert.equal(await przesun(-40), 480); assert.equal(await przesun(40), 440);
-    w.setMinimumSize(900, 400); w.setContentSize(1360, 540); await spij(300); assert.equal((await prost('#panel'))[2], 1354); assert.equal(await przesun(0), 440, 'panel skacze przy chwyceniu (odstęp 6)'); w.setMinimumSize(900, 580);
-    for (const x of [1360, 1500]) { w.setContentSize(x, 860); await spij(300); const max = await przesun(-700); assert.equal(await przesun(-60), max, 'to jeszcze nie największa szerokość'); assert(await szerokosc('#srodek') >= 420, `rozmowa węższa niż 420 przy najszerszym panelu, okno ${x}`); }
-    w.setContentSize(1360, 860); await spij(300); assert.equal(await przesun(await szerokosc('#panel') - 440), 440); w.webContents.sendInputEvent({ type: 'mouseMove', x: 640, y: 640 });     // kursor schodzi z uchwytu, żeby nie podświetlał go na zrzutach
-    // Ukryte okno rysuje klatkę na sekundę i dopiero w niej przełącza układ, więc czekamy na układ, a nie na czas.
-    w.setContentSize(1000, 700); await czekaj(`document.getElementById('listwa')`, 5000); await spij(400); assert(await wolnyRog(), 'coś klikalnego pod przyciskami okna (panel nałożony)'); assert.deepEqual(await przepelnienie(), []);
-    w.setContentSize(1360, 860); await czekaj(`!document.getElementById('listwa')`, 5000); await spij(300); await zrzut('uklad'); await klik('#zwinPanel'); await spij(300);
+    let [, g, , d] = await rectOf('#middle'); assert.deepEqual([g, d], [10, 850]); assert.equal(await js(`getComputedStyle(document.getElementById('middle')).borderTopLeftRadius`), '22px');
+    assert.equal((await rectOf('#rail'))[2], 1350); assert(await cornerFree(), 'something clickable under the window buttons (panel collapsed)');
+    await click('#rail-progress'); await sleep(400); const [pl, pg, rightGap] = await rectOf('#panel'); assert.deepEqual([pg, rightGap], [10, 1350]); assert.equal(pl - (await rectOf('#middle'))[2], 10); assert(await cornerFree(), 'something clickable under the window buttons (panel open)');
+    assert((await rectOf('#middle'))[2] - (await rectOf('#middle'))[0] >= 420, 'conversation narrower than 420 next to the panel');
+    // Grabbing does not move the panel, moving changes the width by the same amount, and at the maximum the conversation still has 420.
+    assert.equal(await widthOf('#panel'), 440); assert.equal(await shiftDays(0), 440, 'panel jumps when grabbed'); assert.equal(await shiftDays(-40), 480); assert.equal(await shiftDays(40), 440);
+    w.setMinimumSize(900, 400); w.setContentSize(1360, 540); await sleep(300); assert.equal((await rectOf('#panel'))[2], 1354); assert.equal(await shiftDays(0), 440, 'panel jumps when grabbed (gap 6)'); w.setMinimumSize(900, 580);
+    for (const x of [1360, 1500]) { w.setContentSize(x, 860); await sleep(300); const max = await shiftDays(-700); assert.equal(await shiftDays(-60), max, 'this is not the largest width yet'); assert(await widthOf('#middle') >= 420, `conversation narrower than 420 with the widest panel, window ${x}`); }
+    w.setContentSize(1360, 860); await sleep(300); assert.equal(await shiftDays(await widthOf('#panel') - 440), 440); w.webContents.sendInputEvent({ type: 'mouseMove', x: 640, y: 640 });     // the cursor leaves the handle so as not to highlight it in the screenshots
+    // A hidden window draws a frame per second and switches the layout only in it, so we wait for the layout, not for time.
+    w.setContentSize(1000, 700); await waitFor(`document.getElementById('rail')`, 5000); await sleep(400); assert(await cornerFree(), 'something clickable under the window buttons (panel on top)'); assert.deepEqual(await overflowText(), []);
+    w.setContentSize(1360, 860); await waitFor(`!document.getElementById('rail')`, 5000); await sleep(300); await screenshot('layout'); await click('#collapsePanel'); await sleep(300);
   };
 
-  // 2. Lewy pasek: karta projektu, wiersz zespołu, wiersze agentów.
-  const lewyPasek = async () => {
-    await stan(CZTERECH);
-    assert.equal(await js(`getComputedStyle(document.querySelector('.wiersz-p[aria-current]').closest('li')).borderTopLeftRadius`), '18px');
-    assert.equal(await js(`document.querySelectorAll('#czat-zespol .twarze > *').length`), 4); assert.equal(await js(`document.querySelector('#czat-zespol small').textContent`), '4 agenci, gotowe etapy: 2 z 4');
-    assert.equal(await js(`document.querySelector('.czat-a[data-k=grafik] small').textContent`), 'Poprawia gra.js'); assert(await js(`!!document.querySelector('#rozmowy li:nth-of-type(4) .kropki') && !document.querySelector('.wiersz-p .kropki')`));
-    assert.equal(await js(`getComputedStyle(document.querySelector('.czat-a[data-k=tester] b')).color === getComputedStyle(document.querySelector('.czat-a[data-k=tester] small')).color`), false, 'imię czekającego ma mieć kolor agenta');
-    await stan(DZIESIEC); assert.equal(await js(`[...document.querySelectorAll('#czat-zespol .twarze > *')].length + ' ' + document.querySelector('#czat-zespol .reszta').textContent`), '4 +7'); assert.equal(await js(`document.querySelector('#czat-zespol small').textContent`), '10 agentów, gotowe etapy: 2 z 10');
-    // W najmniejszym oknie liczba gotowych etapów ma być cała widoczna, także w drugiej linii.
-    const caly = () => js(`(() => { const e = document.querySelector('#czat-zespol small'); return e.clientWidth > 0 && e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1; })()`);
-    w.setContentSize(900, 580); await czekaj(`document.querySelector('#projekty').clientWidth < 220`, 5000); for (const sk of [DZIESIEC, CZTERECH]) { await stan(sk); assert(await caly(), `ucięta linijka zespołu, agentów: ${sk.length}`); }
-    w.setContentSize(1360, 860); await czekaj(`document.querySelector('#projekty').clientWidth > 250`, 5000);
-    await stan(DZIESIEC.slice(0, 2), { faza: 'wolne', ma: null }); assert.equal(await js(`document.querySelector('#czat-zespol small').textContent`), '2 agenci, wszystkie etapy gotowe');
-    await stan(['planista'], { zrobione: [], ma: null }); assert(!(await js(`!!document.getElementById('rozmowy')`)));
-    await stan(DZIESIEC); assert.deepEqual(await przepelnienie(), []);
-    assert(await js(`(() => { const e = document.querySelector('.czat-a[data-k=budowniczy] b'); return e.textContent === 'Budowniczy Wielkich Gier' && e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === 'ellipsis'; })()`), 'długie imię ma kończyć się wielokropkiem'); await zrzut('lewy-pasek');
+  // 2. The left sidebar: project card, team row, agent rows.
+  const leftSidebar = async () => {
+    await state(FOUR);
+    assert.equal(await js(`getComputedStyle(document.querySelector('.project-row[aria-current]').closest('li')).borderTopLeftRadius`), '18px');
+    assert.equal(await js(`document.querySelectorAll('#team-chat .faces > *').length`), 4); assert.equal(await js(`document.querySelector('#team-chat small').textContent`), '4 agenci, gotowe etapy: 2 z 4');
+    assert.equal(await js(`document.querySelector('.chat-row[data-k=artist] small').textContent`), 'Poprawia gra.js'); assert(await js(`!!document.querySelector('#conversations li:nth-of-type(4) .dots') && !document.querySelector('.project-row .dots')`));
+    assert.equal(await js(`getComputedStyle(document.querySelector('.chat-row[data-k=tester] b')).color === getComputedStyle(document.querySelector('.chat-row[data-k=tester] small')).color`), false, 'the name of a waiting agent should have the agent\'s color');
+    await state(TEN); assert.equal(await js(`[...document.querySelectorAll('#team-chat .faces > *')].length + ' ' + document.querySelector('#team-chat .rest').textContent`), '4 +7'); assert.equal(await js(`document.querySelector('#team-chat small').textContent`), '10 agentów, gotowe etapy: 2 z 10');
+    // In the smallest window the number of finished stages should be fully visible, also on a second line.
+    const whole = () => js(`(() => { const e = document.querySelector('#team-chat small'); return e.clientWidth > 0 && e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1; })()`);
+    w.setContentSize(900, 580); await waitFor(`document.querySelector('#projects').clientWidth < 220`, 5000); for (const sk of [TEN, FOUR]) { await state(sk); assert(await whole(), `team line cut off, agents: ${sk.length}`); }
+    w.setContentSize(1360, 860); await waitFor(`document.querySelector('#projects').clientWidth > 250`, 5000);
+    await state(TEN.slice(0, 2), { phase: 'idle', holder: null }); assert.equal(await js(`document.querySelector('#team-chat small').textContent`), '2 agenci, wszystkie etapy gotowe');
+    await state(['planner'], { finished: [], holder: null }); assert(!(await js(`!!document.getElementById('conversations')`)));
+    await state(TEN); assert.deepEqual(await overflowText(), []);
+    assert(await js(`(() => { const e = document.querySelector('.chat-row[data-k=builder] b'); return e.textContent === 'Budowniczy Wielkich Gier' && e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === 'ellipsis'; })()`), 'a long name should end with an ellipsis'); await screenshot('left-column');
   };
 
-  // 3. Pasek sztafety: kolejność, stany, klikanie, mieszczenie się.
-  const sztafeta = async () => {
-    await stan(['planista'], { zrobione: [], ma: null }); assert(!(await js(`!!document.getElementById('sztafeta')`)));
-    await stan(CZTERECH); assert.deepEqual(await js(`[...document.querySelectorAll('#sztafeta .przystanek')].map(p => p.dataset.k)`), CZTERECH); assert.equal(await js(`document.querySelectorAll('#sztafeta .stacja').length`), 0);
-    assert.deepEqual(await js(`[...document.querySelectorAll('#sztafeta .odcinek')].map(o => o.classList.contains('pelny'))`), [true, true, false]);
-    assert.deepEqual(await js(`[...document.querySelectorAll('#sztafeta .przystanek')].map(p => [p.classList.contains('pracuje'), p.classList.contains('czeka')].join())`), ['false,false', 'false,false', 'true,false', 'false,true']);
-    // Odcinek przechodzi z koloru agenta w kolor następnego, a czekający ma imię w cichym kolorze bez przezroczystości.
-    assert(await js(`(() => { const o = document.querySelector('#sztafeta .odcinek.pelny'), kolor = k => getComputedStyle(document.querySelector('#sztafeta .przystanek[data-k=' + k + ']')).getPropertyValue('--a'), c = getComputedStyle(o); return c.getPropertyValue('--a') === kolor('planista') && c.getPropertyValue('--b') === kolor('programista') && c.backgroundImage.startsWith('linear-gradient'); })()`), 'odcinek nie przechodzi z koloru w kolor');
-    assert.deepEqual(await js(`(() => { const p = document.querySelector('#sztafeta .czeka'), b = p.querySelector('b'); return [getComputedStyle(b).color, getComputedStyle(b).opacity, getComputedStyle(p).opacity, getComputedStyle(p.firstElementChild).opacity]; })()`), ['rgb(169, 166, 174)', '1', '1', '0.45']);
-    assert((await js(`document.getElementById('zdanie').textContent`)).includes('Grafik')); assert.equal(await js(`document.getElementById('sztafeta').dataset.tryb`), 'pelny');
-    await klik('#sztafeta .przystanek[data-k=programista]'); await czekaj(`document.getElementById('profil')`, 3000); assert.equal(await js(`document.querySelector('#sztafeta [aria-current=true]').dataset.k`), 'programista'); await zrzut('sztafeta-agent'); await klik('#czat-zespol'); await spij(200);
-    // Druga runda: liczy się tylko to, kto zaczął w tej. To samo mówią zakładka Postęp, lewy pasek i karta agenta (blok „runda”).
-    await drugaRunda();
-    assert.deepEqual(await js(`[...document.querySelectorAll('#sztafeta .odcinek')].map(o => o.classList.contains('pelny'))`), [true, false, false]);
-    assert.deepEqual(await js(`[...document.querySelectorAll('#sztafeta .przystanek')].map(p => [p.classList.contains('czeka'), !!p.querySelector('.czas').textContent, p.querySelector('.blip').dataset.mina, p.getAttribute('aria-label').split('.')[0]].join())`), ['false,true,gotowe,Planista, gotowe', 'false,true,pisze,Programista, pracuje', 'true,false,czeka,Grafik, czeka', 'true,false,czeka,Tester, czeka']); await zrzut('sztafeta-runda-2');
-    // Zatrzymany w poprzednim zadaniu też jeszcze nie zaczął, dopóki trwa nowa praca. Po samym zatrzymaniu jego stacja zostaje.
-    const po = async (faza, ma) => { await stan(CZTERECH, { faza, ma, zrobione: ['planista'], agenci: { planista: { stan: 'skończył', teraz: ['oddal'], czas: 61000 }, programista: { stan: faza === 'praca' ? 'pracuje' : 'skończył', teraz: ['oddal'], od: t, czas: 0 }, grafik: { stan: 'zatrzymany', teraz: ['zatrzymany'], czas: 9000 }, tester: { stan: 'czeka', teraz: ['czekaZadanie'], czas: 0 } } }); return js(`document.querySelector('#sztafeta .przystanek[data-k=grafik]').classList.contains('czeka')`); };
-    assert.equal(await po('praca', 'programista'), true); assert.equal(await po('stop', 'grafik'), false); await stan(CZTERECH);
-    const miesci = () => js(`(() => { const n = document.getElementById('sztafeta'), r = n.getBoundingClientRect(); return n.scrollWidth <= n.clientWidth + 1 && [...n.querySelectorAll('.przystanek')].every(p => { const b = p.getBoundingClientRect(); return b.width >= 20 && b.left >= r.left - 1 && b.right <= r.right + 1; }) && [...n.querySelectorAll('.odcinek')].every(o => o.getBoundingClientRect().width >= 5.9); })()`);
-    // Róg z przyciskami Windows to 146 × 52 punkty okna, więc przy większym tekście mniej punktów strony.
-    const podPrzyciskami = zoom => js(`[...document.querySelectorAll('#sztafeta .przystanek')].filter(p => { const b = p.getBoundingClientRect(); return b.right > innerWidth - ${146 / zoom} && b.top < ${52 / zoom}; }).map(p => p.dataset.k)`);
-    for (const [sz, wy, zoom] of [[1360, 860, 1], [900, 580, 1], [900, 580, 1.15], [900, 580, 1.3]]) {
-      await rozmiar(sz, wy, zoom); const gdzie = `${sz}×${wy}, tekst ${zoom}`;
-      for (let n = 2; n <= 10; n++) { await stan(DZIESIEC.slice(0, n)); assert(await miesci(), `pasek nie mieści ${n} agentów przy ${gdzie}`); assert.deepEqual(await przepelnienie(), [], `${n} agentów przy ${gdzie}`); }
-      assert(await wolnyRog(), `coś klikalnego pod przyciskami okna przy ${gdzie}`); assert.deepEqual(await podPrzyciskami(zoom), [], `stacja pod przyciskami okna przy ${gdzie}`); await zrzut(`sztafeta-10-${sz}-${zoom}`);
+  // 3. The relay bar: order, states, clicking, fitting in.
+  const relay = async () => {
+    await state(['planner'], { finished: [], holder: null }); assert(!(await js(`!!document.getElementById('relay')`)));
+    await state(FOUR); assert.deepEqual(await js(`[...document.querySelectorAll('#relay .relay-stop')].map(p => p.dataset.k)`), FOUR); assert.equal(await js(`document.querySelectorAll('#relay .station').length`), 0);
+    assert.deepEqual(await js(`[...document.querySelectorAll('#relay .segment')].map(o => o.classList.contains('full'))`), [true, true, false]);
+    assert.deepEqual(await js(`[...document.querySelectorAll('#relay .relay-stop')].map(p => [p.classList.contains('working'), p.classList.contains('waiting')].join())`), ['false,false', 'false,false', 'true,false', 'false,true']);
+    // A link goes from the agent's color to the color of the next one, and a waiting agent has its name in the quiet color without transparency.
+    assert(await js(`(() => { const o = document.querySelector('#relay .segment.full'), color = k => getComputedStyle(document.querySelector('#relay .relay-stop[data-k=' + k + ']')).getPropertyValue('--a'), c = getComputedStyle(o); return c.getPropertyValue('--a') === color('planner') && c.getPropertyValue('--b') === color('coder') && c.backgroundImage.startsWith('linear-gradient'); })()`), 'the segment does not blend from color to color');
+    assert.deepEqual(await js(`(() => { const p = document.querySelector('#relay .waiting'), b = p.querySelector('b'); return [getComputedStyle(b).color, getComputedStyle(b).opacity, getComputedStyle(p).opacity, getComputedStyle(p.firstElementChild).opacity]; })()`), ['rgb(169, 166, 174)', '1', '1', '0.45']);
+    assert((await js(`document.getElementById('sentence').textContent`)).includes('Grafik')); assert.equal(await js(`document.getElementById('relay').dataset.mode`), 'full');
+    await click('#relay .relay-stop[data-k=coder]'); await waitFor(`document.getElementById('profile')`, 3000); assert.equal(await js(`document.querySelector('#relay [aria-current=true]').dataset.k`), 'coder'); await screenshot('relay-agent'); await click('#team-chat'); await sleep(200);
+    // The second round: only who has started in this one counts. The Progress tab, the left sidebar and the agent's card say the same (the "round" block).
+    await secondRound();
+    assert.deepEqual(await js(`[...document.querySelectorAll('#relay .segment')].map(o => o.classList.contains('full'))`), [true, false, false]);
+    assert.deepEqual(await js(`[...document.querySelectorAll('#relay .relay-stop')].map(p => [p.classList.contains('waiting'), !!p.querySelector('.time').textContent, p.querySelector('.blip').dataset.mood, p.getAttribute('aria-label').split('.')[0]].join())`), ['false,true,done,Planista, gotowe', 'false,true,writes,Programista, pracuje', 'true,false,waiting,Grafik, czeka', 'true,false,waiting,Tester, czeka']); await screenshot('relay-round-2');
+    // Someone stopped in the previous task has not started yet either, as long as new work is going on. After just stopping, their stop stays.
+    const after = async (phase, holder) => { await state(FOUR, { phase, holder, finished: ['planner'], agents: { planner: { state: 'finished', now: ['finishedWork'], time: 61000 }, coder: { state: phase === 'work' ? 'working' : 'finished', now: ['finishedWork'], from: t, time: 0 }, artist: { state: 'stopped', now: ['stopped'], time: 9000 }, tester: { state: 'waiting', now: ['awaitingTask'], time: 0 } } }); return js(`document.querySelector('#relay .relay-stop[data-k=artist]').classList.contains('waiting')`); };
+    assert.equal(await after('work', 'coder'), true); assert.equal(await after('stop', 'artist'), false); await state(FOUR);
+    const fits = () => js(`(() => { const n = document.getElementById('relay'), r = n.getBoundingClientRect(); return n.scrollWidth <= n.clientWidth + 1 && [...n.querySelectorAll('.relay-stop')].every(p => { const b = p.getBoundingClientRect(); return b.width >= 20 && b.left >= r.left - 1 && b.right <= r.right + 1; }) && [...n.querySelectorAll('.segment')].every(o => o.getBoundingClientRect().width >= 5.9); })()`);
+    // The corner with the Windows buttons is 146 × 52 window points, so with bigger text it is fewer page points.
+    const underButtons = zoom => js(`[...document.querySelectorAll('#relay .relay-stop')].filter(p => { const b = p.getBoundingClientRect(); return b.right > innerWidth - ${146 / zoom} && b.top < ${52 / zoom}; }).map(p => p.dataset.k)`);
+    for (const [width, height, zoom] of [[1360, 860, 1], [900, 580, 1], [900, 580, 1.15], [900, 580, 1.3]]) {
+      await size(width, height, zoom); const where = `${width}×${height}, text ${zoom}`;
+      for (let n = 2; n <= 10; n++) { await state(TEN.slice(0, n)); assert(await fits(), `the bar does not fit ${n} agents at ${where}`); assert.deepEqual(await overflowText(), [], `${n} agents at ${where}`); }
+      assert(await cornerFree(), `something clickable under the window buttons at ${where}`); assert.deepEqual(await underButtons(zoom), [], `station under the window buttons at ${where}`); await screenshot(`relay-10-${width}-${zoom}`);
     }
-    assert.deepEqual(await js(`[document.getElementById('sztafeta').dataset.tryb, document.querySelectorAll('#sztafeta b, #sztafeta .czas, #sztafeta .kropki').length]`), ['twarze', 0]);
-    assert(await js(`[...document.querySelectorAll('#sztafeta .przystanek')].every(p => p.title)`), 'same twarze bez imion w dymku');
-    // Najciaśniej: dziesięciu agentów, pigułka u pracującego i obwódka u innego.
-    await klik('#sztafeta .przystanek[data-k=tester]'); await czekaj(`document.getElementById('profil')`, 3000); assert.equal(await js(`document.querySelectorAll('#sztafeta .pracuje:not([aria-current]), #sztafeta [aria-current=true]:not(.pracuje)').length`), 2);
-    assert(await miesci(), 'pasek nie mieści 10 agentów z obwódką'); assert(await wolnyRog(), 'coś klikalnego pod przyciskami okna (rozmowa z agentem, tekst 1.3)'); await klik('#czat-zespol'); await spij(200);
-    // Trzech agentów ma w najmniejszym oknie całe imiona, a długie zdanie nie zjada nazwy projektu.
-    await stan(['planista', 'programista', 'tester']); assert.equal(await js(`document.getElementById('sztafeta').dataset.tryb`), 'imiona'); assert(await js(`[...document.querySelectorAll('#sztafeta b')].every(b => b.scrollWidth <= b.clientWidth)`), 'ucięte imiona trzech agentów'); await zrzut('sztafeta-3-900-1.3');
-    const tytul = () => js(`(() => { const n = document.getElementById('nazwa'), z = document.getElementById('zdanie'); return { nazwa: n.clientWidth, cala: n.scrollWidth <= n.clientWidth, zdanie: z.clientWidth, wielokropek: getComputedStyle(z).textOverflow, nadmiar: n.parentElement.scrollWidth - n.parentElement.clientWidth }; })()`);
-    await stan(['planista', 'tester', 'budowniczy'], { nazwa: 'Bardzo długa nazwa projektu o kotach w porcie' }); let tt = await tytul(); assert(tt.nazwa >= 90 && tt.zdanie >= 120 && tt.wielokropek === 'ellipsis' && tt.nadmiar <= 0, `nagłówek przy długich tekstach: ${JSON.stringify(tt)}`); await zrzut('naglowek-900-1.3');
-    await stan(['planista', 'tester', 'budowniczy'], { nazwa: 'Kot' }); tt = await tytul(); assert(tt.cala && tt.nazwa < 60 && tt.zdanie > 200, `krótka nazwa zajmuje za dużo: ${JSON.stringify(tt)}`); await stan(DZIESIEC);
-    await klik('#listwa-postep'); await spij(400); assert(await wolnyRog(), 'coś klikalnego pod przyciskami okna (panel nałożony, tekst 1.3)'); await klik('#zwinPanel'); await spij(300);
-    await rozmiar(1360, 860, 1); await stan(CZTERECH);
+    assert.deepEqual(await js(`[document.getElementById('relay').dataset.mode, document.querySelectorAll('#relay b, #relay .time, #relay .dots').length]`), ['faces', 0]);
+    assert(await js(`[...document.querySelectorAll('#relay .relay-stop')].every(p => p.title)`), 'faces alone without names in the bubble');
+    // The tightest: ten agents, a pill on the one working and a ring on another.
+    await click('#relay .relay-stop[data-k=tester]'); await waitFor(`document.getElementById('profile')`, 3000); assert.equal(await js(`document.querySelectorAll('#relay .working:not([aria-current]), #relay [aria-current=true]:not(.working)').length`), 2);
+    assert(await fits(), 'the bar does not fit 10 agents with the ring'); assert(await cornerFree(), 'something clickable under the window buttons (agent chat, text 1.3)'); await click('#team-chat'); await sleep(200);
+    // Three agents have whole names in the smallest window, and a long sentence does not eat up the project name.
+    await state(['planner', 'coder', 'tester']); assert.equal(await js(`document.getElementById('relay').dataset.mode`), 'names'); assert(await js(`[...document.querySelectorAll('#relay b')].every(b => b.scrollWidth <= b.clientWidth)`), 'names of three agents are cut off'); await screenshot('relay-3-900-1.3');
+    const title = () => js(`(() => { const n = document.getElementById('name'), z = document.getElementById('sentence'); return { name: n.clientWidth, wholePage: n.scrollWidth <= n.clientWidth, sentence: z.clientWidth, ellipsis: getComputedStyle(z).textOverflow, overflowing: n.parentElement.scrollWidth - n.parentElement.clientWidth }; })()`);
+    await state(['planner', 'tester', 'builder'], { name: 'Bardzo długa nazwa projektu o kotach w porcie' }); let tt = await title(); assert(tt.name >= 90 && tt.sentence >= 120 && tt.ellipsis === 'ellipsis' && tt.overflowing <= 0, `header with long texts: ${JSON.stringify(tt)}`); await screenshot('header-900-1.3');
+    await state(['planner', 'tester', 'builder'], { name: 'Kot' }); tt = await title(); assert(tt.wholePage && tt.name < 60 && tt.sentence > 200, `a short name takes too much space: ${JSON.stringify(tt)}`); await state(TEN);
+    await click('#rail-progress'); await sleep(400); assert(await cornerFree(), 'something clickable under the window buttons (panel on top, text 1.3)'); await click('#collapsePanel'); await sleep(300);
+    await size(1360, 860, 1); await state(FOUR);
   };
 
-  // 3b. Tryb paska wynika z tego, czy imiona się mieszczą: najpierw znikają czasy, potem imiona, a krótkie imię nigdy nie jest ucięte.
-  const trybPaska = async () => {
-    const pasek = () => js(`(() => { const n = document.getElementById('sztafeta'); return { tryb: n.dataset.tryb, czasy: [...n.querySelectorAll('.czas')].filter(e => e.textContent).length, uciete: [...n.querySelectorAll('b')].filter(b => b.scrollWidth > b.clientWidth).map(b => b.textContent), nadmiar: n.scrollWidth > n.clientWidth }; })()`);
-    const DLUGIE = 'Budowniczy Wielkich Gier', TRZECH = ['planista', 'programista', 'budowniczy'], RANGA = ['twarze', 'imiona', 'pelny'];
-    await stan(TRZECH); assert.deepEqual(await pasek(), { tryb: 'pelny', czasy: 3, uciete: [DLUGIE], nadmiar: false }, 'szeroka rozmowa');
-    await klik('#listwa-postep'); await czekaj(`document.getElementById('sztafeta').dataset.tryb === 'imiona'`, 5000);
-    for (const k of [null, 'planista', 'budowniczy']) { await klik(k ? `.czat-a[data-k=${k}]` : '#czat-zespol'); await spij(200); assert.deepEqual(await pasek(), { tryb: 'imiona', czasy: 0, uciete: [DLUGIE], nadmiar: false }, `otwarty panel, długie imię, rozmowa: ${k}`); await zrzut(`pasek-dlugie-imie-${k ?? 'zespol'}`); } await klik('#czat-zespol');
-    // Im szersza rozmowa, tym więcej szczegółów, i w żadnej szerokości nie ma uciętego krótkiego imienia. Zegar rosnący od sekund do dwóch godzin nie zmienia trybu.
-    const wyniki = [], PO = [5e3, 59e3, 119e3, 12e4, 72e5];
-    for (const szer of [1120, 1200, 1240, 1280, 1360, 1440, 1520, 1600]) {
-      w.setContentSize(szer, 860); await czekaj(`innerWidth === ${szer}`, 5000); await klatki(); const tryby = new Set();
-      for (const od of PO) { await stan(TRZECH, { agenci: { planista: { stan: 'skończył', teraz: ['oddal'], czas: 61000 }, programista: { stan: 'skończył', teraz: ['oddal'], czas: 61000 }, budowniczy: { stan: 'pracuje', teraz: ['poprawia', 'gra.js'], od: Date.now() - od, czas: 0 } } }); const p = await pasek(); tryby.add(p.tryb); assert.deepEqual([p.uciete.filter(i => i !== DLUGIE), p.nadmiar], [[], false], `ucięte krótkie imię, okno ${szer}, praca ${od / 1000} s`); }
-      assert.equal(tryby.size, 1, `tryb zmienia się z zegarem, okno ${szer}: ${[...tryby]}`); wyniki.push([await szerokosc('#sztafeta'), RANGA.indexOf([...tryby][0])]);
+  // 3b. The mode of the bar depends on whether the names fit: the times disappear first, then the names, and a short name is never cut.
+  const barMode = async () => {
+    const bar = () => js(`(() => { const n = document.getElementById('relay'); return { mode: n.dataset.mode, times: [...n.querySelectorAll('.time')].filter(e => e.textContent).length, cut: [...n.querySelectorAll('b')].filter(b => b.scrollWidth > b.clientWidth).map(b => b.textContent), overflowing: n.scrollWidth > n.clientWidth }; })()`);
+    const LONG_NAME = 'Budowniczy Wielkich Gier', THREE = ['planner', 'coder', 'builder'], RANK = ['faces', 'names', 'full'];
+    await state(THREE); assert.deepEqual(await bar(), { mode: 'full', times: 3, cut: [LONG_NAME], overflowing: false }, 'wide conversation');
+    await click('#rail-progress'); await waitFor(`document.getElementById('relay').dataset.mode === 'names'`, 5000);
+    for (const k of [null, 'planner', 'builder']) { await click(k ? `.chat-row[data-k=${k}]` : '#team-chat'); await sleep(200); assert.deepEqual(await bar(), { mode: 'names', times: 0, cut: [LONG_NAME], overflowing: false }, `panel open, long name, conversation: ${k}`); await screenshot(`bar-long-name-${k ?? 'team'}`); } await click('#team-chat');
+    // The wider the conversation, the more details, and at no width is a short name cut. A clock growing from seconds to two hours does not change the mode.
+    const results = [], AFTER = [5e3, 59e3, 119e3, 12e4, 72e5];
+    for (const width of [1120, 1200, 1240, 1280, 1360, 1440, 1520, 1600]) {
+      w.setContentSize(width, 860); await waitFor(`innerWidth === ${width}`, 5000); await frames(); const modes = new Set();
+      for (const from of AFTER) { await state(THREE, { agents: { planner: { state: 'finished', now: ['finishedWork'], time: 61000 }, coder: { state: 'finished', now: ['finishedWork'], time: 61000 }, builder: { state: 'working', now: ['fixes', 'gra.js'], from: Date.now() - from, time: 0 } } }); const p = await bar(); modes.add(p.mode); assert.deepEqual([p.cut.filter(i => i !== LONG_NAME), p.overflowing], [[], false], `short name cut off, window ${width}, work ${from / 1000} s`); }
+      assert.equal(modes.size, 1, `the mode changes with the clock, window ${width}: ${[...modes]}`); results.push([await widthOf('#relay'), RANK.indexOf([...modes][0])]);
     }
-    wyniki.sort((a, b) => a[0] - b[0]); console.log('tryb paska według szerokości:', wyniki.map(([sz, r]) => `${sz} ${RANGA[r]}`).join(', ')); assert(wyniki.every(([, r], i) => !i || r >= wyniki[i - 1][1]), 'szersza rozmowa pokazuje mniej'); assert.deepEqual([...new Set(wyniki.map(([, r]) => r))], [0, 1, 2], 'tryby przy otwartym panelu'); await zrzut('pasek-1600');
-    await rozmiar(1360, 860, 1); await klik('#zwinPanel'); await spij(300); await stan(CZTERECH);
+    results.sort((a, b) => a[0] - b[0]); console.log('bar mode by width:', results.map(([width, r]) => `${width} ${RANK[r]}`).join(', ')); assert(results.every(([, r], i) => !i || r >= results[i - 1][1]), 'a wider conversation shows less'); assert.deepEqual([...new Set(results.map(([, r]) => r))], [0, 1, 2], 'modes with the panel open'); await screenshot('bar-1600');
+    await size(1360, 860, 1); await click('#collapsePanel'); await sleep(300); await state(FOUR);
   };
 
-  // 4. Dymki: twarz 44, linijka z pigułkami, okienka o poziom wyżej, wiadomość użytkownika w pełnym kontraście.
-  const dymki = async () => {
-    const dymek = `document.querySelector('li[data-id=d2]')`;
-    wpis({ id: 'd1', t: 'ja', tekst: 'Niech kot będzie rudy', cel: 'Kot' }); wpis({ id: 'd2', t: 'przekazanie', od: 'budowniczy', do: 'w-a', tytul: 'Rudy kot', opis: 'Kot ma nowy kolor.', punkty: [], trwalo: 9000, ileKrokow: 2, pliki: [{ plik: 'gra.js', jak: 'zmieniony' }] }); await spij(400);
-    assert.equal(await js(`${dymek}.querySelector('.blip').getBoundingClientRect().width`), 44);
-    assert.match(await js(`${dymek}.querySelector('.kto').innerText`), /Budowniczy Wielkich Gier\s+oddaje pracę\s+do:\s+Dawny agent\s/); assert(await js(`!!${dymek}.querySelector('.kto .pigulka-a') && !!${dymek}.querySelector('.kto .komu .blip')`));
-    assert.equal(await tlo('li[data-id=d2] .dymek'), 'rgb(38, 37, 41)'); assert.equal(await tlo('li[data-id=d2] .kafel'), 'rgb(47, 45, 51)'); assert.equal(await tlo('li[data-id=d1]'), 'rgb(242, 240, 244)');
-    assert.notEqual(await js(`getComputedStyle(document.querySelector('li[data-id=d1]'), '::selection').backgroundColor`), await js(`getComputedStyle(document.body, '::selection').backgroundColor`), 'zaznaczenie w wiadomości użytkownika ma kolor jej tła');
-    assert.deepEqual(await przepelnienie(), []); await js(`document.getElementById('lista').scrollTop = 1e6`); await spij(200); await zrzut('dymki');
-    nativeTheme.themeSource = 'light'; await spij(400); assert.equal(await tlo('li[data-id=d1]'), 'rgb(29, 28, 33)'); await zrzut('dymki-jasny'); nativeTheme.themeSource = 'dark'; await spij(400);
-    // Najciaśniej: linijka może się zawinąć, ale nic z niej nie wystaje, a za długie imię kończy się wielokropkiem.
-    const linijki = () => js(`[...document.querySelectorAll('.kto')].every(k => [...k.children].every(e => e.matches('.sr-only') || e.getBoundingClientRect().right <= k.getBoundingClientRect().right + 1))`);
-    wpis({ id: 'd3', t: 'kroki', kto: 'budowniczy', lista: [['czyta', 'gra.js']], teraz: ['poprawia', 'gra.js'], trwa: true }); for (const zoom of [1.15, 1.3]) { await rozmiar(900, 580, zoom); assert.deepEqual(await przepelnienie(), [], `dymki, tekst ${zoom}`); assert(await linijki(), `linijka nad dymkiem wystaje, tekst ${zoom}`); } await js(`${dymek}.scrollIntoView({ block: 'start' })`); await spij(200); await zrzut('dymki-900-1.3');
-    assert.deepEqual(await js(`(() => { const li = ${dymek}; li.style.width = '200px'; try { return [...li.querySelectorAll('.kto b')].map(b => [getComputedStyle(b).textOverflow, b.scrollWidth > b.clientWidth, b.getBoundingClientRect().right <= li.getBoundingClientRect().right].join()); } finally { li.style.width = ''; } })()`), ['ellipsis,true,true', 'ellipsis,false,true']);
+  // 4. Bubbles: face 44, a line with pills, cards one level higher, the user's message in full contrast.
+  const bubbles = async () => {
+    const bubble = `document.querySelector('li[data-id=d2]')`;
+    entry({ id: 'd1', t: 'user', text: 'Niech kot będzie rudy', target: 'Kot' }); entry({ id: 'd2', t: 'handover', from: 'builder', to: 'w-a', title: 'Rudy kot', description: 'Kot ma nowy kolor.', points: [], lasted: 9000, stepCount: 2, files: [{ file: 'gra.js', how: 'modified' }] }); await sleep(400);
+    assert.equal(await js(`${bubble}.querySelector('.blip').getBoundingClientRect().width`), 44);
+    assert.match(await js(`${bubble}.querySelector('.who').innerText`), /Budowniczy Wielkich Gier\s+oddaje pracę\s+do:\s+Dawny agent\s/); assert(await js(`!!${bubble}.querySelector('.who .answer-pill') && !!${bubble}.querySelector('.who .whom .blip')`));
+    assert.equal(await background('li[data-id=d2] .bubble'), 'rgb(38, 37, 41)'); assert.equal(await background('li[data-id=d2] .tile'), 'rgb(47, 45, 51)'); assert.equal(await background('li[data-id=d1]'), 'rgb(242, 240, 244)');
+    assert.notEqual(await js(`getComputedStyle(document.querySelector('li[data-id=d1]'), '::selection').backgroundColor`), await js(`getComputedStyle(document.body, '::selection').backgroundColor`), 'selection in the user\'s message has the color of its background');
+    assert.deepEqual(await overflowText(), []); await js(`document.getElementById('list').scrollTop = 1e6`); await sleep(200); await screenshot('bubbles');
+    nativeTheme.themeSource = 'light'; await sleep(400); assert.equal(await background('li[data-id=d1]'), 'rgb(29, 28, 33)'); await screenshot('bubbles-light'); nativeTheme.themeSource = 'dark'; await sleep(400);
+    // The tightest: the line may wrap, but nothing sticks out of it, and a name that is too long ends with an ellipsis.
+    const textLines = () => js(`[...document.querySelectorAll('.who')].every(k => [...k.children].every(e => e.matches('.sr-only') || e.getBoundingClientRect().right <= k.getBoundingClientRect().right + 1))`);
+    entry({ id: 'd3', t: 'steps', who: 'builder', list: [['reads', 'gra.js']], now: ['fixes', 'gra.js'], running: true }); for (const zoom of [1.15, 1.3]) { await size(900, 580, zoom); assert.deepEqual(await overflowText(), [], `bubbles, text ${zoom}`); assert(await textLines(), `the line above the bubble sticks out, text ${zoom}`); } await js(`${bubble}.scrollIntoView({ block: 'start' })`); await sleep(200); await screenshot('bubbles-900-1.3');
+    assert.deepEqual(await js(`(() => { const li = ${bubble}; li.style.width = '200px'; try { return [...li.querySelectorAll('.who b')].map(b => [getComputedStyle(b).textOverflow, b.scrollWidth > b.clientWidth, b.getBoundingClientRect().right <= li.getBoundingClientRect().right].join()); } finally { li.style.width = ''; } })()`), ['ellipsis,true,true', 'ellipsis,false,true']);
   };
 
-  const kartaAgenta = async () => {
-    const karta = async (k, twarz, gdzie) => {
-      await klik(`.czat-a[data-k=${k}]`); await czekaj(`document.querySelector('#profil.ag-${k}')`, 3000); await js(`(() => { const l = document.getElementById('lista'); l.scrollTop = 0; l.dispatchEvent(new WheelEvent('wheel', { bubbles: true })); })()`); await spij(150);     // kółko myszy odkleja listę od dołu, inaczej zmiana wysokości przewinęłaby ją z powrotem
-      const m = await js(`(() => { const p = document.getElementById('profil'), h = p.querySelector('h2'), t = h.firstChild, x = e => Math.round(e.getBoundingClientRect().left), zlamane = [...t.data.matchAll(/\\S+/g)].filter(s => { const r = document.createRange(); r.setStart(t, s.index); r.setEnd(t, s.index + s[0].length); return r.getClientRects().length > 1; }).map(s => s[0]);
-        const imie = t.data; t.data = 'W'.repeat(24); const miesciSie = h.scrollWidth <= h.clientWidth && p.scrollWidth <= p.clientWidth; t.data = imie;
-        return { zlamane, miesciSie, twarz: Math.round(p.querySelector('.blip').getBoundingClientRect().width), obok: x(p.querySelector('ul')) === x(h), pod: x(p.querySelector('ul')) === x(p.querySelector('dl')) }; })()`);
-      assert.deepEqual(m, { zlamane: [], miesciSie: true, twarz, obok: twarz === 84, pod: twarz === 56 }, `karta: ${k}, ${gdzie}`); assert.deepEqual(await przepelnienie(), [], `karta: ${k}, ${gdzie}`);
+  const agentCard = async () => {
+    const tab = async (k, face, where) => {
+      await click(`.chat-row[data-k=${k}]`); await waitFor(`document.querySelector('#profile.ag-${k}')`, 3000); await js(`(() => { const l = document.getElementById('list'); l.scrollTop = 0; l.dispatchEvent(new WheelEvent('wheel', { bubbles: true })); })()`); await sleep(150);     // the mouse wheel unsticks the list from the bottom, otherwise a change of height would scroll it back
+      const m = await js(`(() => { const p = document.getElementById('profile'), h = p.querySelector('h2'), t = h.firstChild, x = e => Math.round(e.getBoundingClientRect().left), broken = [...t.data.matchAll(/\\S+/g)].filter(s => { const r = document.createRange(); r.setStart(t, s.index); r.setEnd(t, s.index + s[0].length); return r.getClientRects().length > 1; }).map(s => s[0]);
+        const agentName = t.data; t.data = 'W'.repeat(24); const itFits = h.scrollWidth <= h.clientWidth && p.scrollWidth <= p.clientWidth; t.data = agentName;
+        return { broken, itFits, face: Math.round(p.querySelector('.blip').getBoundingClientRect().width), beside: x(p.querySelector('ul')) === x(h), under: x(p.querySelector('ul')) === x(p.querySelector('dl')) }; })()`);
+      assert.deepEqual(m, { broken: [], itFits: true, face, beside: face === 84, under: face === 56 }, `card: ${k}, ${where}`); assert.deepEqual(await overflowText(), [], `card: ${k}, ${where}`);
     };
-    await stan(['planista', 'programista', 'budowniczy']);
-    for (const [sz, wy, zoom] of [[900, 580, 1.15], [900, 580, 1.3], [900, 800, 1.3]]) { await rozmiar(sz, wy, zoom); for (const k of ['programista', 'budowniczy']) await karta(k, 56, `${sz}×${wy}, tekst ${zoom}`); await zrzut(`karta-agenta-${sz}x${wy}-${zoom}`); }
-    await rozmiar(1360, 860, 1); await klik('#listwa-postep'); await spij(400); await karta('budowniczy', 84, 'zwykły panel'); await zrzut('karta-agenta-panel');
-    await przesun(-700); for (const k of ['programista', 'budowniczy']) await karta(k, 56, 'panel na maksimum'); await zrzut('karta-agenta-panel-max'); await przesun(await szerokosc('#panel') - 440); await klik('#zwinPanel'); await spij(300);
-    await stan(CZTERECH); await karta('grafik', 84, 'bez panelu'); assert.equal(await js(`getComputedStyle(document.getElementById('profil')).borderTopLeftRadius`), '22px'); await zrzut('karta-agenta'); await klik('#czat-zespol'); await spij(200);
+    await state(['planner', 'coder', 'builder']);
+    for (const [width, height, zoom] of [[900, 580, 1.15], [900, 580, 1.3], [900, 800, 1.3]]) { await size(width, height, zoom); for (const k of ['coder', 'builder']) await tab(k, 56, `${width}×${height}, text ${zoom}`); await screenshot(`agent-card-${width}x${height}-${zoom}`); }
+    await size(1360, 860, 1); await click('#rail-progress'); await sleep(400); await tab('builder', 84, 'normal panel'); await screenshot('agent-card-panel');
+    await shiftDays(-700); for (const k of ['coder', 'builder']) await tab(k, 56, 'panel at its maximum'); await screenshot('agent-card-panel-max'); await shiftDays(await widthOf('#panel') - 440); await click('#collapsePanel'); await sleep(300);
+    await state(FOUR); await tab('artist', 84, 'no panel'); assert.equal(await js(`getComputedStyle(document.getElementById('profile')).borderTopLeftRadius`), '22px'); await screenshot('agent-card'); await click('#team-chat'); await sleep(200);
   };
 
-  // 5a. Pole pisania: pływa nad dołem rozmowy, ma żeton adresata, a ostatni wpis da się zawsze przewinąć nad nie.
-  const pole = async () => {
-    await dlugaRozmowa();
-    assert.equal(await js(`getComputedStyle(document.getElementById('pisanie')).position`), 'absolute', 'pole nie pływa');
-    assert.equal(await tlo('#formularz'), 'rgb(47, 45, 51)', 'tło pola');
-    assert.equal(await js(`getComputedStyle(document.getElementById('formularz')).borderTopLeftRadius`), '26px', 'promień pola');
-    assert.equal(await zeton(), `Cały zespół|4|SPAN|${BIALY}`, 'żeton zespołu');
-    assert.deepEqual(await adresat(), ['Napisz do zespołu', 'Wiadomość do zespołu'], 'podpowiedź w rozmowie zespołu');
-    const odstep = await js(`document.getElementById('formularz').getBoundingClientRect().top - [...document.querySelectorAll('.wpisy > li')].at(-1).getBoundingClientRect().bottom`);
-    assert(odstep >= 12 && odstep <= 32, `odstęp ostatniego dymka od pola: ${odstep}`);
-    // Dwa rzędy: tekst nad przyciskami, a wysyłanie ma 40 × 40.
-    assert.deepEqual(await rzedy(), { nad: true, rowno: true, wyslij: '40,40' }, 'dwa rzędy pola');
-    assert.deepEqual(await tabem('pole', 4), ['pole', 'dodajZdjecia', 'model', 'stop', 'wyslij'], 'kolejność Tab w dwóch rzędach');
-    await zrzut('pole');
-    // Lista sama trzyma się dołu, gdy pole rośnie, maleje i gdy przychodzi wpis.
-    await wPolu(DZIEWIEC); await czekaj(`${DOL} && ${NAD}`, 5000);
-    assert(await js(`getComputedStyle(document.getElementById('lista'), '::-webkit-scrollbar-track').marginBottom === document.querySelector('main').style.getPropertyValue('--pole')`), 'suwak chowa się pod polem');
-    await zrzut('pole-wysokie');
-    wpis({ id: 'e6', t: 'wiad', kto: 'planista', tekst: 'Nowy wpis pod wysokim polem' }); await czekaj(`document.querySelector('[data-id=e6]') && ${DOL} && ${NAD}`, 5000);
-    await wPolu(''); await czekaj(`${DOL} && ${NAD}`, 5000);
-    // Rozmowę obok pola i pod gradientem da się klikać i przewijać kółkiem.
-    const wGradiencie = await js(`(() => { const p = document.getElementById('pisanie').getBoundingClientRect(), f = document.getElementById('formularz').getBoundingClientRect(); return [[(f.left + f.right) / 2, p.top + 8], [(f.left + f.right) / 2, f.top - 4], [p.left + 20, f.top + 20]].map(x => x.map(Math.round)); })()`);
-    assert.deepEqual(await js(`${JSON.stringify(wGradiencie)}.map(([x, y]) => !!document.elementFromPoint(x, y).closest('#lista'))`), [true, true, true], 'osłona pola zasłania rozmowę przed myszą');
-    const [x, y] = wGradiencie[1], bylo = await gdzieLista(), mysza = w.webContents.debugger; mysza.attach('1.3');
-    mysza.sendCommand('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: -240 }).catch(() => {});
-    await czekaj(`document.getElementById('lista').scrollTop < ${bylo - 60} && document.getElementById('najnowsze')`, 5000); mysza.detach();
-    await czytamWyzej('1360');
-    await fokusNad('[data-id=g1] [type=submit]', '1360'); await fokusNad('[data-id=g1] [type=radio]', '1360', '[data-id=g1] label');
-    await js(`document.querySelectorAll('[data-id=g1] [type=radio]')[3].click()`); await czekaj(`document.querySelector('[data-id=g1] input:not([type=radio])')`, 3000);
-    await fokusNad('[data-id=g1] input:not([type=radio])', '1360');
-    // Pierwszy wpis w rozmowie, w której była sama karta agenta, jest od razu widoczny.
-    await klik('.czat-a[data-k=tester]'); await czekaj(`document.querySelector('#profil.ag-tester')`, 3000);
-    wpis({ id: 'k1', t: 'wiad', kto: 'tester', tekst: 'Wszystko działa. '.repeat(150) }); await czekaj(`document.querySelector('[data-id=k1]') && document.getElementById('lista').scrollTop > 0 && ${DOL} && ${NAD}`, 5000);
-    await klik('#czat-zespol');
+  // 5a. The message field: floats over the bottom of the conversation, has a recipient chip, and the last entry can always be scrolled above it.
+  const field = async () => {
+    await longConversation();
+    assert.equal(await js(`getComputedStyle(document.getElementById('composing')).position`), 'absolute', 'the field does not float');
+    assert.equal(await background('#composer'), 'rgb(47, 45, 51)', 'field background');
+    assert.equal(await js(`getComputedStyle(document.getElementById('composer')).borderTopLeftRadius`), '26px', 'field radius');
+    assert.equal(await chip(), `Cały zespół|4|SPAN|${WHITE}`, 'team chip');
+    assert.deepEqual(await recipient(), ['Napisz do zespołu', 'Wiadomość do zespołu'], 'hint in the team chat');
+    const gap = await js(`document.getElementById('composer').getBoundingClientRect().top - [...document.querySelectorAll('.entries > li')].at(-1).getBoundingClientRect().bottom`);
+    assert(gap >= 12 && gap <= 32, `gap between the last bubble and the field: ${gap}`);
+    // Two rows: text above the buttons, and the send button is 40 × 40.
+    assert.deepEqual(await rows(), { over: true, level: true, send: '40,40' }, 'two rows of the field');
+    assert.deepEqual(await byTab('field', 4), ['field', 'addPhotos', 'model', 'stop', 'send'], 'Tab order in two rows');
+    await screenshot('field');
+    // The list keeps to the bottom by itself when the field grows, shrinks and when an entry arrives.
+    await inField(NINE); await waitFor(`${AT_BOTTOM} && ${ABOVE}`, 5000);
+    assert(await js(`getComputedStyle(document.getElementById('list'), '::-webkit-scrollbar-track').marginBottom === document.querySelector('main').style.getPropertyValue('--field')`), 'the scrollbar hides under the field');
+    await screenshot('field-tall');
+    entry({ id: 'e6', t: 'message', who: 'planner', text: 'Nowy wpis pod wysokim polem' }); await waitFor(`document.querySelector('[data-id=e6]') && ${AT_BOTTOM} && ${ABOVE}`, 5000);
+    await inField(''); await waitFor(`${AT_BOTTOM} && ${ABOVE}`, 5000);
+    // The conversation beside the field and under the gradient can be clicked and scrolled with the wheel.
+    const inGradient = await js(`(() => { const p = document.getElementById('composing').getBoundingClientRect(), f = document.getElementById('composer').getBoundingClientRect(); return [[(f.left + f.right) / 2, p.top + 8], [(f.left + f.right) / 2, f.top - 4], [p.left + 20, f.top + 20]].map(x => x.map(Math.round)); })()`);
+    assert.deepEqual(await js(`${JSON.stringify(inGradient)}.map(([x, y]) => !!document.elementFromPoint(x, y).closest('#list'))`), [true, true, true], 'the field shield hides the conversation from the mouse');
+    const [x, y] = inGradient[1], was = await listPosition(), byMouse = w.webContents.debugger; byMouse.attach('1.3');
+    byMouse.sendCommand('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: -240 }).catch(() => {});
+    await waitFor(`document.getElementById('list').scrollTop < ${was - 60} && document.getElementById('newest')`, 5000); byMouse.detach();
+    await readingAbove('1360');
+    await focusAbove('[data-id=g1] [type=submit]', '1360'); await focusAbove('[data-id=g1] [type=radio]', '1360', '[data-id=g1] label');
+    await js(`document.querySelectorAll('[data-id=g1] [type=radio]')[3].click()`); await waitFor(`document.querySelector('[data-id=g1] input:not([type=radio])')`, 3000);
+    await focusAbove('[data-id=g1] input:not([type=radio])', '1360');
+    // The first entry in a chat that held only the agent's card is visible at once.
+    await click('.chat-row[data-k=tester]'); await waitFor(`document.querySelector('#profile.ag-tester')`, 3000);
+    entry({ id: 'k1', t: 'message', who: 'tester', text: 'Wszystko działa. '.repeat(150) }); await waitFor(`document.querySelector('[data-id=k1]') && document.getElementById('list').scrollTop > 0 && ${AT_BOTTOM} && ${ABOVE}`, 5000);
+    await click('#team-chat');
   };
-  // 5b. Do kogo idzie wiadomość: żeton, podpowiedź i nazwa pola mówią to samo.
-  const adresaci = async () => {
-    await klik('.czat-a[data-k=grafik]'); await czekaj(`document.querySelector('#profil.ag-grafik') && document.activeElement.id === 'pole'`, 3000);
-    assert.equal(await gdzieLista(), 0, 'karta agenta ucięta od góry'); await czekaj(ZMIERZONE, 3000); assert(await js(NAD), 'karta agenta pod polem');
-    assert.equal(await zeton(), `Grafik|1|SPAN|${BIALY}`, 'żeton agenta'); assert.deepEqual(await adresat(), ['Napisz Grafikowi', 'Napisz Grafikowi'], 'podpowiedź u agenta');
-    await klik('#czat-zespol'); await stan(DZIESIEC); assert.equal(await zeton(), `+7\nCały zespół|3|SPAN|${BIALY}`, 'żeton dziesięciu agentów');
-    await klik('.czat-a[data-k=w-a]'); await czekaj(`document.querySelector('#profil.ag-w-a')`, 3000);
-    assert.equal(await zeton(), `Dawny agent|1|SPAN|${BIALY}`, 'żeton dawnego agenta'); assert.deepEqual(await adresat(), ['Napisz Dawnemu agentowi', 'Napisz Dawnemu agentowi'], 'podpowiedź u dawnego agenta');
-    await klik('#czat-zespol'); await stan(['planista'], { zrobione: [], ma: null });
-    assert.equal(await zeton(), `Planista|1|SPAN|${BIALY}`, 'projekt z jednym agentem'); assert.deepEqual(await adresat(), ['Napisz Planiście', 'Napisz Planiście'], 'podpowiedź w projekcie z jednym agentem');
-    // Enter wysyła, Shift+Enter daje nową linię. Wiadomość z projektu z jednym agentem idzie jak dotąd, do rozmowy projektu (czat: null).
-    const wyslane = []; ipcMain.removeHandler('napisz'); ipcMain.handle('napisz', (_e, ...a) => { wyslane.push(a); });
-    const enter = async modifiers => { for (const type of ['keyDown', 'char', 'keyUp']) w.webContents.sendInputEvent({ type, keyCode: 'Enter', modifiers }); await spij(200); };
-    await wPolu('raz'); await js(`(p => { p.focus(); p.setSelectionRange(3, 3); })(document.getElementById('pole'))`);
-    await enter(['shift']); assert.equal(await js(`document.getElementById('pole').value`), 'raz\n', 'Shift+Enter nie daje nowej linii'); assert.equal(wyslane.length, 0, 'Shift+Enter wysyła');
-    await enter([]); assert.deepEqual(wyslane.map(([p, tekst, o]) => [p, tekst, o.czat]), [[id, 'raz', null]], 'Enter nie wysyła'); assert.equal(await js(`document.getElementById('pole').value`), '', 'pole nie jest puste po wysłaniu');
-    // Długie imię w wąskiej rozmowie nie wypycha przycisków z rzędu.
-    await stan(['planista', 'programista', 'budowniczy']); await klik('#listwa-postep'); await spij(400); await przesun(-700);
-    await klik('.czat-a[data-k=budowniczy]'); await czekaj(`document.querySelector('#profil.ag-budowniczy')`, 3000); await klatki(); await spij(150);
-    assert.deepEqual(await rzedy(), { nad: true, rowno: true, wyslij: '40,40' }, 'rzędy przy długim imieniu'); assert.deepEqual(await przepelnienie(), [], 'przepełnienie przy długim imieniu');
-    assert(await js(`document.getElementById('zeton').getBoundingClientRect().right <= document.getElementById('stop').getBoundingClientRect().left`), 'żeton zachodzi na Stop');
-    assert(await js(`document.getElementById('wyslij').getBoundingClientRect().right <= document.getElementById('formularz').getBoundingClientRect().right`), 'żeton wypycha przyciski');
-    await zrzut('pole-waskie'); await przesun(await szerokosc('#panel') - 440); await klik('#zwinPanel'); await klik('#czat-zespol'); await stan(CZTERECH);
+  // 5b. Who gets the message: the chip, the placeholder and the name of the field say the same.
+  const recipients = async () => {
+    await click('.chat-row[data-k=artist]'); await waitFor(`document.querySelector('#profile.ag-artist') && document.activeElement.id === 'field'`, 3000);
+    assert.equal(await listPosition(), 0, 'agent card cut off at the top'); await waitFor(MEASURED, 3000); assert(await js(ABOVE), 'agent card under the field');
+    assert.equal(await chip(), `Grafik|1|SPAN|${WHITE}`, 'agent chip'); assert.deepEqual(await recipient(), ['Napisz Grafikowi', 'Napisz Grafikowi'], 'hint in the agent chat');
+    await click('#team-chat'); await state(TEN); assert.equal(await chip(), `+7\nCały zespół|3|SPAN|${WHITE}`, 'chip of ten agents');
+    await click('.chat-row[data-k=w-a]'); await waitFor(`document.querySelector('#profile.ag-w-a')`, 3000);
+    assert.equal(await chip(), `Dawny agent|1|SPAN|${WHITE}`, 'chip of a former agent'); assert.deepEqual(await recipient(), ['Napisz Dawnemu agentowi', 'Napisz Dawnemu agentowi'], 'hint for a former agent');
+    await click('#team-chat'); await state(['planner'], { finished: [], holder: null });
+    assert.equal(await chip(), `Planista|1|SPAN|${WHITE}`, 'project with one agent'); assert.deepEqual(await recipient(), ['Napisz Planiście', 'Napisz Planiście'], 'hint in a project with one agent');
+    // Enter sends, Shift+Enter makes a new line. A message from a project with one agent goes, as before, to the project conversation (chat: null).
+    const sentMessages = []; ipcMain.removeHandler('sendMessage'); ipcMain.handle('sendMessage', (_e, ...a) => { sentMessages.push(a); });
+    const enter = async modifiers => { for (const type of ['keyDown', 'char', 'keyUp']) w.webContents.sendInputEvent({ type, keyCode: 'Enter', modifiers }); await sleep(200); };
+    await inField('raz'); await js(`(p => { p.focus(); p.setSelectionRange(3, 3); })(document.getElementById('field'))`);
+    await enter(['shift']); assert.equal(await js(`document.getElementById('field').value`), 'raz\n', 'Shift+Enter does not make a new line'); assert.equal(sentMessages.length, 0, 'Shift+Enter sends');
+    await enter([]); assert.deepEqual(sentMessages.map(([p, text, o]) => [p, text, o.chat]), [[id, 'raz', null]], 'Enter does not send'); assert.equal(await js(`document.getElementById('field').value`), '', 'the field is not empty after sending');
+    // A long name in a narrow conversation does not push the buttons out of the row.
+    await state(['planner', 'coder', 'builder']); await click('#rail-progress'); await sleep(400); await shiftDays(-700);
+    await click('.chat-row[data-k=builder]'); await waitFor(`document.querySelector('#profile.ag-builder')`, 3000); await frames(); await sleep(150);
+    assert.deepEqual(await rows(), { over: true, level: true, send: '40,40' }, 'rows with a long name'); assert.deepEqual(await overflowText(), [], 'overflow with a long name');
+    assert(await js(`document.getElementById('chip').getBoundingClientRect().right <= document.getElementById('stop').getBoundingClientRect().left`), 'the chip overlaps Stop');
+    assert(await js(`document.getElementById('send').getBoundingClientRect().right <= document.getElementById('composer').getBoundingClientRect().right`), 'the chip pushes the buttons out');
+    await screenshot('field-narrow'); await shiftDays(await widthOf('#panel') - 440); await click('#collapsePanel'); await click('#team-chat'); await state(FOUR);
   };
-  // 5c. Małe okno: puste pole zostawia rozmowie co najmniej połowę wyspy, a wysokie ze zdjęciami nie zasłania jej całej.
-  const poleMale = async () => {
-    await dlugaRozmowa();
-    const miejsce = () => js(`(() => { const r = e => document.querySelector(e).getBoundingClientRect(), s = r('#srodek'), m = r('main'), f = r('#formularz'); return { wyspy: (f.top - m.top) / s.height, rozmowy: (f.top - m.top) / m.height, dol: f.bottom <= s.bottom }; })()`);
-    const zdjecia = n => js(`(async () => { const d = new DataTransfer(), c = new OffscreenCanvas(80, 60); c.getContext('2d').fillRect(0, 0, 80, 60); const b = await c.convertToBlob({ type: 'image/png' }); for (let i = 0; i < ${n}; i++) d.items.add(new File([b], 'zdjęcie ' + i + '.png', { type: 'image/png' })); const p = document.getElementById('wyborZdjec'); p.files = d.files; p.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-    for (const [sz, wy, zoom] of [[900, 580, 1], [900, 580, 1.15], [900, 580, 1.3]]) {
-      await rozmiar(sz, wy, zoom); const gdzie = `${sz}×${wy}, tekst ${zoom}`, niskie = zoom !== 1; await czekaj(ZMIERZONE, 5000);
-      assert.deepEqual(await przepelnienie(), [], `przepełnienie, ${gdzie}`); assert((await miejsce()).wyspy >= .5, `rozmowa ma mniej niż połowę wyspy, ${gdzie}`);
-      assert.equal(await js(`document.getElementById('zeton').checkVisibility()`), !niskie, `żeton, ${gdzie}`);
-      assert.deepEqual(await rzedy(), { nad: !niskie, rowno: true, wyslij: '40,40' }, `rzędy pola, ${gdzie}`);
-      const kolej = niskie ? ['dodajZdjecia', 'pole', 'stop', 'wyslij'] : ['pole', 'dodajZdjecia', 'model', 'stop', 'wyslij']; assert.deepEqual(await tabem(kolej[0], kolej.length - 1), kolej, `Tab idzie inaczej, niż widać, ${gdzie}`);
-      // Rozmowa z agentem bez wpisów zaczyna się od góry jego karty, a pole pisania jej nie zasłania.
-      await klik('.czat-a[data-k=grafik]'); await czekaj(`document.querySelector('#profil.ag-grafik') && ${ZMIERZONE}`, 3000);
-      assert.equal(await gdzieLista(), 0, `karta agenta ucięta od góry, ${gdzie}`); if (!niskie) assert(await js(NAD), `karta agenta pod polem, ${gdzie}`);
-      assert.equal(await js(`document.getElementById('pole').placeholder`), 'Napisz Grafikowi', `bez żetonu o adresacie mówi podpowiedź, ${gdzie}`);
-      await wyzej(1e6); assert(await js(NAD), `karty agenta nie da się przewinąć nad pole, ${gdzie}`);
-      // Przewinięta karta zostaje na miejscu, gdy pole rośnie podczas pisania. Bez wpisów nie ma też dokąd wracać.
-      await wPolu('raz\ndwa\ntrzy'); await wyzej(1e6); const przewinieta = await gdzieLista(); assert(przewinieta > 0, `karta mieści się cała, więc nic tu nie sprawdza, ${gdzie}`);
-      await wPolu(DZIEWIEC); assert.equal(await gdzieLista(), przewinieta, `karta uciekła podczas pisania, ${gdzie}`);
-      await wyzej(5); await wPolu('raz\ndwa'); assert.equal(await gdzieLista(), 5, `lekko przewinięta karta uciekła podczas pisania, ${gdzie}`);
-      assert(!(await js(`!!document.getElementById('najnowsze')`)), `„Najnowsze” przy samej karcie agenta, ${gdzie}`);
-      await wPolu(''); await klik('#czat-zespol'); await czekaj(`${ZMIERZONE} && ${DOL} && ${NAD}`, 5000);
+  // 5c. A small window: an empty field leaves the conversation at least half of the island, and a tall one with photos does not cover it all.
+  const smallField = async () => {
+    await longConversation();
+    const bounds = () => js(`(() => { const r = e => document.querySelector(e).getBoundingClientRect(), s = r('#middle'), m = r('main'), f = r('#composer'); return { islands: (f.top - m.top) / s.height, conversations: (f.top - m.top) / m.height, bottom: f.bottom <= s.bottom }; })()`);
+    const photos = n => js(`(async () => { const d = new DataTransfer(), c = new OffscreenCanvas(80, 60); c.getContext('2d').fillRect(0, 0, 80, 60); const b = await c.convertToBlob({ type: 'image/png' }); for (let i = 0; i < ${n}; i++) d.items.add(new File([b], 'zdjęcie ' + i + '.png', { type: 'image/png' })); const p = document.getElementById('photoInput'); p.files = d.files; p.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    for (const [width, height, zoom] of [[900, 580, 1], [900, 580, 1.15], [900, 580, 1.3]]) {
+      await size(width, height, zoom); const where = `${width}×${height}, text ${zoom}`, short = zoom !== 1; await waitFor(MEASURED, 5000);
+      assert.deepEqual(await overflowText(), [], `overflow, ${where}`); assert((await bounds()).islands >= .5, `the conversation has less than half of the island, ${where}`);
+      assert.equal(await js(`document.getElementById('chip').checkVisibility()`), !short, `chip, ${where}`);
+      assert.deepEqual(await rows(), { over: !short, level: true, send: '40,40' }, `field rows, ${where}`);
+      const order = short ? ['addPhotos', 'field', 'stop', 'send'] : ['field', 'addPhotos', 'model', 'stop', 'send']; assert.deepEqual(await byTab(order[0], order.length - 1), order, `Tab goes in a different order than visible, ${where}`);
+      // A chat with an agent without entries starts at the top of its card, and the message field does not cover it.
+      await click('.chat-row[data-k=artist]'); await waitFor(`document.querySelector('#profile.ag-artist') && ${MEASURED}`, 3000);
+      assert.equal(await listPosition(), 0, `agent card cut off at the top, ${where}`); if (!short) assert(await js(ABOVE), `agent card under the field, ${where}`);
+      assert.equal(await js(`document.getElementById('field').placeholder`), 'Napisz Grafikowi', `without the chip the hint names the addressee, ${where}`);
+      await scrollUp(1e6); assert(await js(ABOVE), `the agent card can't be scrolled above the field, ${where}`);
+      // A scrolled card stays in place when the field grows while typing. Without entries there is also nowhere to go back to.
+      await inField('raz\ndwa\ntrzy'); await scrollUp(1e6); const scrolled = await listPosition(); assert(scrolled > 0, `the whole card fits, so this checks nothing, ${where}`);
+      await inField(NINE); assert.equal(await listPosition(), scrolled, `the card ran away while typing, ${where}`);
+      await scrollUp(5); await inField('raz\ndwa'); assert.equal(await listPosition(), 5, `a slightly scrolled card ran away while typing, ${where}`);
+      assert(!(await js(`!!document.getElementById('newest')`)), `"Najnowsze" with only the agent card, ${where}`);
+      await inField(''); await click('#team-chat'); await waitFor(`${MEASURED} && ${AT_BOTTOM} && ${ABOVE}`, 5000);
       if (zoom === 1.15) continue;
-      await czytamWyzej(`900-${zoom}`); await fokusNad('[data-id=g1] [type=submit]', gdzie); await fokusNad('[data-id=g1] [type=radio]', gdzie, '[data-id=g1] label'); await klik('#najnowsze');
-      await wPolu(DZIEWIEC); await zdjecia(7); await czekaj(`document.querySelectorAll('#zdjecia li').length === 7 && ${ZMIERZONE} && ${DOL} && ${NAD}`, 8000);
-      const m = await miejsce(); assert(m.rozmowy >= 1 / 3 && m.dol, `pole zasłania rozmowę: ${JSON.stringify(m)}, ${gdzie}`);
-      assert.deepEqual((await przepelnienie()).filter(x => x !== 'LI.relative'), [], `przepełnienie ze zdjęciami, ${gdzie}`);     // krzyżyk celowo wystaje poza swoją miniaturę
-      assert(await js(`(z => z.scrollWidth <= z.clientWidth)(document.getElementById('zdjecia'))`), `zdjęcia wystają na bok, ${gdzie}`);
-      await zrzut(`pole-zdjecia-900-${zoom}`);
-      await js(`document.querySelectorAll('#zdjecia button').forEach(b => b.click())`); await czekaj(`!document.getElementById('zdjecia')`, 3000); await wPolu(''); await zrzut(`pole-900-${zoom}`);
+      await readingAbove(`900-${zoom}`); await focusAbove('[data-id=g1] [type=submit]', where); await focusAbove('[data-id=g1] [type=radio]', where, '[data-id=g1] label'); await click('#newest');
+      await inField(NINE); await photos(7); await waitFor(`document.querySelectorAll('#photos li').length === 7 && ${MEASURED} && ${AT_BOTTOM} && ${ABOVE}`, 8000);
+      const m = await bounds(); assert(m.conversations >= 1 / 3 && m.bottom, `the field covers the conversation: ${JSON.stringify(m)}, ${where}`);
+      assert.deepEqual((await overflowText()).filter(x => x !== 'LI.relative'), [], `overflow with photos, ${where}`);     // the cross deliberately sticks out of its thumbnail
+      assert(await js(`(z => z.scrollWidth <= z.clientWidth)(document.getElementById('photos'))`), `photos stick out to the side, ${where}`);
+      await screenshot(`field-photos-900-${zoom}`);
+      await js(`document.querySelectorAll('#photos button').forEach(b => b.click())`); await waitFor(`!document.getElementById('photos')`, 3000); await inField(''); await screenshot(`field-900-${zoom}`);
     }
-    await rozmiar(1360, 860, 1);
+    await size(1360, 860, 1);
   };
-  // 5d. Agent spoza zespołu, jasny motyw, nowy projekt.
-  const poleInne = async () => {
-    // Napis nad polem ma własne tło, bo rozmowa przewija się pod nim, a pas obok napisu jej nie blokuje.
-    await klik('.czat-a[data-k=grafik]'); await stan(['planista', 'programista', 'tester']); await czekaj(`document.getElementById('nieWZespole') && ${ZMIERZONE}`, 5000);
-    assert.equal(await tlo('#nieWZespole'), 'rgb(28, 27, 30)', 'tło napisu nad polem'); assert(await js(`document.getElementById('pole').disabled`), 'można pisać do agenta spoza zespołu');
-    assert(await js(`document.getElementById('nieWZespole').getBoundingClientRect().bottom <= document.getElementById('formularz').getBoundingClientRect().top`), 'napis zachodzi na pole');
-    assert.deepEqual(await js(`(() => { const n = document.getElementById('nieWZespole').getBoundingClientRect(), f = document.getElementById('formularz').getBoundingClientRect(), y = (n.top + n.bottom) / 2; return [f.left + 20, n.left - 10, n.right + 10, f.right - 20, (n.left + n.right) / 2].map(x => document.elementFromPoint(x, y).closest('#lista, #nieWZespole').id); })()`), ['lista', 'lista', 'lista', 'lista', 'nieWZespole'], 'pas obok napisu blokuje rozmowę');
-    await zrzut('pole-spoza-zespolu'); await klik('#czat-zespol'); await stan(CZTERECH); await dlugaRozmowa();
-    nativeTheme.themeSource = 'light'; await spij(400); assert.equal(await tlo('#formularz'), 'rgb(255, 255, 255)', 'tło pola w jasnym motywie');
-    await wyzej(40); await czekaj(`document.getElementById('najnowsze')`, 3000); await zrzut('pole-jasny'); await klik('#najnowsze'); await czekaj(DOL, 5000); await zrzut('pole-jasny-dol'); nativeTheme.themeSource = 'dark'; await spij(400);
-    // Nowy projekt: pole w zwykłym układzie. To wciąż ten sam element, więc szkic projektu wraca, a pole ma fokus.
-    await wPolu('szkic'); await klik('#nowy'); await czekaj(`!document.getElementById('pisanie') && document.querySelector('.pusto')`, 3000);
-    assert.equal(await js(`document.getElementById('pole').value`), '', 'szkic projektu został w nowym projekcie');
-    assert.equal(await js(`getComputedStyle(document.getElementById('formularz').parentElement.parentElement).position`), 'relative', 'pole pływa w nowym projekcie');
-    assert.deepEqual(await js(`(() => { const r = i => document.getElementById(i).getBoundingClientRect(); return [!!document.getElementById('zeton'), Math.round(r('formularz').right - r('wyslij').right), r('dodajZdjecia').left < r('wyslij').left - 200]; })()`), [false, 12, true], 'nowy projekt: bez żetonu, bo zespołu jeszcze nie ma, a wysyłanie zostaje po prawej');
-    assert.deepEqual(await adresat(), ['Na przykład: strona o moich roślinach', 'Wiadomość do zespołu'], 'podpowiedź w nowym projekcie');
-    await czekaj(`document.activeElement.id === 'pole'`, 3000); await zrzut('pole-nowy-projekt');
-    await js(`document.querySelector('[data-id="${id}"]').click()`); await czekaj(`document.getElementById('pisanie') && document.querySelector('.wpisy > li') && document.activeElement.id === 'pole'`, 5000);
-    assert.equal(await js(`document.getElementById('pole').value`), 'szkic', 'szkic projektu nie wrócił'); await czekaj(`${ZMIERZONE} && ${DOL} && ${NAD}`, 5000); await wPolu('');
+  // 5d. An agent outside the team, the light theme, a new project.
+  const otherFields = async () => {
+    // The label above the field has its own background, because the conversation scrolls under it, and the strip beside the label does not block it.
+    await click('.chat-row[data-k=artist]'); await state(['planner', 'coder', 'tester']); await waitFor(`document.getElementById('notOnTeam') && ${MEASURED}`, 5000);
+    assert.equal(await background('#notOnTeam'), 'rgb(28, 27, 30)', 'background of the note above the field'); assert(await js(`document.getElementById('field').disabled`), 'it is possible to write to an agent who is not on the team');
+    assert(await js(`document.getElementById('notOnTeam').getBoundingClientRect().bottom <= document.getElementById('composer').getBoundingClientRect().top`), 'the note overlaps the field');
+    assert.deepEqual(await js(`(() => { const n = document.getElementById('notOnTeam').getBoundingClientRect(), f = document.getElementById('composer').getBoundingClientRect(), y = (n.top + n.bottom) / 2; return [f.left + 20, n.left - 10, n.right + 10, f.right - 20, (n.left + n.right) / 2].map(x => document.elementFromPoint(x, y).closest('#list, #notOnTeam').id); })()`), ['list', 'list', 'list', 'list', 'notOnTeam'], 'the strip next to the note blocks the conversation');
+    await screenshot('field-not-on-team'); await click('#team-chat'); await state(FOUR); await longConversation();
+    nativeTheme.themeSource = 'light'; await sleep(400); assert.equal(await background('#composer'), 'rgb(255, 255, 255)', 'field background in the light theme');
+    await scrollUp(40); await waitFor(`document.getElementById('newest')`, 3000); await screenshot('field-light'); await click('#newest'); await waitFor(AT_BOTTOM, 5000); await screenshot('field-light-bottom'); nativeTheme.themeSource = 'dark'; await sleep(400);
+    // A new project: the field in the normal flow. It is still the same element, so the project's draft comes back and the field has focus.
+    await inField('draft'); await click('#newProject'); await waitFor(`!document.getElementById('composing') && document.querySelector('.blank')`, 3000);
+    assert.equal(await js(`document.getElementById('field').value`), '', 'the project draft stayed in the new project');
+    assert.equal(await js(`getComputedStyle(document.getElementById('composer').parentElement.parentElement).position`), 'relative', 'the field floats in a new project');
+    assert.deepEqual(await js(`(() => { const r = i => document.getElementById(i).getBoundingClientRect(); return [!!document.getElementById('chip'), Math.round(r('composer').right - r('send').right), r('addPhotos').left < r('send').left - 200]; })()`), [false, 12, true], 'new project: no chip, because there is no team yet, and Send stays on the right');
+    assert.deepEqual(await recipient(), ['Na przykład: strona o moich roślinach', 'Wiadomość do zespołu'], 'hint in a new project');
+    await waitFor(`document.activeElement.id === 'field'`, 3000); await screenshot('field-new-project');
+    await js(`document.querySelector('[data-id="${id}"]').click()`); await waitFor(`document.getElementById('composing') && document.querySelector('.entries > li') && document.activeElement.id === 'field'`, 5000);
+    assert.equal(await js(`document.getElementById('field').value`), 'draft', 'the project draft did not come back'); await waitFor(`${MEASURED} && ${AT_BOTTOM} && ${ABOVE}`, 5000); await inField('');
   };
 
-  // 6a. Panel: podpis tylko na wybranej zakładce, karty agentów, karta pracującego w jego kolorze, powierzchnie Podglądu i Plików.
-  const PIGULKA = `[...document.querySelectorAll('#panel [role=tab]')].map(e => !!e.querySelector('i')).join()`, podpisy = () => js(`['podglad', 'postep', 'pliki'].map(k => document.getElementById('karta-' + k).innerText.trim())`);
-  // Pigułka w drodze przechodzi pod ikonami, a nie po nich. Tu bez animacji, więc odciągam ją w lewo ręcznie. Zwraca, czy każda z ikon leży nad nią.
-  const podIkonami = (pigulka, ...ikony) => js(`(i => { i.style.left = '-200px'; const nad = ${JSON.stringify(ikony)}.map(x => { const z = document.querySelector(x), b = z.getBoundingClientRect(), stos = document.elementsFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2), gdzie = stos.findIndex(e => z.contains(e)); return stos.includes(i) && gdzie >= 0 && gdzie < stos.indexOf(i); }); i.style.left = ''; return nad; })(document.querySelector(${JSON.stringify(pigulka)}))`);
+  // 6a. The panel: a caption only on the selected tab, agent cards, the card of the one working in its color, the surfaces of Preview and Files.
+  const PILL = `[...document.querySelectorAll('#panel [role=tab]')].map(e => !!e.querySelector('i')).join()`, captions = () => js(`['preview', 'progress', 'files'].map(k => document.getElementById('tab-' + k).innerText.trim())`);
+  // The moving pill passes under the icons, not over them. There are no animations here, so it is pulled left by hand. Returns whether each of the icons lies above it.
+  const underIcons = (pill, ...icons) => js(`(i => { i.style.left = '-200px'; const over = ${JSON.stringify(icons)}.map(x => { const z = document.querySelector(x), b = z.getBoundingClientRect(), stos = document.elementsFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2), where = stos.findIndex(e => z.contains(e)); return stos.includes(i) && where >= 0 && where < stos.indexOf(i); }); i.style.left = ''; return over; })(document.querySelector(${JSON.stringify(pill)}))`);
   const panel = async () => {
-    wpis({ id: 'p1', t: 'kroki', kto: 'grafik', lista: [['czyta', 'gra.js'], ['klika', 'Graj']], teraz: ['poprawia', 'gra.js'], trwa: true });
-    await klik('#listwa-postep'); await czekaj(`document.querySelectorAll('.stacja').length === 4`, 3000); await spij(300);
-    assert.deepEqual(await podpisy(), ['', 'Postęp', '']); assert.equal(await js(PIGULKA), 'false,true,false');
-    const kroki = await js(`[...document.querySelectorAll('.stacja .wjazd')].map(e => e.innerText.trim())`); assert(kroki.length === 2 && kroki.every(x => /^\p{Lu}/u.test(x)), `kroki na karcie małą literą: ${kroki}`);
+    entry({ id: 'p1', t: 'steps', who: 'artist', list: [['reads', 'gra.js'], ['clicks', 'Graj']], now: ['fixes', 'gra.js'], running: true });
+    await click('#rail-progress'); await waitFor(`document.querySelectorAll('.station').length === 4`, 3000); await sleep(300);
+    assert.deepEqual(await captions(), ['', 'Postęp', '']); assert.equal(await js(PILL), 'false,true,false');
+    const steps = await js(`[...document.querySelectorAll('.station .rise')].map(e => e.innerText.trim())`); assert(steps.length === 2 && steps.every(x => /^\p{Lu}/u.test(x)), `steps on the card in lower case: ${steps}`);
     assert.deepEqual(await js(`[...document.querySelectorAll('#panel [role=tab]')].map(e => [e.getAttribute('aria-label'), e.title, e.getAttribute('aria-selected')].join())`), ['Podgląd,Podgląd,false', 'Postęp,Postęp,true', 'Pliki,Pliki,false']);
-    const naglowek = () => js(`(h => [Math.round(h.getBoundingClientRect().height), parseFloat(getComputedStyle(h).borderBottomWidth) > 0, getComputedStyle(h).paddingRight, Math.round(document.getElementById('karta-postep').getBoundingClientRect().height)].join())(document.querySelector('#panel header'))`);
-    assert.equal(await naglowek(), '64,true,136px,32');
-    assert.deepEqual(await js(`[...document.querySelectorAll('.stacja')].map(e => e.classList.contains('pracuje'))`), [false, false, true, false]); assert.equal(await js(`document.querySelectorAll('.stacja')[2].innerText.split('\\n')[0]`), 'Grafik');
-    assert.equal(await js(`getComputedStyle(document.querySelector('.stacja .agent')).borderTopLeftRadius`), '18px'); assert.equal(await tlo('.stacja .agent'), 'rgb(38, 37, 41)'); assert.notEqual(await tlo('.stacja.pracuje .agent'), await tlo('.stacja:not(.pracuje) .agent'));
-    assert.equal(await js(`(k => Math.round(k[1].getBoundingClientRect().top - k[0].getBoundingClientRect().bottom))(document.querySelectorAll('.stacja'))`), 8, 'odstęp między kartami');
-    assert(await js(`[...document.querySelectorAll('.stacja')].every(e => e.children.length === 1)`), 'łącznik między kartami miał zniknąć'); assert(await js(`!!document.querySelector('.stacja.pracuje [title="Ma teraz zadanie"]') && document.querySelector('#zespol p').textContent === 'Gotowe etapy: 2 z 4' && !!document.getElementById('zmienSklad')`));
-    assert.match(await js(`document.querySelector('.stacja.pracuje').innerText`), /pracuje\s+Poprawia gra\.js\s+przeczytano gra\.js\s+kliknięto/i); await zrzut('panel-postep');
-    // Pod myszą zmienia się i zwykła karta, i karta pracującego, a pierścień fokusu mieści się w panelu.
+    const heading = () => js(`(h => [Math.round(h.getBoundingClientRect().height), parseFloat(getComputedStyle(h).borderBottomWidth) > 0, getComputedStyle(h).paddingRight, Math.round(document.getElementById('tab-progress').getBoundingClientRect().height)].join())(document.querySelector('#panel header'))`);
+    assert.equal(await heading(), '64,true,136px,32');
+    assert.deepEqual(await js(`[...document.querySelectorAll('.station')].map(e => e.classList.contains('working'))`), [false, false, true, false]); assert.equal(await js(`document.querySelectorAll('.station')[2].innerText.split('\\n')[0]`), 'Grafik');
+    assert.equal(await js(`getComputedStyle(document.querySelector('.station .agent')).borderTopLeftRadius`), '18px'); assert.equal(await background('.station .agent'), 'rgb(38, 37, 41)'); assert.notEqual(await background('.station.working .agent'), await background('.station:not(.working) .agent'));
+    assert.equal(await js(`(k => Math.round(k[1].getBoundingClientRect().top - k[0].getBoundingClientRect().bottom))(document.querySelectorAll('.station'))`), 8, 'gap between cards');
+    assert(await js(`[...document.querySelectorAll('.station')].every(e => e.children.length === 1)`), 'the connector between cards should be gone'); assert(await js(`!!document.querySelector('.station.working [title="Ma teraz zadanie"]') && document.querySelector('#team p').textContent === 'Gotowe etapy: 2 z 4' && !!document.getElementById('changeLineup')`));
+    assert.match(await js(`document.querySelector('.station.working').innerText`), /pracuje\s+Poprawia gra\.js\s+przeczytano gra\.js\s+kliknięto/i); await screenshot('panel-progress');
+    // Both an ordinary card and the card of the one working change under the mouse, and the focus ring fits in the panel.
     for (const n of [3, 2]) {
-      const wyglad = () => js(`(c => c.backgroundColor + c.boxShadow)(getComputedStyle(document.querySelectorAll('.stacja .agent')[${n}]))`), bez = await wyglad(), [x, y] = await js(`(b => [(b.left + b.right) / 2, (b.top + b.bottom) / 2].map(Math.round))(document.querySelectorAll('.stacja .agent')[${n}].getBoundingClientRect())`);
-      w.webContents.sendInputEvent({ type: 'mouseMove', x, y }); await czekaj(`(c => c.backgroundColor + c.boxShadow)(getComputedStyle(document.querySelectorAll('.stacja .agent')[${n}])) !== ${JSON.stringify(bez)}`, 5000); if (n === 3) await zrzut('panel-karta-pod-mysza'); w.webContents.sendInputEvent({ type: 'mouseMove', x: 640, y: 640 }); await spij(100);
+      const look = () => js(`(c => c.backgroundColor + c.boxShadow)(getComputedStyle(document.querySelectorAll('.station .agent')[${n}]))`), without = await look(), [x, y] = await js(`(b => [(b.left + b.right) / 2, (b.top + b.bottom) / 2].map(Math.round))(document.querySelectorAll('.station .agent')[${n}].getBoundingClientRect())`);
+      w.webContents.sendInputEvent({ type: 'mouseMove', x, y }); await waitFor(`(c => c.backgroundColor + c.boxShadow)(getComputedStyle(document.querySelectorAll('.station .agent')[${n}])) !== ${JSON.stringify(without)}`, 5000); if (n === 3) await screenshot('panel-card-hovered'); w.webContents.sendInputEvent({ type: 'mouseMove', x: 640, y: 640 }); await sleep(100);
     }
-    assert(await js(`(() => { const p = document.querySelector('#zespol').parentElement.getBoundingClientRect(); return [...document.querySelectorAll('.stacja .agent')].every(e => { const b = e.getBoundingClientRect(); return b.left - 4 >= p.left && b.right + 4 <= p.right; }); })()`), 'panel ucina pierścień fokusu karty');
-    await klik('#karta-pliki'); await czekaj(`document.getElementById('pliki') && ${PIGULKA} === 'false,false,true'`, 3000); assert.deepEqual(await podpisy(), ['', '', 'Pliki']);
-    assert.deepEqual(await podIkonami('#karta-pliki i', '#karta-podglad svg', '#karta-postep svg'), [true, true], 'pigułka zakładek zakrywa ikonę');
-    await klik('#karta-podglad'); await czekaj(`document.getElementById('podgladPanel') && ${PIGULKA} === 'true,false,false'`, 3000); assert.deepEqual(await podpisy(), ['Podgląd', '', '']);
-    await klik('#podgladPanel [aria-pressed]', 1); await czekaj(`document.querySelector('#podgladPanel [aria-label=Telefon] i')`, 3000); assert.deepEqual(await podIkonami('#podgladPanel [aria-label=Telefon] i', '#podgladPanel [aria-label=Komputer] svg'), [true], 'pigułka szerokości w panelu zakrywa ikonę'); await klik('#podgladPanel [aria-pressed]', 0);
-    await klik('#karta-postep'); await spij(300); await klik('.stacja .agent', 1); await czekaj(`document.getElementById('profil')`, 3000); await klik('#czat-zespol');
-    // Ciasno: dziesięciu agentów, najdłuższe imię, najwęższy panel, wszystkie rozmiary. Róg z przyciskami Windows (146 × 52 punkty okna) zostaje wolny.
-    const rog = zoom => js(`[...document.querySelectorAll('button, a, input, textarea, [role=tab], [role=separator]')].filter(e => { const b = e.getBoundingClientRect(); return b.width && b.right > innerWidth - ${146 / zoom} + .5 && b.top < ${52 / zoom}; }).map(e => e.id || e.className)`);
-    const wPanelu = () => js(`(() => { const p = document.getElementById('panel').getBoundingClientRect(); return [...document.querySelectorAll('#zespol *')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.left < p.left || b.right > p.right); }).length; })()`);
-    const ciasno = async (gdzie, zoom, naglowekMa) => {
-      await stan(DZIESIEC.with(2, 'budowniczy').with(1, 'programista')); await klik('#czat-zespol');
-      for (const k of ['podglad', 'pliki', 'postep']) { await klik(`#karta-${k}`); await czekaj(`document.querySelector('#karta-${k} i')?.style.transform === 'none'`, 5000); assert.deepEqual(await rog(zoom), [], `${k} pod przyciskami okna, ${gdzie}`); }
-      assert.equal(await naglowek(), naglowekMa, gdzie); assert.deepEqual(await przepelnienie(), [], gdzie); assert.equal(await wPanelu(), 0, `coś wystaje z panelu, ${gdzie}`);
-      assert(await js(`(l => { l.scrollTop = 1e6; const ok = l.scrollTop > 0 && document.getElementById('zmienSklad').getBoundingClientRect().bottom <= l.getBoundingClientRect().bottom; l.scrollTop = 0; return ok; })(document.querySelector('#zespol').parentElement)`), `lista agentów się nie przewija, ${gdzie}`);
-      await zrzut(`panel-10-${gdzie}`);
+    assert(await js(`(() => { const p = document.querySelector('#team').parentElement.getBoundingClientRect(); return [...document.querySelectorAll('.station .agent')].every(e => { const b = e.getBoundingClientRect(); return b.left - 4 >= p.left && b.right + 4 <= p.right; }); })()`), 'the panel cuts off the focus ring of a card');
+    await click('#tab-files'); await waitFor(`document.getElementById('files') && ${PILL} === 'false,false,true'`, 3000); assert.deepEqual(await captions(), ['', '', 'Pliki']);
+    assert.deepEqual(await underIcons('#tab-files i', '#tab-preview svg', '#tab-progress svg'), [true, true], 'the tab pill covers the icon');
+    await click('#tab-preview'); await waitFor(`document.getElementById('previewPanel') && ${PILL} === 'true,false,false'`, 3000); assert.deepEqual(await captions(), ['Podgląd', '', '']);
+    await click('#previewPanel [aria-pressed]', 1); await waitFor(`document.querySelector('#previewPanel [aria-label=Telefon] i')`, 3000); assert.deepEqual(await underIcons('#previewPanel [aria-label=Telefon] i', '#previewPanel [aria-label=Komputer] svg'), [true], 'the width pill in the panel covers the icon'); await click('#previewPanel [aria-pressed]', 0);
+    await click('#tab-progress'); await sleep(300); await click('.station .agent', 1); await waitFor(`document.getElementById('profile')`, 3000); await click('#team-chat');
+    // Tight: ten agents, the longest name, the narrowest panel, all sizes. The corner with the Windows buttons (146 × 52 window points) stays free.
+    const corner = zoom => js(`[...document.querySelectorAll('button, a, input, textarea, [role=tab], [role=separator]')].filter(e => { const b = e.getBoundingClientRect(); return b.width && b.right > innerWidth - ${146 / zoom} + .5 && b.top < ${52 / zoom}; }).map(e => e.id || e.className)`);
+    const inPanel = () => js(`(() => { const p = document.getElementById('panel').getBoundingClientRect(); return [...document.querySelectorAll('#team *')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.left < p.left || b.right > p.right); }).length; })()`);
+    const tight = async (where, zoom, headingHas) => {
+      await state(TEN.with(2, 'builder').with(1, 'coder')); await click('#team-chat');
+      for (const k of ['preview', 'files', 'progress']) { await click(`#tab-${k}`); await waitFor(`document.querySelector('#tab-${k} i')?.style.transform === 'none'`, 5000); assert.deepEqual(await corner(zoom), [], `${k} under the window buttons, ${where}`); }
+      assert.equal(await heading(), headingHas, where); assert.deepEqual(await overflowText(), [], where); assert.equal(await inPanel(), 0, `something sticks out of the panel, ${where}`);
+      assert(await js(`(l => { l.scrollTop = 1e6; const ok = l.scrollTop > 0 && document.getElementById('changeLineup').getBoundingClientRect().bottom <= l.getBoundingClientRect().bottom; l.scrollTop = 0; return ok; })(document.querySelector('#team').parentElement)`), `the list of agents does not scroll, ${where}`);
+      await screenshot(`panel-10-${where}`);
     };
-    await przesun(await szerokosc('#panel') - 320); assert.equal(await szerokosc('#panel'), 320); await ciasno('320', 1, '64,true,136px,32'); await przesun(-120);
-    await rozmiar(1120, 860, 1); assert.deepEqual(await podpisy(), ['', 'Postęp', ''], 'podpis przy oknie 1120'); await ciasno('1120', 1, '64,true,136px,32');
-    for (const zoom of [1, 1.15, 1.3]) { await rozmiar(900, 580, zoom); await czekaj(`document.getElementById('listwa')`, 5000); await spij(300); await ciasno(`900-${zoom}`, zoom, `${zoom === 1 ? 64 : 52},true,136px,32`); }
-    w.setMinimumSize(900, 400); await rozmiar(1360, 540, 1); await czekaj(`!document.getElementById('listwa')`, 5000); await ciasno('niskie', 1, '52,true,136px,32'); w.setMinimumSize(900, 580);
-    await rozmiar(1360, 860, 1); await klik('#zwinPanel'); await spij(300); assert.deepEqual(await js(`[...document.querySelectorAll('#listwa button')].map(b => b.getBoundingClientRect().width).concat(document.getElementById('listwa').getBoundingClientRect().width)`), [36, 36, 36, 60]); await stan(CZTERECH);
+    await shiftDays(await widthOf('#panel') - 320); assert.equal(await widthOf('#panel'), 320); await tight('320', 1, '64,true,136px,32'); await shiftDays(-120);
+    await size(1120, 860, 1); assert.deepEqual(await captions(), ['', 'Postęp', ''], 'label in a 1120 window'); await tight('1120', 1, '64,true,136px,32');
+    for (const zoom of [1, 1.15, 1.3]) { await size(900, 580, zoom); await waitFor(`document.getElementById('rail')`, 5000); await sleep(300); await tight(`900-${zoom}`, zoom, `${zoom === 1 ? 64 : 52},true,136px,32`); }
+    w.setMinimumSize(900, 400); await size(1360, 540, 1); await waitFor(`!document.getElementById('rail')`, 5000); await tight('short', 1, '52,true,136px,32'); w.setMinimumSize(900, 580);
+    await size(1360, 860, 1); await click('#collapsePanel'); await sleep(300); assert.deepEqual(await js(`[...document.querySelectorAll('#rail button')].map(b => b.getBoundingClientRect().width).concat(document.getElementById('rail').getBoundingClientRect().width)`), [36, 36, 36, 60]); await state(FOUR);
   };
 
-  // 6b. Kto nie zaczął w tej rundzie, czeka wszędzie: w zakładce Postęp, w lewym pasku i na karcie agenta. Pasek sztafety sprawdza blok 3.
-  const runda = async () => {
-    w.webContents.sendInputEvent({ type: 'mouseMove', x: 640, y: 640 }); await drugaRunda(); await klik('#listwa-postep'); await czekaj(`document.querySelectorAll('.stacja').length === 4`, 3000);
-    const postep = () => js(`[...document.querySelectorAll('.stacja')].map(e => [...e.querySelector('.agent').innerText.split('\\n').filter(x => x.trim()), e.querySelector('.blip').dataset.mina, e.querySelector('.stan svg') ? 'ptaszek' : '-', e.querySelector('.agent').getAttribute('aria-label').split('.')[0]].join('|').replace(/\\d+ s/, 'N s'))`);
-    const lewy = () => js(`[...document.querySelectorAll('.czat-a')].map(e => [e.querySelector('small').textContent, e.querySelector('.blip').dataset.mina, e.querySelector('.text-dobrze') ? 'ptaszek' : '-', e.getAttribute('aria-label').split('.')[0], e.getAttribute('aria-description')].join('|'))`);
-    assert.deepEqual((await postep()).map(x => x.replace('1 min N s', '1 min 1 s')), ['Planista|Praca oddana|1 min 1 s|Opus 5.6|gotowe|ptaszek|Planista, gotowe', 'Programista|pracuje|Poprawia gra.js|N s|Opus 5.6|pisze|-|Programista, pracuje', 'Grafik|czeka|Czeka na zadanie|czeka|-|Grafik, czeka', 'Tester|czeka|Czeka na zadanie|czeka|-|Tester, czeka']);
-    assert.deepEqual(await lewy(), ['Praca oddana|gotowe|ptaszek|Planista, gotowe|Praca oddana', 'Poprawia gra.js|pisze|-|Programista, pracuje|Poprawia gra.js', 'Czeka na zadanie|czeka|-|Grafik, czeka|Czeka na zadanie', 'Czeka na zadanie|czeka|-|Tester, czeka|Czeka na zadanie']); await zrzut('runda-2');
-    const karta = async k => { await klik(`.czat-a[data-k=${k}]`); await czekaj(`document.querySelector('#profil.ag-${k}')`, 3000); return js(`[...document.querySelectorAll('#profil dt')].map(d => d.textContent + ': ' + d.nextElementSibling.textContent).join(', ') + ', ' + document.querySelector('#profil .blip').dataset.mina + ', ' + document.querySelector('#srodek header .blip').dataset.mina`); };
-    assert.equal(await karta('grafik'), 'Teraz: Czeka na zadanie, Model: Opus 5.6, czeka, czeka'); assert.equal(await karta('planista'), 'Teraz: Praca oddana, Czas pracy: 1 min 1 s, Model: Opus 5.6, gotowe, gotowe');
-    // Słowo „gotowe” na karcie w Postępie ma tylko ten, kogo etap jest zaliczony, inaczej karty kłócą się z licznikiem nad nimi.
-    // Poprawki po Testerze to wciąż ta sama runda: silnik cofa `zrobione`, ale Grafik i Tester już pracowali, więc zachowują zdanie i czas. Planista po oddaniu zadania ma w silniku „czeka”, a okno mówi, że jest gotowy.
-    const skonczyl = (...teraz) => ({ stan: 'skończył', teraz, czas: 61000 }), pracuje = { stan: 'pracuje', teraz: ['poprawia', 'gra.js'], od: Date.now() - 5000, czas: 0 }, planista = { stan: 'czeka', teraz: ['oddalZadanie', 'programista'], czas: 61000 };
-    const pasek = () => js(`[...document.querySelectorAll('#sztafeta .przystanek')].map(p => [p.classList.contains('czeka'), p.querySelector('.blip').dataset.mina, p.getAttribute('aria-label').split('.')[0]].join('|'))`), poprawki = async o => { await klik('#czat-zespol'); await stan(CZTERECH, { poprawka: true, czat: null, ...o }); };
-    const PO_GRAFIKU = 'Praca przekazana Testerowi', PO_TESTERZE = 'Poprawka odesłana Programiście', PLANISTA = 'Zadanie przekazane Programiście';
-    await poprawki({ ma: 'programista', zrobione: ['planista'], agenci: { planista, programista: pracuje, grafik: skonczyl('oddalPrace', 'tester'), tester: skonczyl('odeslal', 'programista') } });
-    assert.deepEqual((await postep()).map(x => x.replace('1 min N s', '1 min 1 s')), [`Planista|${PLANISTA}|1 min 1 s|Opus 5.6|gotowe|ptaszek|Planista, gotowe`, 'Programista|pracuje|Poprawia gra.js|N s|Opus 5.6|pisze|-|Programista, pracuje', `Grafik|${PO_GRAFIKU}|1 min 1 s|Opus 5.6|gotowe|-|Grafik, ${PO_GRAFIKU}`, `Tester|${PO_TESTERZE}|1 min 1 s|Sonnet 5.6|gotowe|-|Tester, ${PO_TESTERZE}`], 'Programista poprawia'); assert.equal(await js(`document.querySelector('#zespol p').textContent`), 'Gotowe etapy: 1 z 4');
-    assert.deepEqual(await lewy(), [`${PLANISTA}|gotowe|ptaszek|Planista, gotowe|${PLANISTA}`, 'Poprawia gra.js|pisze|-|Programista, pracuje|Poprawia gra.js', `${PO_GRAFIKU}|gotowe|-|Grafik, gotowe|${PO_GRAFIKU}`, `${PO_TESTERZE}|gotowe|-|Tester, gotowe|${PO_TESTERZE}`]);
-    assert.deepEqual(await pasek(), ['false|gotowe|Planista, gotowe', 'false|pisze|Programista, pracuje', 'false|gotowe|Grafik, gotowe', 'false|gotowe|Tester, gotowe']); await zrzut('poprawki'); assert.match(await karta('planista'), /, gotowe, gotowe$/, 'mina Planisty na jego karcie'); assert.equal(await karta('grafik'), `Teraz: ${PO_GRAFIKU}, Czas pracy: 1 min 1 s, Model: Opus 5.6, gotowe, gotowe`);
-    await poprawki({ ma: 'tester', zrobione: ['planista', 'programista'], agenci: { planista, programista: skonczyl('oddalPrace', 'tester'), grafik: skonczyl('oddalPrace', 'tester'), tester: pracuje } });
-    assert.deepEqual(await pasek(), ['false|gotowe|Planista, gotowe', 'false|gotowe|Programista, gotowe', 'false|gotowe|Grafik, gotowe', 'false|pisze|Tester, pracuje'], 'Tester sprawdza ponownie'); assert.match((await postep())[2], /^Grafik\|Praca przekazana Testerowi\|1 min/);
-    // Po prośbie wprost do Programisty w rundzie są tylko on i Tester. Grafik nie bierze w niej udziału, więc na nic nie czeka: zostaje przy tym, co zrobił wcześniej.
-    await poprawki({ czat: 'programista', ma: 'programista', zrobione: ['planista'], agenci: { planista, programista: pracuje, grafik: skonczyl('oddalPrace', 'tester'), tester: skonczyl('odeslal', 'programista') } });
-    assert.deepEqual(await pasek(), ['false|gotowe|Planista, gotowe', 'false|pisze|Programista, pracuje', 'false|gotowe|Grafik, gotowe', 'false|gotowe|Tester, gotowe'], 'poprawki po prośbie wprost'); assert.deepEqual((await postep()).slice(2).map(x => x.replace('1 min N s', '1 min 1 s')), [`Grafik|${PO_GRAFIKU}|1 min 1 s|Opus 5.6|gotowe|-|Grafik, ${PO_GRAFIKU}`, `Tester|${PO_TESTERZE}|1 min 1 s|Sonnet 5.6|gotowe|-|Tester, ${PO_TESTERZE}`]);
-    // Zanim Tester zacznie, czeka, choć pamięta poprzednią rundę. Tak samo agent spoza rundy, który jeszcze nic nie robił.
-    await poprawki({ poprawka: false, czat: 'programista', ma: 'programista', zrobione: ['planista'], agenci: { planista, programista: pracuje, grafik: { stan: 'czeka', teraz: ['czekaZadanie'], czas: 0 }, tester: skonczyl('zatwierdzil') } });
-    assert.deepEqual((await pasek()).slice(2), ['true|czeka|Grafik, czeka', 'true|czeka|Tester, czeka'], 'prośba wprost, przed Testerem');
-    // Gdy wszystko jest skończone i nic nie trwa, każdy dalej jest gotowy i ma swój czas. Agent, którego nie ma już w zespole, nie czeka na zadanie.
-    await stan(CZTERECH, { faza: 'wolne', ma: null, zrobione: CZTERECH, agenci: Object.fromEntries(CZTERECH.map(k => [k, { stan: 'skończył', teraz: ['oddal'], czas: 61000 }])) });
-    assert((await postep()).every(x => /Praca oddana\|1 min .* s\|\w+ [\d.]+\|gotowe\|ptaszek/.test(x)), JSON.stringify(await postep())); assert((await lewy()).every(x => x.startsWith('Praca oddana|gotowe|ptaszek'))); assert.equal(await karta('grafik'), 'Teraz: Praca oddana, Czas pracy: 1 min 1 s, Model: Opus 5.6, gotowe, gotowe');
-    await stan(['planista', 'programista'], { ma: 'programista', zrobione: ['planista'], agenci: Object.fromEntries(CZTERECH.map(k => [k, { stan: 'skończył', teraz: ['oddal'], czas: 61000 }])) }); assert.match(await js(`document.getElementById('profil').innerText`), /Praca oddana/, 'agent spoza zespołu');
-    // Planista w projekcie bez zespołu nie ma sztafety, więc zostaje taki, jak mówi silnik, razem z czasem.
-    await klik('#czat-zespol'); await stan(['planista'], { faza: 'wolne', ma: null, zrobione: [], agenci: { planista: { stan: 'czeka', teraz: ['czeka'], czas: 61000 } } }); assert.match(await js(`document.querySelector('.stacja').innerText`), /Czeka na Twoją wiadomość\s+1 min 1 s/);
-    await stan(['planista'], { faza: 'wolne', ma: null, zrobione: [], agenci: { planista: skonczyl('odpowiedzial') } }); assert.match((await postep())[0], /^Planista\|gotowe\|Odpowiedź wysłana\|1 min .*\|Planista, gotowe$/, 'jedyny agent dalej ma słowo „gotowe”');
-    await stan(CZTERECH); await klik('#zwinPanel'); await spij(300);
+  // 6b. Whoever has not started in this round is waiting everywhere: in the Progress tab, in the left sidebar and on the agent's card. Block 3 checks the relay bar.
+  const round = async () => {
+    w.webContents.sendInputEvent({ type: 'mouseMove', x: 640, y: 640 }); await secondRound(); await click('#rail-progress'); await waitFor(`document.querySelectorAll('.station').length === 4`, 3000);
+    const progress = () => js(`[...document.querySelectorAll('.station')].map(e => [...e.querySelector('.agent').innerText.split('\\n').filter(x => x.trim()), e.querySelector('.blip').dataset.mood, e.querySelector('.state svg') ? 'tick' : '-', e.querySelector('.agent').getAttribute('aria-label').split('.')[0]].join('|').replace(/\\d+ s/, 'N s'))`);
+    const left = () => js(`[...document.querySelectorAll('.chat-row')].map(e => [e.querySelector('small').textContent, e.querySelector('.blip').dataset.mood, e.querySelector('.text-good') ? 'tick' : '-', e.getAttribute('aria-label').split('.')[0], e.getAttribute('aria-description')].join('|'))`);
+    assert.deepEqual((await progress()).map(x => x.replace('1 min N s', '1 min 1 s')), ['Planista|Praca oddana|1 min 1 s|Opus 5.6|done|tick|Planista, gotowe', 'Programista|pracuje|Poprawia gra.js|N s|Opus 5.6|writes|-|Programista, pracuje', 'Grafik|czeka|Czeka na zadanie|waiting|-|Grafik, czeka', 'Tester|czeka|Czeka na zadanie|waiting|-|Tester, czeka']);
+    assert.deepEqual(await left(), ['Praca oddana|done|tick|Planista, gotowe|Praca oddana', 'Poprawia gra.js|writes|-|Programista, pracuje|Poprawia gra.js', 'Czeka na zadanie|waiting|-|Grafik, czeka|Czeka na zadanie', 'Czeka na zadanie|waiting|-|Tester, czeka|Czeka na zadanie']); await screenshot('round-2');
+    const tab = async k => { await click(`.chat-row[data-k=${k}]`); await waitFor(`document.querySelector('#profile.ag-${k}')`, 3000); return js(`[...document.querySelectorAll('#profile dt')].map(d => d.textContent + ': ' + d.nextElementSibling.textContent).join(', ') + ', ' + document.querySelector('#profile .blip').dataset.mood + ', ' + document.querySelector('#middle header .blip').dataset.mood`); };
+    assert.equal(await tab('artist'), 'Teraz: Czeka na zadanie, Model: Opus 5.6, waiting, waiting'); assert.equal(await tab('planner'), 'Teraz: Praca oddana, Czas pracy: 1 min 1 s, Model: Opus 5.6, done, done');
+    // Only someone whose stage is counted has the word "gotowe" on the card in Progress; otherwise the cards contradict the counter above them.
+    // Fixes after the Tester are still the same round: the engine rolls back `finished`, but the Artist and the Tester have already worked, so they keep their sentence and time. After handing over the task the Planner is "waiting" in the engine, while the window says it is done.
+    const finished = (...now) => ({ state: 'finished', now, time: 61000 }), working = { state: 'working', now: ['fixes', 'gra.js'], from: Date.now() - 5000, time: 0 }, planner = { state: 'waiting', now: ['handedTask', 'coder'], time: 61000 };
+    const bar = () => js(`[...document.querySelectorAll('#relay .relay-stop')].map(p => [p.classList.contains('waiting'), p.querySelector('.blip').dataset.mood, p.getAttribute('aria-label').split('.')[0]].join('|'))`), fixRounds = async o => { await click('#team-chat'); await state(FOUR, { isFix: true, chat: null, ...o }); };
+    const AFTER_ARTIST = 'Praca przekazana Testerowi', AFTER_TESTER = 'Poprawka odesłana Programiście', PLANNER = 'Zadanie przekazane Programiście';
+    await fixRounds({ holder: 'coder', finished: ['planner'], agents: { planner, coder: working, artist: finished('handedWork', 'tester'), tester: finished('sentBack', 'coder') } });
+    assert.deepEqual((await progress()).map(x => x.replace('1 min N s', '1 min 1 s')), [`Planista|${PLANNER}|1 min 1 s|Opus 5.6|done|tick|Planista, gotowe`, 'Programista|pracuje|Poprawia gra.js|N s|Opus 5.6|writes|-|Programista, pracuje', `Grafik|${AFTER_ARTIST}|1 min 1 s|Opus 5.6|done|-|Grafik, ${AFTER_ARTIST}`, `Tester|${AFTER_TESTER}|1 min 1 s|Sonnet 5.6|done|-|Tester, ${AFTER_TESTER}`], 'Programista poprawia'); assert.equal(await js(`document.querySelector('#team p').textContent`), 'Gotowe etapy: 1 z 4');
+    assert.deepEqual(await left(), [`${PLANNER}|done|tick|Planista, gotowe|${PLANNER}`, 'Poprawia gra.js|writes|-|Programista, pracuje|Poprawia gra.js', `${AFTER_ARTIST}|done|-|Grafik, gotowe|${AFTER_ARTIST}`, `${AFTER_TESTER}|done|-|Tester, gotowe|${AFTER_TESTER}`]);
+    assert.deepEqual(await bar(), ['false|done|Planista, gotowe', 'false|writes|Programista, pracuje', 'false|done|Grafik, gotowe', 'false|done|Tester, gotowe']); await screenshot('fixRounds'); assert.match(await tab('planner'), /, done, done$/, 'mood of the Planner on its card'); assert.equal(await tab('artist'), `Teraz: ${AFTER_ARTIST}, Czas pracy: 1 min 1 s, Model: Opus 5.6, done, done`);
+    await fixRounds({ holder: 'tester', finished: ['planner', 'coder'], agents: { planner, coder: finished('handedWork', 'tester'), artist: finished('handedWork', 'tester'), tester: working } });
+    assert.deepEqual(await bar(), ['false|done|Planista, gotowe', 'false|done|Programista, gotowe', 'false|done|Grafik, gotowe', 'false|writes|Tester, pracuje'], 'Tester sprawdza ponownie'); assert.match((await progress())[2], /^Grafik\|Praca przekazana Testerowi\|1 min/);
+    // After a direct request to the Coder only it and the Tester are in the round. The Artist takes no part in it, so it waits for nothing: what it did before stays.
+    await fixRounds({ chat: 'coder', holder: 'coder', finished: ['planner'], agents: { planner, coder: working, artist: finished('handedWork', 'tester'), tester: finished('sentBack', 'coder') } });
+    assert.deepEqual(await bar(), ['false|done|Planista, gotowe', 'false|writes|Programista, pracuje', 'false|done|Grafik, gotowe', 'false|done|Tester, gotowe'], 'fixes after a direct request'); assert.deepEqual((await progress()).slice(2).map(x => x.replace('1 min N s', '1 min 1 s')), [`Grafik|${AFTER_ARTIST}|1 min 1 s|Opus 5.6|done|-|Grafik, ${AFTER_ARTIST}`, `Tester|${AFTER_TESTER}|1 min 1 s|Sonnet 5.6|done|-|Tester, ${AFTER_TESTER}`]);
+    // Until the Tester starts it is waiting, although it remembers the previous round. So is an agent outside the round that has not done anything yet.
+    await fixRounds({ isFix: false, chat: 'coder', holder: 'coder', finished: ['planner'], agents: { planner, coder: working, artist: { state: 'waiting', now: ['awaitingTask'], time: 0 }, tester: finished('approved') } });
+    assert.deepEqual((await bar()).slice(2), ['true|waiting|Grafik, czeka', 'true|waiting|Tester, czeka'], 'direct request, before the Tester');
+    // When everything is finished and nothing is going on, everyone is still done and has their time. An agent no longer on the team does not wait for a task.
+    await state(FOUR, { phase: 'idle', holder: null, finished: FOUR, agents: Object.fromEntries(FOUR.map(k => [k, { state: 'finished', now: ['finishedWork'], time: 61000 }])) });
+    assert((await progress()).every(x => /Praca oddana\|1 min .* s\|\w+ [\d.]+\|done\|tick/.test(x)), JSON.stringify(await progress())); assert((await left()).every(x => x.startsWith('Praca oddana|done|tick'))); assert.equal(await tab('artist'), 'Teraz: Praca oddana, Czas pracy: 1 min 1 s, Model: Opus 5.6, done, done');
+    await state(['planner', 'coder'], { holder: 'coder', finished: ['planner'], agents: Object.fromEntries(FOUR.map(k => [k, { state: 'finished', now: ['finishedWork'], time: 61000 }])) }); assert.match(await js(`document.getElementById('profile').innerText`), /Praca oddana/, 'agent who is not on the team');
+    // The Planner in a project without a team has no relay, so it stays as the engine says, together with the time.
+    await click('#team-chat'); await state(['planner'], { phase: 'idle', holder: null, finished: [], agents: { planner: { state: 'waiting', now: ['waiting'], time: 61000 } } }); assert.match(await js(`document.querySelector('.station').innerText`), /Czeka na Twoją wiadomość\s+1 min 1 s/);
+    await state(['planner'], { phase: 'idle', holder: null, finished: [], agents: { planner: finished('answered') } }); assert.match((await progress())[0], /^Planista\|gotowe\|Odpowiedź wysłana\|1 min .*\|Planista, gotowe$/, 'the only agent still has the word "gotowe"');
+    await state(FOUR); await click('#collapsePanel'); await sleep(300);
   };
 
-  // 6c. Zrzuty trzech zakładek w obu motywach, z prawdziwymi plikami w folderze projektu.
-  const zakladki = async () => {
-    const f = path.join(process.argv.find(a => a.startsWith('--korzen=')).slice(9), 'projekty', id); fs.mkdirSync(path.join(f, 'obrazki'), { recursive: true });
+  // 6c. Screenshots of the three tabs in both themes, with real files in the project folder.
+  const tabsScenario = async () => {
+    const f = path.join(process.argv.find(a => a.startsWith('--root=')).slice(7), 'projekty', id); fs.mkdirSync(path.join(f, 'obrazki'), { recursive: true });
     fs.writeFileSync(path.join(f, 'index.html'), '<!doctype html><meta charset="utf-8"><title>Kot w porcie</title><body style="margin:0;height:100vh;display:grid;place-items:center;background:#f4d7a6;font:700 64px system-ui;color:#2b2140">Kot w porcie</body>'); fs.writeFileSync(path.join(f, 'gra.js'), '// gra\n'.repeat(200)); fs.writeFileSync(path.join(f, 'styl.css'), 'body{}'); fs.writeFileSync(path.join(f, 'obrazki', 'szalik.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#e0452b"/></svg>');
-    wpis({ id: 'z1', t: 'przekazanie', od: 'programista', do: 'grafik', tytul: 'Rudy kot', opis: 'Kot ma nowy kolor.', punkty: [], pliki: [{ plik: 'gra.js', jak: 'zmieniony' }, { plik: 'obrazki/szalik.svg', jak: 'nowy' }] }); wpis({ id: 'z2', t: 'kroki', kto: 'grafik', lista: [['czyta', 'gra.js'], ['klika', 'Graj'], ['ekran']], teraz: ['poprawia', 'rysunki.js'], trwa: true });
-    await rozmiar(1440, 900, 1); await klik('#listwa-pliki'); await czekaj(`document.querySelectorAll('#pliki li').length === 4`, 5000);
-    for (const motyw of ['dark', 'light']) {
-      nativeTheme.themeSource = motyw; await spij(400);
-      await klik('#karta-pliki'); await czekaj(`document.querySelectorAll('#pliki li').length === 4`, 5000); await spij(300); assert.deepEqual(await js(`[...document.querySelectorAll('#pliki .plakietka')].map(e => e.textContent)`), ['nowy', 'zmieniony'].sort((a, b) => b.localeCompare(a))); await zrzut(`zakladka-pliki-${motyw}`);
-      await klik('#karta-podglad'); await czekaj(`document.querySelector('#podgladPanel iframe')`, 5000); await spij(900);
-      assert.deepEqual(await js(`(() => { const r = document.querySelector('#podgladPanel iframe').parentElement, b = r.getBoundingClientRect(), p = document.getElementById('panel').getBoundingClientRect(); return [getComputedStyle(r).borderTopLeftRadius, Math.round(b.left - p.left), Math.round(p.right - b.right), Math.round(p.bottom - b.bottom)]; })()`), ['18px', 16, 16, 16], 'rama podglądu'); await zrzut(`zakladka-podglad-${motyw}`);
-      await klik('#karta-postep'); await czekaj(`document.getElementById('zespol')`, 3000); await spij(300); await zrzut(`zakladka-postep-${motyw}`);
+    entry({ id: 'z1', t: 'handover', from: 'coder', to: 'artist', title: 'Rudy kot', description: 'Kot ma nowy kolor.', points: [], files: [{ file: 'gra.js', how: 'modified' }, { file: 'obrazki/szalik.svg', how: 'created' }] }); entry({ id: 'z2', t: 'steps', who: 'artist', list: [['reads', 'gra.js'], ['clicks', 'Graj'], ['screen']], now: ['fixes', 'rysunki.js'], running: true });
+    await size(1440, 900, 1); await click('#rail-files'); await waitFor(`document.querySelectorAll('#files li').length === 4`, 5000);
+    for (const theme of ['dark', 'light']) {
+      nativeTheme.themeSource = theme; await sleep(400);
+      await click('#tab-files'); await waitFor(`document.querySelectorAll('#files li').length === 4`, 5000); await sleep(300); assert.deepEqual(await js(`[...document.querySelectorAll('#files .badge')].map(e => e.textContent)`), ['nowy', 'zmieniony'].sort((a, b) => b.localeCompare(a))); await screenshot(`tab-files-${theme}`);
+      await click('#tab-preview'); await waitFor(`document.querySelector('#previewPanel iframe')`, 5000); await sleep(900);
+      assert.deepEqual(await js(`(() => { const r = document.querySelector('#previewPanel iframe').parentElement, b = r.getBoundingClientRect(), p = document.getElementById('panel').getBoundingClientRect(); return [getComputedStyle(r).borderTopLeftRadius, Math.round(b.left - p.left), Math.round(p.right - b.right), Math.round(p.bottom - b.bottom)]; })()`), ['18px', 16, 16, 16], 'preview frame'); await screenshot(`tab-preview-${theme}`);
+      await click('#tab-progress'); await waitFor(`document.getElementById('team')`, 3000); await sleep(300); await screenshot(`tab-progress-${theme}`);
     }
-    nativeTheme.themeSource = 'dark'; await rozmiar(1360, 860, 1); await klik('#zwinPanel'); await spij(300);
+    nativeTheme.themeSource = 'dark'; await size(1360, 860, 1); await click('#collapsePanel'); await sleep(300);
   };
 
-  // 7. Najmniejsze okno i największy tekst, oba motywy: rozmowa ma co najmniej połowę wyspy, lewy pasek zostaje, nic nie wystaje.
-  const motyw = async m => { nativeTheme.themeSource = m; await czekaj(`matchMedia('(prefers-color-scheme:${m})').matches`, 5000); await klatki(); await spij(150); };
-  const ciasne = async () => {
-    for (const m of ['dark', 'light']) { await motyw(m); for (const zoom of [1, 1.15, 1.3]) {
-      const gdzie = `900×580, ${m}, tekst ${zoom}`; await rozmiar(900, 580, zoom); await stan(DZIESIEC); await czekaj(`${ZMIERZONE} && ${DOL} && ${NAD}`, 5000);
-      const [wyspa, wolne, bok] = await js(`[document.getElementById('srodek').clientHeight, document.getElementById('formularz').getBoundingClientRect().top - document.getElementById('lista').getBoundingClientRect().top, document.getElementById('projekty').getBoundingClientRect().width]`);
-      console.log(`${gdzie}: rozmowa ${Math.round(wolne)} z ${wyspa}, lewy pasek ${Math.round(bok)}`);
-      assert(wolne >= wyspa / 2, `rozmowa ma ${Math.round(wolne)} z ${wyspa} punktów, ${gdzie}`); assert(bok >= 200, `lewy pasek ma ${bok}, ${gdzie}`); assert.deepEqual(await przepelnienie(), [], gdzie); assert(await wolnyRog(), `coś klikalnego pod przyciskami okna, ${gdzie}`);
-      await zrzut(`ciasno-${m}-${zoom}`);
+  // 7. The smallest window and the biggest text, both themes: the conversation has at least half of the island, the left sidebar stays, nothing sticks out.
+  const theme = async m => { nativeTheme.themeSource = m; await waitFor(`matchMedia('(prefers-color-scheme:${m})').matches`, 5000); await frames(); await sleep(150); };
+  const narrow = async () => {
+    for (const m of ['dark', 'light']) { await theme(m); for (const zoom of [1, 1.15, 1.3]) {
+      const where = `900×580, ${m}, text ${zoom}`; await size(900, 580, zoom); await state(TEN); await waitFor(`${MEASURED} && ${AT_BOTTOM} && ${ABOVE}`, 5000);
+      const [island, idle, side] = await js(`[document.getElementById('middle').clientHeight, document.getElementById('composer').getBoundingClientRect().top - document.getElementById('list').getBoundingClientRect().top, document.getElementById('projects').getBoundingClientRect().width]`);
+      console.log(`${where}: conversation ${Math.round(idle)} z ${island}, left column ${Math.round(side)}`);
+      assert(idle >= island / 2, `the conversation has ${Math.round(idle)} z ${island} points, ${where}`); assert(side >= 200, `the left column has ${side}, ${where}`); assert.deepEqual(await overflowText(), [], where); assert(await cornerFree(), `something clickable under the window buttons, ${where}`);
+      await screenshot(`tight-${m}-${zoom}`);
     } }
-    await rozmiar(1360, 860, 1); await stan(CZTERECH); assert.equal(await js(`getComputedStyle(document.body).backgroundColor`), 'rgb(239, 237, 243)'); await zrzut('jasny'); await motyw('dark');
+    await size(1360, 860, 1); await state(FOUR); assert.equal(await js(`getComputedStyle(document.body).backgroundColor`), 'rgb(239, 237, 243)'); await screenshot('light'); await theme('dark');
   };
 
-  // 8. Dawny agent: ma nazwę zamiast klucza i nie traci znaku stanu pod myszą, bo ołówka u niego nie ma.
-  const dawny = async () => {
-    await stan(DZIESIEC, { zrobione: ['planista', 'budowniczy', 'w-a'] });
-    const znak = async k => { const [x, y] = await js(`(e => { e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return [b.left + 60, (b.top + b.bottom) / 2].map(Math.round); })(document.querySelector('.czat-a[data-k=${k}]'))`); w.webContents.sendInputEvent({ type: 'mouseMove', x, y }); await czekaj(`document.querySelector('.czat-a[data-k=${k}]').matches(':hover')`, 5000); return js(`getComputedStyle(document.querySelector('.czat-a[data-k=${k}] .text-dobrze')).visibility`); };
-    assert.equal(await znak('planista'), 'hidden', 'ołówek zachodzi na znak stanu'); assert.equal(await znak('w-a'), 'visible', 'znak stanu dawnego agenta znika pod myszą');
-    await klik('.czat-a[data-k=w-a]'); await czekaj(`document.querySelector('#profil.ag-w-a')`, 3000); await js(`document.querySelector('.czat-a[data-k=w-a]').focus()`); w.webContents.sendInputEvent({ type: 'mouseMove', x: 640, y: 640 }); await czekaj(`!document.querySelector('.czat-a:hover')`, 5000);
-    assert.equal(await js(`getComputedStyle(document.querySelector('.czat-a[data-k=w-a] .text-dobrze')).visibility`), 'visible', 'znak stanu dawnego agenta znika przy fokusie');
-    assert.equal(await js(`document.getElementById('lista').getAttribute('aria-label')`), 'Otwórz rozmowę: Dawny agent'); await klik('#czat-zespol');
-    wpis({ id: 'o1', t: 'prywatnie', kto: 'w-a', tekst: 'Dodaj muzykę' }); await czekaj(`document.querySelector('[data-id=o1]')`, 3000); assert.match(await js(`document.querySelector('[data-id=o1]').innerText`), /^\s*Napisano Dawnemu agentowi:/);
-    await stan(DZIESIEC, { agenci: { planista: { stan: 'skończył', teraz: ['oddalPrace', 'w-a'], czas: 61000 } } }); assert.equal(await js(`document.querySelector('.czat-a[data-k=planista] small').textContent`), 'Praca przekazana Dawnemu agentowi');
+  // 8. A former agent: it has a name instead of a key and keeps its state icon under the mouse, because it has no pencil.
+  const former = async () => {
+    await state(TEN, { finished: ['planner', 'builder', 'w-a'] });
+    const icon = async k => { const [x, y] = await js(`(e => { e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return [b.left + 60, (b.top + b.bottom) / 2].map(Math.round); })(document.querySelector('.chat-row[data-k=${k}]'))`); w.webContents.sendInputEvent({ type: 'mouseMove', x, y }); await waitFor(`document.querySelector('.chat-row[data-k=${k}]').matches(':hover')`, 5000); return js(`getComputedStyle(document.querySelector('.chat-row[data-k=${k}] .text-good')).visibility`); };
+    assert.equal(await icon('planner'), 'hidden', 'the pencil overlaps the state mark'); assert.equal(await icon('w-a'), 'visible', 'the state mark of a former agent disappears under the mouse');
+    await click('.chat-row[data-k=w-a]'); await waitFor(`document.querySelector('#profile.ag-w-a')`, 3000); await js(`document.querySelector('.chat-row[data-k=w-a]').focus()`); w.webContents.sendInputEvent({ type: 'mouseMove', x: 640, y: 640 }); await waitFor(`!document.querySelector('.chat-row:hover')`, 5000);
+    assert.equal(await js(`getComputedStyle(document.querySelector('.chat-row[data-k=w-a] .text-good')).visibility`), 'visible', 'the state mark of a former agent disappears on focus');
+    assert.equal(await js(`document.getElementById('list').getAttribute('aria-label')`), 'Otwórz rozmowę: Dawny agent'); await click('#team-chat');
+    entry({ id: 'o1', t: 'private', who: 'w-a', text: 'Dodaj muzykę' }); await waitFor(`document.querySelector('[data-id=o1]')`, 3000); assert.match(await js(`document.querySelector('[data-id=o1]').innerText`), /^\s*Napisano Dawnemu agentowi:/);
+    await state(TEN, { agents: { planner: { state: 'finished', now: ['handedWork', 'w-a'], time: 61000 } } }); assert.equal(await js(`document.querySelector('.chat-row[data-k=planner] small').textContent`), 'Praca przekazana Dawnemu agentowi');
   };
-  // 9. Propozycja zespołu: wyłączony agent ma przygaszoną twarz, a imię i opis zostają czytelne. Kontrast liczony razem z przezroczystością.
-  const propozycja = async () => {
-    wpis({ id: 'q1', t: 'zespol', kto: 'planista', plan: ['Mała gra', 'Runda trwa minutę'], etapy: [{ rola: 'programista' }, { rola: 'grafik', opcja: true, wlaczona: false }, { rola: 'tester', opcja: true, wlaczona: false }] });
-    await czekaj(`document.querySelector('[data-id=q1] .glowny + .lacze')`, 3000); await klik('[data-id=q1] .glowny + .lacze'); await czekaj(`document.querySelectorAll('[data-id=q1] .sklad li').length === 4`, 3000);
-    const kontrasty = () => js(`(() => { const rgb = c => c.match(/[\\d.]+/g).map(Number), J = c => c.slice(0, 3).map(x => x / 255).map(x => (x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4)).reduce((s, x, i) => s + x * [.2126, .7152, .0722][i], 0), karta = document.querySelector('[data-id=q1] .karta'), tlo = rgb(getComputedStyle(karta).backgroundColor);
-      return [...karta.querySelectorAll('.sklad li')].flatMap(li => [...li.querySelectorAll('b, .text-cichy')].map(e => { let a = 1; for (let x = e; x !== karta; x = x.parentElement) a *= getComputedStyle(x).opacity; const [p, q] = [J(rgb(getComputedStyle(e).color).slice(0, 3).map((c, i) => c * a + tlo[i] * (1 - a))), J(tlo)].sort((m, n) => n - m); return [e.textContent.slice(0, 24), Number(((p + .05) / (q + .05)).toFixed(2))]; })); })()`);
-    for (const m of ['dark', 'light']) { await motyw(m); const k = await kontrasty(); console.log('propozycja', m, k.map(x => x.join(' ')).join(', ')); assert.equal(k.length, 8); assert.deepEqual(k.filter(([, x]) => x < 4.5), [], `nieczytelny wyłączony agent, ${m}`); await zrzut(`propozycja-${m}`); }
-    assert.deepEqual(await js(`[...document.querySelectorAll('[data-id=q1] .sklad li')].map(li => getComputedStyle(li.querySelector('.blip').parentElement).opacity)`), ['1', '1', '0.45', '0.45'], 'twarz wyłączonego agenta'); await motyw('dark');
+  // 9. The team proposal: a switched off agent has a dimmed face, while its name and description stay readable. Contrast is counted together with transparency.
+  const proposal = async () => {
+    entry({ id: 'q1', t: 'team', who: 'planner', plan: ['Mała gra', 'Runda trwa minutę'], stages: [{ role: 'coder' }, { role: 'artist', option: true, enabled: false }, { role: 'tester', option: true, enabled: false }] });
+    await waitFor(`document.querySelector('[data-id=q1] .primary + .link')`, 3000); await click('[data-id=q1] .primary + .link'); await waitFor(`document.querySelectorAll('[data-id=q1] .lineup li').length === 4`, 3000);
+    const contrasts = () => js(`(() => { const rgb = c => c.match(/[\\d.]+/g).map(Number), J = c => c.slice(0, 3).map(x => x / 255).map(x => (x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4)).reduce((s, x, i) => s + x * [.2126, .7152, .0722][i], 0), tab = document.querySelector('[data-id=q1] .card'), background = rgb(getComputedStyle(tab).backgroundColor);
+      return [...tab.querySelectorAll('.lineup li')].flatMap(li => [...li.querySelectorAll('b, .text-quiet')].map(e => { let a = 1; for (let x = e; x !== tab; x = x.parentElement) a *= getComputedStyle(x).opacity; const [p, q] = [J(rgb(getComputedStyle(e).color).slice(0, 3).map((c, i) => c * a + background[i] * (1 - a))), J(background)].sort((m, n) => n - m); return [e.textContent.slice(0, 24), Number(((p + .05) / (q + .05)).toFixed(2))]; })); })()`);
+    for (const m of ['dark', 'light']) { await theme(m); const k = await contrasts(); console.log('proposal', m, k.map(x => x.join(' ')).join(', ')); assert.equal(k.length, 8); assert.deepEqual(k.filter(([, x]) => x < 4.5), [], `unreadable switched off agent, ${m}`); await screenshot(`proposal-${m}`); }
+    assert.deepEqual(await js(`[...document.querySelectorAll('[data-id=q1] .lineup li')].map(li => getComputedStyle(li.querySelector('.blip').parentElement).opacity)`), ['1', '1', '0.45', '0.45'], 'face of a switched off agent'); await theme('dark');
   };
-  // 10. Ukryte pola radio w ustawieniach: fokus z klawiatury przewija treść działu, a nie całe okno.
-  const radia = async () => {
-    await rozmiar(900, 580, 1.3); await klik('#pokazUstawienia'); await czekaj(`document.getElementById('ustawienia')`, 3000); const zle = [];
-    for (const d of ['ogolne', 'wyglad', 'zespol', 'agent']) {
-      await klik(`#ustawienia [data-dzial=${d === 'agent' ? 'zespol' : d}]`); if (d === 'agent') { await klik('#agenci [data-k=grafik]'); await czekaj(`document.getElementById('agent')`, 3000); } await spij(200);
-      zle.push(...await js(`(() => { const radia = [...document.querySelectorAll('#ustawienia [type=radio]')], poza = radia.filter(e => e.offsetParent !== e.closest('label')).map(e => '${d}: ' + e.name + ' ' + e.value + ' leży poza etykietą');
-        for (const e of [...radia, ...radia.toReversed()]) { e.focus({ focusVisible: true }); for (const x of document.querySelectorAll('html, body, #korzen, #okno, #srodek, #ustawienia, #ustawienia > div')) if (x.scrollTop || x.scrollLeft) { poza.push('${d}: ' + e.name + ' ' + e.value + ' przesuwa ' + (x.id || x.tagName) + ' o ' + x.scrollTop); x.scrollTop = x.scrollLeft = 0; } } return poza; })()`));
+  // 10. Hidden radio inputs in the settings: focus from the keyboard scrolls the content of the section, not the whole window.
+  const radios = async () => {
+    await size(900, 580, 1.3); await click('#showSettings'); await waitFor(`document.getElementById('settings')`, 3000); const bad = [];
+    for (const d of ['general', 'look', 'team', 'agent']) {
+      await click(`#settings [data-section=${d === 'agent' ? 'team' : d}]`); if (d === 'agent') { await click('#agents [data-k=artist]'); await waitFor(`document.getElementById('agent')`, 3000); } await sleep(200);
+      bad.push(...await js(`(() => { const radios = [...document.querySelectorAll('#settings [type=radio]')], poza = radios.filter(e => e.offsetParent !== e.closest('label')).map(e => '${d}: ' + e.name + ' ' + e.value + ' lies outside its label');
+        for (const e of [...radios, ...radios.toReversed()]) { e.focus({ focusVisible: true }); for (const x of document.querySelectorAll('html, body, #root, #window, #middle, #settings, #settings > div')) if (x.scrollTop || x.scrollLeft) { poza.push('${d}: ' + e.name + ' ' + e.value + ' moves ' + (x.id || x.tagName) + ' by ' + x.scrollTop); x.scrollTop = x.scrollLeft = 0; } } return poza; })()`));
     }
-    assert.deepEqual(zle, []); await klik('#zamknijUstawienia'); await czekaj(`!document.getElementById('ustawienia')`, 3000); await rozmiar(1360, 860, 1);
+    assert.deepEqual(bad, []); await click('#closeSettings'); await waitFor(`!document.getElementById('settings')`, 3000); await size(1360, 860, 1);
   };
 
-  // 11. Przeciąganie okna. Windows bierze pod uwagę tylko prostokąty widocznych elementów w ich kolejności, a nie to, co leży na wierzchu: nagłówek rozmowy zabiera kliknięcia wszystkiemu nad nim, co samo nie ma no-drag. klik() i elementFromPoint tego nie widzą.
-  const przeciaganie = async () => {
+  // 11. Dragging the window. Windows considers only the rectangles of visible elements in their order, not what lies on top: the conversation header takes the clicks of everything above it that has no no-drag of its own. click() and elementFromPoint do not see this.
+  const dragging = async () => {
     const REGION = `const reg = e => { const s = getComputedStyle(e); return s.getPropertyValue('-webkit-app-region') || s.getPropertyValue('app-region'); }, obszary = [...document.querySelectorAll('body *')].filter(e => !e.ownerSVGElement && getComputedStyle(e).visibility === 'visible' && !['inline', 'contents'].includes(getComputedStyle(e).display)).map(e => [reg(e), e.getBoundingClientRect()]).filter(([r]) => r === 'drag' || r === 'no-drag'), przeciaga = (x, y) => obszary.reduce((d, [r, b]) => (x >= b.left && x < b.right && y >= b.top && y < b.bottom ? r === 'drag' : d), false), siatka = b => [.04, .27, .5, .73, .96].flatMap(i => [.04, .27, .5, .73, .96].map(j => [b.left + b.width * i, b.top + b.height * j]));`;
-    const sprawdz = async (gdzie, wierzch, uchwyt) => {
-      const [regiony, martwe, wolne] = await js(`(() => { ${REGION} const zle = [...document.querySelectorAll('button, a, input, textarea, iframe, [role=tab], [role=menuitem], [role=separator]')].map(e => [e, siatka(e.getBoundingClientRect()).filter(([x, y]) => { const z = document.elementFromPoint(x, y); return z && (z === e || e.contains(z)) && przeciaga(x, y); }).length]).filter(([, n]) => n);
-        const h = document.querySelector(${JSON.stringify(uchwyt)}); return [${JSON.stringify(wierzch)}.map(s => reg(document.querySelector(s))), zle.map(([e, n]) => (e.id || e.getAttribute('aria-label') || e.innerText || e.tagName) + ' ' + n + '/25'), siatka(h.getBoundingClientRect()).filter(([x, y]) => !document.elementFromPoint(x, y)?.closest('button, a, input, [role=dialog]:not(#ustawienia)') && przeciaga(x, y)).length]; })()`);
-      console.log(`${gdzie}: martwe [${martwe.join(', ')}], za nagłówek ${wolne}/25`); assert.deepEqual(martwe, [], `martwe kliknięcia, ${gdzie}`); assert.deepEqual(regiony, wierzch.map(() => 'no-drag'), `brak no-drag, ${gdzie}`); assert(wolne >= 5, `nie ma za co przeciągnąć okna, ${gdzie}`);
+    const check = async (where, topElements, handle) => {
+      const [regions, dead, idle] = await js(`(() => { ${REGION} const zle = [...document.querySelectorAll('button, a, input, textarea, iframe, [role=tab], [role=menuitem], [role=separator]')].map(e => [e, siatka(e.getBoundingClientRect()).filter(([x, y]) => { const z = document.elementFromPoint(x, y); return z && (z === e || e.contains(z)) && przeciaga(x, y); }).length]).filter(([, n]) => n);
+        const h = document.querySelector(${JSON.stringify(handle)}); return [${JSON.stringify(topElements)}.map(s => reg(document.querySelector(s))), zle.map(([e, n]) => (e.id || e.getAttribute('aria-label') || e.innerText || e.tagName) + ' ' + n + '/25'), siatka(h.getBoundingClientRect()).filter(([x, y]) => !document.elementFromPoint(x, y)?.closest('button, a, input, [role=dialog]:not(#settings)') && przeciaga(x, y)).length]; })()`);
+      console.log(`${where}: dead [${dead.join(', ')}], by the header ${idle}/25`); assert.deepEqual(dead, [], `dead clicks, ${where}`); assert.deepEqual(regions, topElements.map(() => 'no-drag'), `no-drag is missing, ${where}`); assert(idle >= 5, `there is nothing to drag the window by, ${where}`);
     };
-    const f = path.join(process.argv.find(a => a.startsWith('--korzen=')).slice(9), 'projekty', id); fs.mkdirSync(f, { recursive: true }); fs.writeFileSync(path.join(f, 'index.html'), '<!doctype html><title>x</title><h1>Kot w porcie</h1>');
-    const esc = async znika => { for (const type of ['keyDown', 'keyUp']) w.webContents.sendInputEvent({ type, keyCode: 'Escape' }); await czekaj(`!document.querySelector('${znika}')`, 3000); await spij(200); };
-    await sprawdz('rozmowa', [], '#srodek header'); await menu(0); await spij(200); await sprawdz('menu projektu', ['#menu'], '#srodek header'); await esc('#menu');
-    await klik('#pokazUstawienia'); await czekaj(`document.getElementById('ustawienia')`, 3000); await klik('#ustawienia [data-dzial=zespol]'); await spij(200); await klik('#agenci [data-k=grafik]'); await czekaj(`document.getElementById('wrocAgenci')`, 3000); await sprawdz('ustawienia agenta', ['#ustawienia'], '#ustawienia > div > header'); await klik('#zamknijUstawienia'); await czekaj(`!document.getElementById('ustawienia')`, 3000);
-    await klik('#listwa-postep'); await czekaj(`document.getElementById('uchwyt')`, 3000); await spij(300); await sprawdz('panel obok', ['#panel', '#uchwyt'], '#panel header'); await klik('#zwinPanel'); await czekaj(`!document.getElementById('panel')`, 3000);
-    await rozmiar(1000, 700, 1); await klik('#listwa-podglad'); await czekaj(`document.querySelector('#podgladPanel iframe')`, 5000); await spij(300); await sprawdz('panel nałożony', ['#panel'], '#panel header');
-    await klik('#podgladPanel [aria-label="Powiększ"]'); await czekaj(`document.querySelector('#podglad iframe')`, 5000); await spij(400); await sprawdz('podgląd na całe okno', ['#podglad'], '#podglad > header'); await klik('#telefon'); await czekaj(`document.querySelector('#telefon i')`, 3000); assert.deepEqual(await podIkonami('#telefon i', '#komputer svg'), [true], 'pigułka szerokości w podglądzie zakrywa ikonę'); await klik('#wroc'); await czekaj(`!document.getElementById('podglad')`, 3000);
-    await rozmiar(900, 580, 1); await stan(DZIESIEC, { faza: 'wolne', ma: null, zrobione: DZIESIEC }); await klik('#karta-postep'); await czekaj(`document.querySelector('#zmienSklad:enabled')`, 3000); await klik('#zmienSklad'); await czekaj(`document.querySelector('[role=dialog]')`, 3000); await spij(300); await sprawdz('Zmień zespół', ['[role=dialog]'], '#srodek header'); await esc('[role=dialog]');
-    await klik('#zwinPanel'); await rozmiar(1360, 860, 1); await klik('#pokazUstawienia'); await czekaj(`document.getElementById('ustawienia')`, 3000); await klik('#ustawienia [data-dzial=o]'); await spij(200); await klik('#pokazWstep'); await czekaj(`document.getElementById('dalej')`, 3000); await spij(300); await sprawdz('wstęp', [], '#wstep'); await klik('#dalej'); await czekaj(`document.getElementById('zaczynajmy')`, 20000); await spij(300); await sprawdz('wstęp, krok 2', [], '#wstep'); await klik('#zaczynajmy'); await czekaj(`!document.getElementById('wstep')`, 3000);
+    const f = path.join(process.argv.find(a => a.startsWith('--root=')).slice(7), 'projekty', id); fs.mkdirSync(f, { recursive: true }); fs.writeFileSync(path.join(f, 'index.html'), '<!doctype html><title>x</title><h1>Kot w porcie</h1>');
+    const esc = async disappears => { for (const type of ['keyDown', 'keyUp']) w.webContents.sendInputEvent({ type, keyCode: 'Escape' }); await waitFor(`!document.querySelector('${disappears}')`, 3000); await sleep(200); };
+    await check('conversation', [], '#middle header'); await menu(0); await sleep(200); await check('project menu', ['#menu'], '#middle header'); await esc('#menu');
+    await click('#showSettings'); await waitFor(`document.getElementById('settings')`, 3000); await click('#settings [data-section=team]'); await sleep(200); await click('#agents [data-k=artist]'); await waitFor(`document.getElementById('backToAgents')`, 3000); await check('agent settings', ['#settings'], '#settings > div > header'); await click('#closeSettings'); await waitFor(`!document.getElementById('settings')`, 3000);
+    await click('#rail-progress'); await waitFor(`document.getElementById('handle')`, 3000); await sleep(300); await check('panel on the side', ['#panel', '#handle'], '#panel header'); await click('#collapsePanel'); await waitFor(`!document.getElementById('panel')`, 3000);
+    await size(1000, 700, 1); await click('#rail-preview'); await waitFor(`document.querySelector('#previewPanel iframe')`, 5000); await sleep(300); await check('panel on top', ['#panel'], '#panel header');
+    await click('#previewPanel [aria-label="Powiększ"]'); await waitFor(`document.querySelector('#preview iframe')`, 5000); await sleep(400); await check('preview in the whole window', ['#preview'], '#preview > header'); await click('#phone'); await waitFor(`document.querySelector('#phone i')`, 3000); assert.deepEqual(await underIcons('#phone i', '#computer svg'), [true], 'the width pill in the preview covers the icon'); await click('#back'); await waitFor(`!document.getElementById('preview')`, 3000);
+    await size(900, 580, 1); await state(TEN, { phase: 'idle', holder: null, finished: TEN }); await click('#tab-progress'); await waitFor(`document.querySelector('#changeLineup:enabled')`, 3000); await click('#changeLineup'); await waitFor(`document.querySelector('[role=dialog]')`, 3000); await sleep(300); await check('Zmień zespół', ['[role=dialog]'], '#middle header'); await esc('[role=dialog]');
+    await click('#collapsePanel'); await size(1360, 860, 1); await click('#showSettings'); await waitFor(`document.getElementById('settings')`, 3000); await click('#settings [data-section=o]'); await sleep(200); await click('#showIntroduction'); await waitFor(`document.getElementById('next')`, 3000); await sleep(300); await check('introduction', [], '#intro'); await click('#next'); await waitFor(`document.getElementById('getStarted')`, 20000); await sleep(300); await check('introduction, step 2', [], '#intro'); await click('#getStarted'); await waitFor(`!document.getElementById('intro')`, 3000);
   };
-  // 12. „Nowy projekt” i przyciski Windows. Jasny motyw: przycisk biały jak wyspa, a przyciski okna czytelne także pod zasłoną otwartego okienka.
-  const przyciski = async () => {
-    const belki = [], prawdziwa = w.setTitleBarOverlay; w.setTitleBarOverlay = b => { belki.push(b); return prawdziwa.call(w, b); };
-    const nowy = async () => { await spij(300); return js(`(e => { const s = getComputedStyle(e); return [s.backgroundColor, s.borderTopLeftRadius, s.height].join('|'); })(document.getElementById('nowy'))`); }, mysza = async (type, o = {}) => { const [l, g, p, d] = await prost('#nowy'); w.webContents.sendInputEvent({ type, x: (l + p) >> 1, y: (g + d) >> 1, ...o }); };
-    for (const [m, spokojny, symbol] of [['light', 'rgb(255, 255, 255)|999px|38px', '#1b1a1f'], ['dark', 'rgba(255, 255, 255, 0.055)|999px|38px', '#a9a6ae']]) {
-      await motyw(m); assert.equal(await nowy(), spokojny, `„Nowy projekt”, ${m}`); assert.equal(belki.at(-1)?.symbolColor, symbol, `przyciski Windows, ${m}`);
-      await mysza('mouseMove'); await czekaj(`document.querySelector('#nowy:hover')`, 5000); const pod = await nowy(); await mysza('mouseDown', { button: 'left', clickCount: 1 }); const wcisniety = await nowy(); await zrzut(`nowy-wcisniety-${m}`); w.webContents.sendInputEvent({ type: 'mouseMove', x: 640, y: 640, modifiers: ['leftButtonDown'] }); w.webContents.sendInputEvent({ type: 'mouseUp', x: 640, y: 640, button: 'left', clickCount: 1 }); await czekaj(`!document.querySelector('#nowy:hover')`, 5000);
-      console.log('nowy', m, spokojny, pod, wcisniety); assert.notEqual(pod, spokojny, `stan pod myszą, ${m}`); if (m === 'light') assert.notEqual(wcisniety, pod, 'stan wciśnięty');
+  // 12. "New project" and the Windows buttons. Light theme: the button is white like an island, and the window buttons are readable also under the overlay of an open dialog.
+  const buttons = async () => {
+    const titleBars = [], real = w.setTitleBarOverlay; w.setTitleBarOverlay = b => { titleBars.push(b); return real.call(w, b); };
+    const buttonLook = async () => { await sleep(300); return js(`(e => { const s = getComputedStyle(e); return [s.backgroundColor, s.borderTopLeftRadius, s.height].join('|'); })(document.getElementById('newProject'))`); }, byMouse = async (type, o = {}) => { const [l, g, p, d] = await rectOf('#newProject'); w.webContents.sendInputEvent({ type, x: (l + p) >> 1, y: (g + d) >> 1, ...o }); };
+    for (const [m, calm, symbol] of [['light', 'rgb(255, 255, 255)|999px|38px', '#1b1a1f'], ['dark', 'rgba(255, 255, 255, 0.055)|999px|38px', '#a9a6ae']]) {
+      await theme(m); assert.equal(await buttonLook(), calm, `"New project", ${m}`); assert.equal(titleBars.at(-1)?.symbolColor, symbol, `Windows buttons, ${m}`);
+      await byMouse('mouseMove'); await waitFor(`document.querySelector('#newProject:hover')`, 5000); const under = await buttonLook(); await byMouse('mouseDown', { button: 'left', clickCount: 1 }); const pressed = await buttonLook(); await screenshot(`new-pressed-${m}`); w.webContents.sendInputEvent({ type: 'mouseMove', x: 640, y: 640, modifiers: ['leftButtonDown'] }); w.webContents.sendInputEvent({ type: 'mouseUp', x: 640, y: 640, button: 'left', clickCount: 1 }); await waitFor(`!document.querySelector('#newProject:hover')`, 5000);
+      console.log('created', m, calm, under, pressed); assert.notEqual(under, calm, `hover state, ${m}`); if (m === 'light') assert.notEqual(pressed, under, 'pressed state');
     }
     delete w.setTitleBarOverlay;
   };
 
-  const CZESCI = [[uklad, lewyPasek, sztafeta, adresaci], [dymki, kartaAgenta, pole, poleInne, runda, zakladki], [poleMale], [trybPaska, panel], [ciasne, dawny, propozycja, radia, przeciaganie, przyciski]], nr = process.argv.find(a => a.startsWith('--czesc='))?.slice(8);
-  assert(nr === undefined || CZESCI[nr - 1], `nie ma części ${nr}`);
-  for (const blok of nr === undefined ? CZESCI.flat() : CZESCI[nr - 1]) { const od = Date.now(); await stan(CZTERECH); await blok(); console.log(`OK ${blok.name}, ${Math.round((Date.now() - od) / 1000)} s`); }
+  const PARTS = [[layout, leftSidebar, relay, recipients], [bubbles, agentCard, field, otherFields, round, tabsScenario], [smallField], [barMode, panel], [narrow, former, proposal, radios, dragging, buttons]], nr = process.argv.find(a => a.startsWith('--part='))?.slice(7);
+  assert(nr === undefined || PARTS[nr - 1], `there is no part ${nr}`);
+  for (const block of nr === undefined ? PARTS.flat() : PARTS[nr - 1]) { const from = Date.now(); await state(FOUR); await block(); console.log(`OK ${block.name}, ${Math.round((Date.now() - from) / 1000)} s`); }
 };

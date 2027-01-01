@@ -1,15 +1,15 @@
-// Dwa zespoły naraz, przełączanie, a potem nagłe zamknięcie bez pożegnania (jak awaria komputera).
+// Two teams at once, switching, and then a sudden exit without goodbye (like a computer crash).
 import { app } from 'electron';
-export default async ({ js, zrzut, czekaj, napisz, klik, spij }) => {
-  await napisz('Bardzo prosta wizytówka szewca Jana: nazwa i godziny otwarcia. Nic więcej.');
-  await czekaj(`document.querySelector('.wiersz-p')`, 5000); await klik('#nowy'); await spij(300);
-  await napisz('Bardzo prosta strona: odliczanie dni do wakacji. Nic więcej.'); await spij(800);
-  console.log('PROJEKTY', await js(`document.querySelectorAll('.wiersz-p').length`));
-  await czekaj(`[...document.querySelectorAll('.wiersz-p small')].filter(x => /odpowiedź/.test(x.textContent)).length === 2`, 60000); await zrzut('oba-pytaja');
-  const otworz = tekst => js(`[...document.querySelectorAll('.wiersz-p')].find(b => /${tekst}/i.test(b.dataset.id)).click()`), start = `[...document.querySelectorAll('.karta .guzik')].find(b => b.textContent === 'Zaczynamy')`;
-  await otworz('wizyt'); await spij(400);
-  if (await js(`!!document.querySelector('.karta form')`)) await klik('.karta form button[type=submit]');
-  await czekaj(start, 60000); await js(`${start}.click()`); await czekaj(`document.querySelector('.przekazanie')`, 60000); await czekaj(`document.querySelector('.kroki .biezacy')`, 60000);
-  await zrzut('przed-awaria'); await spij(700);
-  console.log('AWARIA'); app.exit(1); await spij(5000);
+export default async ({ js, screenshot, waitFor, sendMessage, click, sleep }) => {
+  await sendMessage('Bardzo prosta wizytówka szewca Jana: nazwa i godziny otwarcia. Nic więcej.');
+  await waitFor(`document.querySelector('.project-row')`, 5000); await click('#newProject'); await sleep(300);
+  await sendMessage('Bardzo prosta strona: odliczanie dni do wakacji. Nic więcej.'); await sleep(800);
+  console.log('PROJECTS', await js(`document.querySelectorAll('.project-row').length`));
+  await waitFor(`[...document.querySelectorAll('.project-row small')].filter(x => /odpowiedź/.test(x.textContent)).length === 2`, 60000); await screenshot('both-ask');
+  const open = text => js(`[...document.querySelectorAll('.project-row')].find(b => /${text}/i.test(b.dataset.id)).click()`), start = `[...document.querySelectorAll('.card .btn')].find(b => b.textContent === 'Zaczynamy')`;
+  await open('wizyt'); await sleep(400);
+  if (await js(`!!document.querySelector('.card form')`)) await click('.card form button[type=submit]');
+  await waitFor(start, 60000); await js(`${start}.click()`); await waitFor(`document.querySelector('.handover')`, 60000); await waitFor(`document.querySelector('.steps .current')`, 60000);
+  await screenshot('before-crash'); await sleep(700);
+  console.log('AWARIA'); app.exit(1); await sleep(5000);
 };
