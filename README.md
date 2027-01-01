@@ -20,7 +20,7 @@ You write one sentence. The agents ask, plan, build, polish and test, and you wa
 
 ![A recording of OpenBlips: one sentence turns into a finished cat fishing game while the agents pass the work along](images/demo.webp)
 
-<p align="center"><sub>A real run, sped up: 10 minutes of work shown in 40 seconds.</sub></p>
+<p align="center"><sub>A real run, sped up: 8 minutes of work shown in 40 seconds.</sub></p>
 
 OpenBlips is made for people who have an idea and don't write code. There is no terminal, no settings to fill in first and nothing technical to answer. It runs on the Claude subscription you already have, through the official [Claude Code](https://claude.com/claude-code) on your computer.
 
@@ -41,7 +41,7 @@ OpenBlips is made for people who have an idea and don't write code. There is no 
 4. **Watch the work move.** Each handoff appears in the conversation with the task and a list of what must be true when it's done.
 5. **Get a tested result.** The Tester goes through that list. If something is still broken after two rounds of fixes, the Planner tells you what doesn't work instead of hiding it.
 
-![The Planner has handed the task to the Builder, and the team panel shows who is working](images/team.png)
+![The Coder has passed the cat game to the Artist, and the team panel shows who is working](images/team.png)
 
 The result comes with a list of what was checked and what the team couldn't check:
 
@@ -96,6 +96,7 @@ What it doesn't make yet: online shops, user accounts, anything that needs a ser
 ## After the first version
 
 - **Click what you want to change.** In the preview, choose **Show what to change**, click a heading or a picture and write what should be different.
+- **Write to one agent.** Each agent has their own chat under the project. Ask the Artist for other colors directly, and the Tester still checks the change.
 - **Go back.** Every finished version is kept, up to the last 15. You can return to an earlier one, and undo that too.
 - **See it as a phone.** Switch the preview between computer and phone width.
 - **Ask what's next.** The Planner suggests a few next steps for your project.
@@ -119,7 +120,7 @@ Then:
 3. On the first start the app introduces the team and checks that Claude is connected.
 4. Write what you want to build.
 
-**Updates** download on their own. When one is ready, choose **Update**. The window stays on screen, and you come back to the same project with your unsent text in place. If the team is working, the update waits.
+**Updates** download on their own, also while OpenBlips is open. When one is ready, a card appears on the left. Choose **Update**. The window stays on screen, and you come back to the same project with your unsent text in place. If the team is working, the update waits.
 
 ## What agents can touch and what leaves your computer
 

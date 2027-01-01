@@ -92,7 +92,7 @@ export const narysowane = () => api.narysowane(), otworzAplikacje = () => api.ot
 export async function zaktualizuj(skad = null) {
   if (s.akt === 'trwa' || !s.nowaWersja) return; if (pracuje()) return ustaw({ akt: 'czeka', aktSkad: null, aktPozniej: false });
   if (pole()) szkice.set(s.aktywny, { tekst: pole().value, zdjecia: s.zdjecia });
-  ustaw({ akt: 'trwa', aktNa: s.nowaWersja, aktSkad: skad });
+  ustaw({ akt: 'trwa', aktNa: s.nowaWersja, aktSkad: skad, aktPozniej: false });
   const lista = [...szkice].filter(([, d]) => d.tekst || d.zdjecia?.length).map(([id, d]) => ({ id, tekst: d.tekst, zdjecia: d.zdjecia ?? [] }));
   await new Promise(r => setTimeout(r, TEST ? 0 : 1000));     // chwila, żeby zasłona zdążyła się rozlać
   const w = await api.aktualizuj({ aktywny: s.aktywny, szkice: lista }).catch(() => 'blad');

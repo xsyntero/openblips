@@ -41,7 +41,7 @@ const KARTA = 'relative mx-2 mb-2 rounded-2xl bg-uniesione p-3.5 shadow-[inset_0
 const WYSKOK = { initial: { opacity: 0, y: 48, scale: .92 }, animate: { opacity: 1, y: 0, scale: 1 }, exit: { opacity: 0, y: 24, transition: { duration: .14 } }, transition: { type: 'spring', stiffness: 320, damping: 20 } };
 /** Miejsce kliknięcia, od którego rozlewa się zasłona. */
 export const odPrzycisku = e => { const b = e.currentTarget.getBoundingClientRect(); return [`${Math.round(b.left + b.width / 2)}px`, `${Math.round(b.top + b.height / 2)}px`]; };
-/** Karta w lewej kolumnie: jest nowa wersja, czekam na zespół albo właśnie zaktualizowano. */
+/** Lewy dolny róg: jest nowa wersja, sam przycisk po „Później”, czekam na zespół albo właśnie zaktualizowano. */
 export function KartaWersji() {
   const nowa = uzyj(s => s.nowaWersja), akt = uzyj(s => s.akt), pozniej = uzyj(s => s.aktPozniej), swieza = uzyj(s => s.zaktualizowano);
   if (nowa && !pozniej && akt !== 'gotowe') return <AnimatePresence><motion.div key={nowa} id="aktualizacja" role="status" className={KARTA} {...WYSKOK}>
@@ -49,6 +49,7 @@ export function KartaWersji() {
     {akt === 'czeka' ? <button type="button" id="nieCzekaj" className="guzik maly mt-3 w-full" onClick={nieCzekaj}>{T.anuluj}</button>
       : <div className="mt-3 flex gap-2"><button type="button" id="zaktualizuj" className="guzik glowny maly flex-1" onClick={e => zaktualizuj(odPrzycisku(e))}>{T.akt.zrob}</button><button type="button" id="pozniej" className="guzik maly" onClick={() => ustaw({ aktPozniej: true })}>{T.akt.pozniej}</button></div>}
   </motion.div></AnimatePresence>;
+  if (nowa && pozniej && !akt) return <motion.div className="m-2" {...WYSKOK}><button type="button" id="odlozona" className="guzik glowny maly w-full" onClick={e => zaktualizuj(odPrzycisku(e))}>{T.akt.zrobDo(nowa)}</button></motion.div>;     // po „Później” przycisk zostaje w rogu
   if (swieza && !akt) return <motion.div id="zaktualizowano" className={`${KARTA} flex items-center gap-2.5`} {...WYSKOK}><Check size={17} strokeWidth={2.8} className="flex-none text-dobrze" /><p className="min-w-0 flex-1 text-[13.5px]">{T.akt.masz(swieza)} <button type="button" className="lacze" onClick={() => strona('nowosci')}>{T.coNowego}</button></p><button type="button" className="kolko -mr-1.5 size-7!" aria-label={T.zamknij} onClick={() => ustaw({ zaktualizowano: null })}><X size={15} /></button></motion.div>;
   return null;
 }

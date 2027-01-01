@@ -20,7 +20,7 @@ Piszesz jedno zdanie. Agenci dopytują, planują, budują, dopracowują i testuj
 
 ![Nagranie z OpenBlips: z jednego zdania powstaje gra o kocie, który łowi ryby, a agenci podają sobie pracę](images/demo.webp)
 
-<p align="center"><sub>Prawdziwy przebieg w przyspieszeniu: 10 minut pracy w 40 sekund.</sub></p>
+<p align="center"><sub>Prawdziwy przebieg w przyspieszeniu: 8 minut pracy w 40 sekund.</sub></p>
 
 OpenBlips jest dla osób, które mają pomysł, a nie piszą kodu. Nie ma tu terminala ani technicznych pytań i niczego nie trzeba najpierw ustawiać. Aplikacja korzysta z Twojej subskrypcji Claude przez oficjalny program [Claude Code](https://claude.com/claude-code) na Twoim komputerze.
 
@@ -43,7 +43,7 @@ Aplikacja jest po polsku i po angielsku. Polski włącza się sam, gdy Windows j
 4. **Patrz, jak praca krąży.** Każde przekazanie widać w rozmowie: jest zadanie i lista warunków, które trzeba spełnić.
 5. **Odbierz sprawdzony wynik.** Tester przechodzi przez tę listę. Jeśli po dwóch rundach poprawek coś nadal nie działa, Planista mówi o tym wprost.
 
-![Planista przekazał zadanie Budowniczemu, a panel zespołu pokazuje, kto pracuje](images/team.png)
+![Programista przekazał grę o kocie Grafikowi, a panel zespołu pokazuje, kto pracuje](images/team.png)
 
 Razem z wynikiem dostajesz listę tego, co zespół sprawdził i czego sprawdzić nie mógł:
 
@@ -83,6 +83,7 @@ Na razie nie powstaną tu sklepy internetowe, konta użytkowników, aplikacje na
 ## Gdy pierwsza wersja jest gotowa
 
 - **Kliknij to, co chcesz zmienić.** W podglądzie wskaż nagłówek albo obrazek i napisz, jak ma być.
+- **Napisz do jednego agenta.** Każdy ma pod projektem osobną rozmowę. Poproś Grafika wprost o inne kolory, a Tester i tak sprawdzi zmianę.
 - **Wróć do wcześniejszej wersji.** Aplikacja trzyma do 15 ostatnich, a powrót też możesz cofnąć.
 - **Zobacz projekt jak na telefonie.** Podgląd ma szerokość komputera i telefonu.
 - **Zapytaj, co dalej.** Planista podsuwa kilka następnych kroków.
@@ -106,7 +107,7 @@ Potem:
 3. Przy pierwszym uruchomieniu aplikacja przedstawi zespół i sprawdzi połączenie z Claude.
 4. Napisz, co chcesz zrobić.
 
-**Aktualizacje** pobierają się same. Gdy nowa wersja jest gotowa, wybierz **Zaktualizuj**. Okno zostaje na ekranie, a Ty wracasz do tego samego projektu i niewysłanego tekstu. Jeśli zespół pracuje, aktualizacja poczeka.
+**Aktualizacje** pobierają się same, także wtedy, gdy OpenBlips jest otwarty. Gdy nowa wersja jest gotowa, po lewej pojawia się karta. Wybierz **Zaktualizuj**. Okno zostaje na ekranie, a Ty wracasz do tego samego projektu i niewysłanego tekstu. Jeśli zespół pracuje, aktualizacja poczeka.
 
 ## Co mogą agenci i co wychodzi z komputera
 
