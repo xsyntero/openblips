@@ -1,7 +1,7 @@
 // Limit subskrypcji i wylogowanie: node test/limit.mjs [prawdziwy claude.exe]. Limit jest udawany, wylogowanie prawdziwe: uruchom z USERPROFILE ustawionym na pusty folder.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import assert from 'node:assert/strict';
-import { Zespol } from '../src/zespol.mjs';
-const TU = import.meta.dirname, tryb = path.join(TU, '..', '_tmp-tryb.txt'), folder = fs.mkdtempSync(path.join(os.tmpdir(), 'zespol-limit-')); let ktory = path.join(TU, 'udawany-claude.mjs');
+import { Zespol } from '../src/team.mjs';
+const TU = import.meta.dirname, tryb = path.join(TU, '..', '_tmp-tryb.txt'), folder = fs.mkdtempSync(path.join(os.tmpdir(), 'zespol-limit-')); let ktory = path.join(TU, 'fake-claude.mjs');
 const nowy = () => new Zespol({ folder, claude: () => ktory, przegladarka: { narzedzia: () => [], zamknij() {} }, wyslij() {} }), typy = z => z.wpisy.map(w => w.t).join(), ustaw = t => fs.writeFileSync(tryb, t);
 ustaw('limit'); let z = nowy(); await z.napisz('strona');
 assert.equal(z.stan.faza, 'limit'); assert.equal(typy(z), 'ja,limit'); assert.equal(z.wpisy[1].kiedy, 1893456000); console.log('OK limit: własny wpis z godziną, bez surowego tekstu');

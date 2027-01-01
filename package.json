@@ -7,9 +7,9 @@
   "main": "src/start.mjs",
   "scripts": {
     "start": "electron .",
-    "instalator": "vite build && electron-builder --win --publish never",
-    "wydaj": "node narzedzia/wydaj.mjs",
-    "okno": "vite build"
+    "dist": "vite build && electron-builder --win --publish never",
+    "release": "node scripts/release.mjs",
+    "build": "vite build"
   },
   "devDependencies": {
     "@fontsource-variable/onest": "6.0.2",

@@ -1,0 +1,143 @@
+@import "tailwindcss";
+@import "@fontsource-variable/onest/wght.css";
+
+/* Zasada: okno jest neutralne, kolor należy do agentów. */
+:root{
+  color-scheme:light dark;
+  --okno:light-dark(#ffffff,#1c1b1e);
+  --bok:light-dark(#f5f4f7,#161518);
+  --uniesione:light-dark(#f7f6f9,#262529);
+  --najwyzej:light-dark(#ffffff,#2f2d33);
+  --dotyk:light-dark(rgb(30 20 50/.05),rgb(255 255 255/.055));
+  --linia:light-dark(rgb(30 20 50/.1),rgb(255 255 255/.085));
+  --linia-mocna:light-dark(rgb(30 20 50/.2),rgb(255 255 255/.17));
+  --tekst:light-dark(#1b1a1f,#f4f2f6);
+  --cichy:light-dark(#66626d,#a9a6ae);
+  --pelny:light-dark(#1d1c21,#f2f0f4);
+  --na-pelnym:light-dark(#ffffff,#1a191c);
+  --dobrze:light-dark(#1b7a50,#5fd39c);
+  --zle:light-dark(#c23b22,#ff8a6b);
+  --blask:light-dark(rgb(255 255 255/.9),rgb(255 255 255/.12));
+  --tlo:light-dark(#efedf3,#111013);
+  --cien:light-dark(rgb(40 30 70/.22),rgb(0 0 0/.6));
+  --moc:10%;--moc-karty:9%;--moc-poswiaty:12%;
+  --odstep:10px;
+}
+@media (prefers-color-scheme:dark){:root{--moc:15%}}
+@media (max-width:760px),(max-height:560px){:root{--odstep:6px}}
+/* Kolory agentów dopisuje dane.js. To jest zapas dla agenta, którego nie ma już w ustawieniach. */
+[class^="ag-"],[class*=" ag-"]{--a:#d9b38c;--at:light-dark(#7c5528,#e0c09f)}
+
+@theme inline{
+  --font-sans:"Onest Variable","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --color-tlo:var(--tlo);--color-okno:var(--okno);--color-bok:var(--bok);--color-uniesione:var(--uniesione);--color-najwyzej:var(--najwyzej);--color-dotyk:var(--dotyk);
+  --color-linia:var(--linia);--color-linia-mocna:var(--linia-mocna);--color-tekst:var(--tekst);--color-cichy:var(--cichy);--color-pelny:var(--pelny);--color-na-pelnym:var(--na-pelnym);
+  --color-dobrze:var(--dobrze);--color-zle:var(--zle);--color-a:var(--a);--color-at:var(--at);
+  /* Most do shadcn: komponenty wzięte z shadcn, Watermelon i prompt-kit (renderer/ui) szukają tych nazw, a dostają nasze kolory. */
+  --color-background:var(--okno);--color-foreground:var(--tekst);--color-card:var(--uniesione);--color-card-foreground:var(--tekst);--color-popover:var(--najwyzej);--color-popover-foreground:var(--tekst);
+  --color-primary:var(--pelny);--color-primary-foreground:var(--na-pelnym);--color-secondary:var(--dotyk);--color-secondary-foreground:var(--tekst);--color-muted:var(--dotyk);--color-muted-foreground:var(--cichy);
+  --color-accent:var(--dotyk);--color-accent-foreground:var(--tekst);--color-destructive:var(--zle);--color-destructive-foreground:var(--na-pelnym);--color-border:var(--linia);--color-input:var(--linia-mocna);--color-ring:var(--tekst);
+  --color-sidebar:var(--bok);--color-sidebar-foreground:var(--tekst);--color-sidebar-primary:var(--pelny);--color-sidebar-primary-foreground:var(--na-pelnym);--color-sidebar-accent:var(--dotyk);--color-sidebar-accent-foreground:var(--tekst);--color-sidebar-border:var(--linia);--color-sidebar-ring:var(--tekst);
+}
+@layer base{
+  html,body,#korzen{height:100%}
+  body{overflow:hidden;background:var(--tlo);color:var(--tekst);font:400 14.5px/1.55 var(--font-sans);font-feature-settings:"ss01";-webkit-font-smoothing:antialiased;user-select:none}
+  button{cursor:pointer}
+  button:disabled{cursor:default}
+  :focus-visible{outline:2px solid var(--tekst);outline-offset:2px}
+  ::selection{background:color-mix(in srgb,var(--tekst) 22%,transparent)}
+  ::-webkit-scrollbar{width:12px;height:12px}
+  ::-webkit-scrollbar-thumb{border:4px solid transparent;border-radius:99px;background:var(--linia-mocna) content-box}
+  ::-webkit-scrollbar-thumb:hover{background-color:var(--cichy)}
+}
+@utility ciagnij{-webkit-app-region:drag}
+@utility trzymaj{-webkit-app-region:no-drag}
+@utility czytaj{user-select:text;text-wrap:pretty;overflow-wrap:anywhere}
+/* Wyspa: powierzchnia nad tłem okna. Promień nadaje ten, kto jej używa. */
+@utility wyspa{background:var(--okno);box-shadow:inset 0 1px 0 var(--blask),0 0 0 1px var(--linia),0 18px 40px -24px var(--cien)}
+/* Barwa agenta pod imię: tylko na wyspie albo dymku (--okno, --uniesione). Wprost na --tlo imię traci kontrast. */
+@utility tlo-agenta{background:color-mix(in srgb,var(--a) var(--moc),transparent)}
+@utility karta-pracy{--spod:color-mix(in srgb,var(--a) var(--moc-karty),var(--uniesione));background:var(--spod);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a) 38%,transparent)}
+/* Odcinek paska sztafety. --a to kolor agenta przed nim, --b następnego (daje go okalający element). */
+.odcinek{height:3px;border-radius:3px;background:var(--linia-mocna)}
+.odcinek.pelny{background:linear-gradient(90deg,var(--a),var(--b))}
+@custom-variant niskie (@media (max-height:560px));
+
+/* Przyciski: pełny i cichy. Cienka jasna krawędź u góry daje im grubość. */
+.guzik{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:38px;padding:0 17px;border-radius:999px;font-weight:550;white-space:nowrap;background:var(--dotyk);box-shadow:inset 0 1px 0 var(--blask),inset 0 0 0 1px var(--linia);transition:background .15s,transform .15s,opacity .15s}
+.guzik:hover{background:color-mix(in srgb,var(--tekst) 11%,transparent)}
+.guzik:active{transform:scale(.97)}
+/* Na tle okna, nie na wyspie: w jasnym motywie przycisk jest biały jak wyspa, w ciemnym zwykły. */
+.guzik.wyspowy{background:light-dark(var(--okno),var(--dotyk))}
+.guzik.wyspowy:hover{background:light-dark(color-mix(in srgb,var(--tekst) 5%,var(--okno)),color-mix(in srgb,var(--tekst) 11%,transparent));box-shadow:inset 0 1px 0 var(--blask),inset 0 0 0 1px light-dark(var(--linia-mocna),var(--linia))}
+.guzik.wyspowy:active{background:light-dark(color-mix(in srgb,var(--tekst) 11%,var(--okno)),color-mix(in srgb,var(--tekst) 11%,transparent))}
+.guzik.glowny{background:var(--pelny);color:var(--na-pelnym);box-shadow:none}
+.guzik.glowny:hover{background:color-mix(in srgb,var(--pelny) 88%,var(--okno))}
+.guzik:disabled{opacity:.5;transform:none}
+.guzik.maly{height:32px;padding:0 13px;font-size:13.5px;gap:6px}
+.kolko{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:999px;color:var(--cichy);transition:background .15s,color .15s}
+.kolko:hover,.kolko[data-state=open],.kolko[aria-pressed=true]{background:var(--dotyk);color:var(--tekst)}
+.lacze{color:var(--cichy);font-weight:550;text-decoration:underline;text-decoration-color:var(--linia-mocna);text-underline-offset:4px}
+.lacze:hover{color:var(--tekst)}
+
+/* Tekst na żywo (wzór: prompt-kit, MIT) */
+.zywy{background:linear-gradient(90deg,var(--cichy) 40%,var(--tekst) 50%,var(--cichy) 60%) 100% 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:zywy 2.4s linear infinite}
+@keyframes zywy{to{background-position:0 0}}
+.kropki{display:inline-flex;gap:4px}.kropki i{width:5px;height:5px;border-radius:9px;background:var(--a);animation:kropka 1.2s infinite}
+.kropki i:nth-child(2){animation-delay:.15s}.kropki i:nth-child(3){animation-delay:.3s}
+@keyframes kropka{0%,60%,100%{opacity:.3}30%{opacity:1}}
+.wjazd{animation:wjazd .28s cubic-bezier(.2,.8,.3,1)}
+@keyframes wjazd{from{opacity:0;transform:translateY(8px)}}
+/* Blipy: antenka nadaje, gdy agent pracuje albo czeka na Ciebie */
+.blip{display:block;overflow:visible}
+.blip-cien{fill:color-mix(in oklab,var(--a) 76%,black);stroke:color-mix(in oklab,var(--a) 76%,black)}
+.blip-fala{fill:none;stroke:var(--a);stroke-width:3;opacity:0;transform-box:fill-box;transform-origin:center}
+.blip-cialo,.blip-oczy{transform-box:fill-box;transform-origin:50% 100%}.blip-oczy{transform-origin:center}
+.blip[data-mina=pisze] .blip-oczy{transform:translateY(4px)}.blip[data-mina=mysli] .blip-oczy{transform:translate(4px,-5px)}
+.blip[data-zyje] .blip-fala{animation:fala 1.8s ease-out infinite}
+.blip[data-zyje] .blip-oczy{animation:mrug 4.2s infinite}
+.blip[data-zyje][data-mina=pisze] .blip-oczy{animation:pisze 1.1s steps(1) infinite}
+.blip[data-zyje][data-mina=oglada] .blip-oczy{animation:oglada 2.6s cubic-bezier(.6,0,.3,1) infinite}
+.blip[data-zyje][data-mina=mysli] .blip-oczy{animation:mysli 3.2s ease-in-out infinite}
+.blip[data-zyje][data-mina=pyta] .blip-cialo{animation:podskok 1.8s cubic-bezier(.3,.7,.4,1) infinite}
+.blip[data-zyje][data-mina=swieto] .blip-cialo{animation:podskok .7s cubic-bezier(.3,.7,.4,1) infinite}
+.blip[data-zyje][data-mina=gotowe] :is(.blip-fala,.blip-oczy){animation:none}.blip[data-zyje][data-mina=gotowe] .blip-cialo{animation:podskok .7s cubic-bezier(.3,.7,.4,1) 2}
+@keyframes fala{0%{opacity:.9;transform:scale(1)}70%,100%{opacity:0;transform:scale(2.5)}}
+@keyframes mrug{0%,94%,100%{transform:none}97%{transform:scaleY(.1)}}
+@keyframes pisze{0%,100%{transform:translate(-4px,4px)}25%{transform:translate(0,4px)}50%{transform:translate(4px,4px)}75%{transform:translate(1px,5px)}}
+@keyframes oglada{0%,100%{transform:translateX(-7px)}45%,55%{transform:translateX(7px)}}
+@keyframes mysli{0%,100%{transform:translate(4px,-5px)}50%{transform:translate(-4px,-5px)}}
+@keyframes podskok{0%,45%,100%{transform:none}15%{transform:translateY(-9px) rotate(-3deg)}30%{transform:scaleY(.95)}}
+.okienko{animation:okienko .16s cubic-bezier(.2,.8,.3,1)}
+@keyframes okienko{from{opacity:0;scale:.97}}
+.spokoj *,.spokoj *::before,.spokoj *::after{animation:none!important;transition:none!important}
+.spokoj .zywy{color:var(--cichy);background:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.zywy{color:var(--cichy);background:none}}
+
+summary::-webkit-details-marker{display:none}
+summary{list-style:none;cursor:pointer}
+textarea#pole{field-sizing:content}
+/* Suwak rozmowy kończy się nad pływającym polem pisania, zamiast chować się pod nim. Wysokość pola zapisuje conversation.jsx. */
+#lista::-webkit-scrollbar-track{margin-bottom:var(--pole)}
+
+/* Aktualizacja: paczka idzie z rąk do rąk. Opóźnienie ujemne od zegara komputera zgrywa ruch między programami. Jeden obieg to 6 skoków po 0,8 s. */
+.akt-scena{padding-top:44px}
+.akt-scena *{animation-delay:var(--zegar)!important}
+.akt-paczka{position:absolute;top:-14px;left:23px;animation:paczka-x 4.8s infinite linear}
+.akt-paczka>span{animation:paczka-y .8s infinite linear}
+.akt-blip{transform-origin:50% 100%;animation:lapie-0 4.8s infinite linear}
+.akt-blip[data-i="1"]{animation-name:lapie-1}.akt-blip[data-i="2"]{animation-name:lapie-2}.akt-blip[data-i="3"]{animation-name:lapie-3}
+.akt-scena:not([data-gotowe]) .blip .blip-oczy{animation:none;transform:translate(6px,-5px)}
+.akt-scena:not([data-gotowe]) [data-i="3"] .blip .blip-oczy{transform:translate(-6px,-5px)}
+.akt-scena:not([data-gotowe]) [data-i="1"] .blip .blip-oczy{animation:patrzy-1 4.8s infinite linear}
+.akt-scena:not([data-gotowe]) [data-i="2"] .blip .blip-oczy{animation:patrzy-2 4.8s infinite linear}
+.akt-scena .blip .blip-fala{animation:none}
+.akt-scena[data-gotowe] .akt-paczka{display:none}.akt-scena[data-gotowe] .akt-blip{animation:none}
+@keyframes paczka-x{0%,4%{transform:none}15%,20%{transform:translateX(102px)}31%,37%{transform:translateX(204px)}48%,54%{transform:translateX(306px)}65%,70%{transform:translateX(204px)}81%,87%{transform:translateX(102px)}98%,100%{transform:none}}
+@keyframes paczka-y{0%,22%{transform:none;animation-timing-function:cubic-bezier(.2,.7,.4,1)}56%{transform:translateY(-26px) rotate(6deg);animation-timing-function:cubic-bezier(.6,0,.8,.3)}90%{transform:none}95%{transform:translateY(3px)}100%{transform:none}}
+@keyframes lapie-0{0%{transform:scaleY(.95)}3%,100%{transform:none}97%{transform:none}}
+@keyframes lapie-1{0%,14.5%,19%,81%,85.5%,100%{transform:none}16.2%,82.8%{transform:scaleY(.95)}}
+@keyframes lapie-2{0%,31%,35.5%,64.5%,69%,100%{transform:none}33%,66.4%{transform:scaleY(.95)}}
+@keyframes lapie-3{0%,47.5%,52.5%,100%{transform:none}49.8%{transform:scaleY(.95)}}
+@keyframes patrzy-1{0%,10%{transform:translate(-6px,-5px)}14%,20%{transform:translate(0,-6px)}25%,76%{transform:translate(6px,-5px)}81%,87%{transform:translate(0,-6px)}92%,100%{transform:translate(-6px,-5px)}}
+@keyframes patrzy-2{0%,26%{transform:translate(-6px,-5px)}31%,37%{transform:translate(0,-6px)}42%,60%{transform:translate(6px,-5px)}65%,70%{transform:translate(0,-6px)}76%,100%{transform:translate(-6px,-5px)}}

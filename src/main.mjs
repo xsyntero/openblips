@@ -5,20 +5,20 @@ import { promisify } from 'node:util';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Zespol, wFolderze } from './zespol.mjs';
-import { Przegladarka } from './przegladarka.mjs';
-import { Magazyn } from './magazyn.mjs';
-import { Archiwum } from './archiwum.mjs';
-import { Wersje } from './wersje.mjs';
-import { wskaz, przerwijWskazywanie } from './wskaz.mjs';
-import { zapiszZdjecia } from './zdjecia.mjs';
+import { Zespol, wFolderze } from './team.mjs';
+import { Przegladarka } from './browser.mjs';
+import { Magazyn } from './storage.mjs';
+import { Archiwum } from './archive.mjs';
+import { Wersje } from './versions.mjs';
+import { wskaz, przerwijWskazywanie } from './element-picker.mjs';
+import { zapiszZdjecia } from './photos.mjs';
 import { zapiszZip } from './zip.mjs';
-import { MODELE, ZESTAWY } from './zestawy.mjs';
-import { Agenci, TRYBY } from './agenci.mjs';
-import { MOTYWY, ROZMIARY } from './wyglad.mjs';
-import { JEZYKI } from './jezyki.mjs';
-import { pilnujAktualizacji } from './aktualizacje.mjs';
-import { Przesiadka, ustawMiejsce } from './przesiadka.mjs';
+import { MODELE, ZESTAWY } from './roles.mjs';
+import { Agenci, TRYBY } from './agents.mjs';
+import { MOTYWY, ROZMIARY } from './appearance.mjs';
+import { JEZYKI } from './i18n.mjs';
+import { pilnujAktualizacji } from './updates.mjs';
+import { Przesiadka, ustawMiejsce } from './update-handover.mjs';
 
 const TU = import.meta.dirname, UKRYTE = process.argv.includes('--ukryte');
 // Zainstalowana aplikacja: projekty w Dokumentach, rozmowy w danych aplikacji. Wersja robocza i testy: wszystko w jednym folderze.
@@ -238,7 +238,7 @@ app.whenReady().then(() => {
   okno = new BrowserWindow({
     width: 1360, height: 860, ...(poAktualizacji && naEkranie(powrot.miejsce)), minWidth: 900, minHeight: 580, show: !UKRYTE && !poAktualizacji, title: 'OpenBlips', backgroundColor: TLO_OKNA(),
     titleBarStyle: 'hidden', titleBarOverlay: BELKA(),
-    webPreferences: { preload: path.join(TU, 'okno', 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: !UKRYTE },
+    webPreferences: { preload: path.join(TU, 'window', 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: !UKRYTE },
   });
   if (poAktualizacji && naEkranie(powrot.miejsce)) ustawMiejsce(okno, powrot.miejsce);
   okno.webContents.on('did-finish-load', powieksz); if (poAktualizacji) setTimeout(pokaz, 10000); else setTimeout(() => przesiadka.sprzatnij().catch(() => {}), 20000).unref();
@@ -257,7 +257,7 @@ app.whenReady().then(() => {
   okno.on('closed', () => { okno = null; if (!zainstaluj?.teraz) return app.quit();
     zainstaluj(); setTimeout(() => { dziennik('instalator nie ruszył, otwieram aplikację z powrotem'); app.relaunch(); app.exit(0); }, 15000);     // gdy się uda, tego programu już wtedy nie ma
   });
-  okno.loadFile(path.join(TU, 'okno', 'dist', 'index.html'), UKRYTE ? { query: { spokoj: '1' } } : undefined);     // w testach bez animacji
+  okno.loadFile(path.join(TU, 'window', 'dist', 'index.html'), UKRYTE ? { query: { spokoj: '1' } } : undefined);     // w testach bez animacji
 
   pilnujAktualizacji({ log: dziennik, gotowa: n => { nowaWersja = n; okno?.webContents.send('zdarzenie', 'aktualizacja', n, null); } }).then(f => { zainstaluj = f; }).catch(e => dziennik('aktualizacje nie działają', e.message));
 

@@ -10,11 +10,11 @@ These keep their own licenses:
 
 | Files | From | License |
 |---|---|---|
-| `src/zasoby/axe.min.js` | [axe-core](https://github.com/dequelabs/axe-core), Deque Systems | MPL-2.0, `src/zasoby/axe-LICENCJA.txt` |
-| `src/zasoby/ikony.json` | [Lucide](https://github.com/lucide-icons/lucide) | ISC and MIT, `src/zasoby/ikony-LICENCJA.txt` |
-| `src/zasoby/czcionki/*.woff2` | Font authors, through [Fontsource](https://fontsource.org) | OFL-1.1, a `-LICENCJA.txt` file next to each font |
+| `src/assets/axe.min.js` | [axe-core](https://github.com/dequelabs/axe-core), Deque Systems | MPL-2.0, `src/assets/axe-LICENSE.txt` |
+| `src/assets/icons.json` | [Lucide](https://github.com/lucide-icons/lucide) | ISC and MIT, `src/assets/icons-LICENSE.txt` |
+| `src/assets/fonts/*.woff2` | Font authors, through [Fontsource](https://fontsource.org) | OFL-1.1, a `-LICENSE.txt` file next to each font |
 
-Some interface patterns in `okno/czesci/podstawy.jsx` come from [shadcn/ui](https://github.com/shadcn-ui/ui), used under the MIT License:
+Some interface patterns in `renderer/components/primitives.jsx` come from [shadcn/ui](https://github.com/shadcn-ui/ui), used under the MIT License:
 
 > Copyright (c) 2023 shadcn
 >
