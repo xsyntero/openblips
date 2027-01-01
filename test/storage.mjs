@@ -17,7 +17,7 @@ a.show({ phase: 'idle' }); a.step = null; assert.equal(newTeam().restore(structu
 const H = 3600e3, k = newTeam(); k.set('planner', 'working', ['writes']); Object.assign(k.state.agents.planner, { time: 60e3, from: Date.now() - 120e3 }); k.show({ phase: 'work' }); k.step = { role: 'planner', prompt: 'P' };
 const interrupted = change => { const d = structuredClone(k.snapshot()); d.savedAt -= H; d.state.agents.planner.from -= H; change?.(d); return newTeam().restore(d); }, about = (ms, target) => assert(Math.abs(ms - target) < 1500, `work time ${ms} ms instead of ${target} ms`);
 const r = interrupted(); about(r.state.agents.planner.time, 180e3); r.set('planner', 'working', ['writes']); about(r.workTime('planner'), 180e3);
-about(interrupted(d => { delete d.savedAt; d.changedAt = d.state.agents.planner.from + 90e3; }).state.agents.planner.time, 150e3);     // zapis z 0.7.0 nie ma `savedAt`, więc liczy się ostatni wpis
+about(interrupted(d => { delete d.savedAt; d.changedAt = d.state.agents.planner.from + 90e3; }).state.agents.planner.time, 150e3);     // a save from 0.7.0 has no `savedAt`, so the last entry counts
 about(interrupted(d => { d.savedAt = d.state.agents.planner.from - 5e3; }).state.agents.planner.time, 60e3);     // a clock set back does not subtract time
 m.save('p2', () => a.snapshot()); m.flush(); assert(m.has('p2')); assert(!fs.readdirSync(b).some(x => x.endsWith('.nowy')));
 console.log('OK storage');

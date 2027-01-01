@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { move } from './archive.mjs';
 
-const KEEP = 15, NUMBER = /^(w\d+|przed-\d+)$/;
+const KEEP = 15, NUMBER = /^(w\d+|przed-\d+)$/;     // "przed" means before: the state before going back
 export class Versions {
   /** The folder must be on the same drive as the projects, because going back is two renames. */
   constructor(folder, { attempts } = {}) { this.folder = folder; this.attempts = attempts; }

@@ -30,6 +30,8 @@ import { UpdateHandover, setBoundsExactly } from './update-handover.mjs';
 
 const HERE = import.meta.dirname, HIDDEN = process.argv.includes('--hidden');
 // Installed app: projects in Documents, conversations in the app data. Development and tests: everything in one folder.
+// Names on disk stay Polish in the whole app (rozmowy = conversations, projekty = projects, wersje = versions, umiejetnosci = skills, ustawienia = settings, modele = models, dziennik = log):
+// installed copies already have these files, so a new name would hide the user's projects.
 const separateRoot = process.argv.find(a => a.startsWith('--root='))?.slice(7), installed = app.isPackaged && !separateRoot;
 const ROOT = separateRoot ?? (installed ? app.getPath('userData') : path.dirname(HERE)), PROJECTS = installed ? path.join(app.getPath('documents'), app.getName()) : path.join(ROOT, 'projekty');
 // A separate window profile, so development and tests do not block the installed app.
@@ -39,6 +41,7 @@ const runFile = promisify(execFile);
 const KINDS = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.txt': 'text/plain; charset=utf-8' };
 const CSP = "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; form-action 'self'";
 
+// "projekt" (project) is part of every project's address, and the browser keeps game scores and other saved data by address. Renaming it would erase them.
 protocol.registerSchemesAsPrivileged([{ scheme: 'projekt', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 const folders = new Map();     // host → project folder
 function serve(s) {

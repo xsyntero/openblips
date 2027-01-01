@@ -44,7 +44,7 @@ export class UpdateHandover {
   }
   close() { this.running = false; try { this.process?.kill(); } catch {} }
   has(icon) { return fs.existsSync(path.join(this.updateWindow, icon)); }
-  /** The new version is already on the screen, so the stand-in window can disappear. */
+  /** The new version is already on the screen, so the stand-in window can disappear. It may come from an older version, which waits for a file named exactly "nowa" (new). */
   announce() { try { if (fs.existsSync(this.updateWindow)) fs.writeFileSync(path.join(this.updateWindow, 'nowa'), ''); } catch {} }
   /** Removes the temporary folder. Never during an update and never twice at the same time. */
   cleanUp() { if (this.running) return Promise.resolve(); return this.cleaning ??= this.remove().finally(() => { this.cleaning = null; }); }

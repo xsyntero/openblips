@@ -75,7 +75,7 @@ export class Team {
     Object.assign(this.state, d.state);
     for (const w of this.entries) { if (w.t === 'steps' && w.running) Object.assign(w, { running: false, now: '' }); if (['questions', 'team', 'permission'].includes(w.t) && w.answer === undefined) w.interrupted = true; }
     if (this.state.phase !== 'work') return this;
-    // Do czasu agenta wchodzi to, co przepracował do ostatniego zapisu. Czas z zamkniętą aplikacją nie jest czasem pracy. Zapisy z 0.7.0 i starsze nie mają `savedAt`.
+    // The agent's time includes what it worked until the last save. Time with the app closed is not working time. Saves from 0.7.0 and older have no `savedAt`.
     for (const a of Object.values(this.state.agents)) if (a.state === 'working' || a.state === 'asks') Object.assign(a, { state: 'stopped', now: ['stopped'], from: null, time: (a.time ?? 0) + (a.from ? Math.max(0, (d.savedAt ?? d.changedAt ?? 0) - a.from) : 0) });
     this.state.phase = this.step ? 'stop' : 'idle';
     this.entries.push({ id: `w${++this.nr}`, t: 'info', time: Date.now(), code: 'closed' });
