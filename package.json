@@ -7,7 +7,7 @@
   "main": "src/start.ts",
   "scripts": {
     "start": "electron .",
-    "dist": "npm run build && electron-builder --win --publish never",
+    "dist": "npm run types && npm run build && electron-builder --win --publish never",
     "release": "node scripts/release.ts",
     "build": "node effects/build.ts && vite build && vite build --config vite.preload.config.ts",
     "types": "tsc -b",
