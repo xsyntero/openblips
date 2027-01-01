@@ -2,7 +2,7 @@
 import { app, protocol } from 'electron'; import fs from 'node:fs'; import path from 'node:path';
 import { Browser } from '../src/browser.mjs';
 const [project, where] = process.argv.slice(-2), f = path.join(import.meta.dirname, '../projekty', project); fs.mkdirSync(where, { recursive: true }); app.setPath('userData', path.join(where, 'data'));
-protocol.registerSchemesAsPrivileged([{ scheme: 'project', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: 'projekt', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 const T = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml' };
 app.whenReady().then(async () => {
   const p = new Browser({ address: 'projekt://x/', serve: s => s.protocol.handle('projekt', z => { const c = path.join(f, new URL(z.url).pathname); return fs.existsSync(c) ? new Response(fs.readFileSync(c), { headers: { 'content-type': T[path.extname(c)] ?? '' } }) : new Response('', { status: 404 }); }) });

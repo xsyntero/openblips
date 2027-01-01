@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Team, isInside } from './team.mjs';
 import { Browser } from './browser.mjs';
+import { fileResponse } from './file-response.mjs';
 import { Storage } from './storage.mjs';
 import { isOldSettings, keepOriginal, readSettings } from './legacy-format.mjs';
 import { Archive } from './archive.mjs';
@@ -52,7 +53,7 @@ function serve(s) {
     if (!folder) return nothing(404);
     const target = path.join(folder, decodeURIComponent(u.pathname) === '/' ? 'index.html' : decodeURIComponent(u.pathname));
     if (!isInside(folder, target)) return nothing(403);
-    try { return new Response(await fs.promises.readFile(target), { headers: { 'content-type': KINDS[path.extname(target).toLowerCase()] ?? 'application/octet-stream', 'content-security-policy': CSP, 'cache-control': 'no-store' } }); } catch { return nothing(404); }
+    try { return fileResponse(await fs.promises.readFile(target), { 'content-type': KINDS[path.extname(target).toLowerCase()] ?? 'application/octet-stream', 'content-security-policy': CSP, 'cache-control': 'no-store' }, req.headers.get('range')); } catch { return nothing(404); }
   });
 }
 

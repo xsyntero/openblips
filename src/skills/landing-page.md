@@ -10,7 +10,7 @@ Before the first line of code:
 1. Collect what only this subject has: what the name means, the place, the hours, the objects, the words its customers use, the real numbers from the brief.
 2. Picture the page you would make without thinking, and put it aside. Usually it is a headline on the left with a picture on the right, three cards, numbered steps, a band with a button, a dark footer. Keep at most one of these, and only where the content asks for it.
 3. Think of three directions that are far apart, a sentence each. Take the one that could belong to nobody else, not the safest one.
-4. Name the one thing a visitor will remember tomorrow. It comes from the subject (today's bread with the hour it leaves the oven, an invoice filling itself in, a pool lane to scroll along), and it is on the first screen.
+4. Name the one thing a visitor will remember tomorrow. It comes from the subject (today's bread with the hour it leaves the oven, an invoice filling itself in, a pool lane to scroll along), and it is on the first screen. The "effect" tool has finished pictures for a first screen and a ready price list, questions, photo wheel and player: see whether one fits before you build it by hand.
 
 Order:
 - The first screen says what it is, for whom and where, with one main action. Headline, one sentence and the button are all visible at 1280 by 800 and on a phone without scrolling.

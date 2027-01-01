@@ -11,7 +11,7 @@ Give the project one character of movement, taken from its subject, and describe
 - Practical, for work: 120, 200 and 320 ms, cubic-bezier(.2, 0, 0, 1).
 - Playful: 150, 250 and 400 ms, a small overshoot such as cubic-bezier(.3, 1.4, .5, 1). Never on errors.
 
-Plan: one signature moment per page (the opening, a drawing that builds itself, a reaction to scrolling) and quiet answers everywhere else. The best one is usually drawn for this page. The "effect" tool has three ready ones: take one only when it shows something about the subject, and then it is the signature moment, not an addition to it. The same action always gives the same movement.
+Plan: one signature moment per page (the opening, a drawing that builds itself, a reaction to scrolling) and quiet answers everywhere else. Look through the "effect" tool first: it has finished pictures that fill a screen (liquid metal, water, ribbed glass, a printed poster, smoke, a globe, words that light up). When one of them shows something about this subject, it is the signature moment, and nothing else big moves. When none does, draw your own. The same action always gives the same movement.
 
 Rules:
 - Answer to a press or hover within 160 ms, whatever the character. Nobody waits for the signature moment.

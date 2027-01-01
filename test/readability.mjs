@@ -3,7 +3,7 @@ import { app, protocol } from 'electron';
 import fs from 'node:fs'; import path from 'node:path';
 import { Browser } from '../src/browser.mjs';
 const [page, where] = process.argv.slice(-2); fs.mkdirSync(where, { recursive: true });
-protocol.registerSchemesAsPrivileged([{ scheme: 'project', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: 'projekt', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 app.whenReady().then(async () => {
   const type = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2' };
   const p = new Browser({ address: 'projekt://p-proba/', serve: s => s.protocol.handle('projekt', z => { const f = path.join(page, decodeURIComponent(new URL(z.url).pathname)); return fs.existsSync(f) ? new Response(fs.readFileSync(f), { headers: { 'content-type': type[path.extname(f)] ?? 'image/svg+xml' } }) : new Response('', { status: 404 }); }) });

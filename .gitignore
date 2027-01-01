@@ -9,6 +9,7 @@
 !/images/
 !/src/
 !/renderer/
+!/effects/
 !/test/
 !/scripts/
 !/build/
@@ -20,4 +21,5 @@
 !/jsconfig.json
 !/Start.cmd
 /src/window/dist/
+/src/assets/effects/
 *.log

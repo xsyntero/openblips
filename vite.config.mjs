@@ -1,4 +1,4 @@
-// Builds the app window: renderer/ (React) → src/window/dist. Command: npm run build
+// Builds the app window: renderer/ (React) → src/window/dist. Command: npm run build, which first builds effects/ for the team's pages.
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwind from '@tailwindcss/vite';
@@ -13,6 +13,6 @@ const licenses = () => ({ name: 'licenses', generateBundle(_o, files) {
   const fonts = fs.readdirSync(path.join(import.meta.dirname, 'src/assets/fonts')).filter(f => f.endsWith('LICENSE.txt')).map(f => section(`Font ${f.replace('-LICENSE.txt', '')} (OFL-1.1)`, asset(`fonts/${f}`)));
   // Code taken into renderer/ui (shadcn, Watermelon, prompt-kit): the license of each source is in renderer/ui/licenses as <source>-LICENSE.txt.
   const ui = path.join(import.meta.dirname, 'renderer/ui/licenses'), adapted = (fs.existsSync(ui) ? fs.readdirSync(ui) : []).filter(f => f.endsWith('-LICENSE.txt')).sort().map(f => section(`Interface code adapted from ${f.replace('-LICENSE.txt', '')}`, fs.readFileSync(path.join(ui, f), 'utf8')));
-  this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: ['Libraries and assets included in OpenBlips.\n', ...entries, section('lucide-static, icons for projects (ISC)', asset('icons-LICENSE.txt')), section('axe-core, readability checks (MPL-2.0), source code: https://github.com/dequelabs/axe-core', asset('axe-LICENSE.txt')), ...fonts, ...adapted].join('\n') });
+  this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: ['Libraries and assets included in OpenBlips.\n', ...entries, section('lucide-static, icons for projects (ISC)', asset('icons-LICENSE.txt')), section('Ready-made elements that the team adds to pages', asset('effects/LICENSES.txt')), section('axe-core, readability checks (MPL-2.0), source code: https://github.com/dequelabs/axe-core', asset('axe-LICENSE.txt')), ...fonts, ...adapted].join('\n') });
 } });
 export default defineConfig({ root: 'renderer', base: './', plugins: [react(), tailwind(), licenses()], resolve: { alias: { '@': path.join(import.meta.dirname, 'renderer') } }, build: { outDir: '../src/window/dist', emptyOutDir: true, target: 'chrome140', assetsInlineLimit: 0, chunkSizeWarningLimit: 900 } });
