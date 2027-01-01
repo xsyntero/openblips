@@ -18,10 +18,6 @@ You write one sentence. The agents ask, plan, build, polish and test, and you wa
 
 </div>
 
-![A recording of OpenBlips: one sentence turns into a finished cat fishing game while the agents pass the work along](images/demo.webp)
-
-<p align="center"><sub>A real run, sped up: 16 minutes of work shown in 45 seconds.</sub></p>
-
 OpenBlips is made for people who have an idea and don't write code. There is no terminal, no settings to fill in first and nothing technical to answer. It runs on the Claude subscription you already have, through the official [Claude Code](https://claude.com/claude-code) on your computer.
 
 ## Why a team and not one chat
@@ -169,7 +165,7 @@ The app is free for noncommercial use. You pay Anthropic for your Claude plan, a
 <details>
 <summary><b>How long does it take?</b></summary>
 <br>
-The game in the recording above took 10 minutes. The website about plants took about 6 minutes of the team's work. Bigger requests and rounds of fixes take longer.
+The cat fishing game took 10 minutes. The website about plants took about 6 minutes of the team's work. Bigger requests and rounds of fixes take longer.
 </details>
 
 <details>

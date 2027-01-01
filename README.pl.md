@@ -18,10 +18,6 @@ Piszesz jedno zdanie. Agenci dopytują, planują, budują, dopracowują i testuj
 
 </div>
 
-![Nagranie z OpenBlips: z jednego zdania powstaje gra o kocie, który łowi ryby, a agenci podają sobie pracę](images/demo.webp)
-
-<p align="center"><sub>Prawdziwy przebieg w przyspieszeniu: 16 minut pracy w 45 sekund.</sub></p>
-
 OpenBlips jest dla osób, które mają pomysł, a nie piszą kodu. Nie ma tu terminala ani technicznych pytań i niczego nie trzeba najpierw ustawiać. Aplikacja korzysta z Twojej subskrypcji Claude przez oficjalny program [Claude Code](https://claude.com/claude-code) na Twoim komputerze.
 
 Aplikacja jest po polsku i po angielsku. Polski włącza się sam, gdy Windows jest po polsku, a język zmienisz w ustawieniach. Zrzuty ekranu poniżej pokazują wersję angielską.
@@ -160,7 +156,7 @@ Do użytku niekomercyjnego tak. Płacisz tylko Anthropic za swój plan Claude, t
 <details>
 <summary><b>Ile to trwa?</b></summary>
 <br>
-Gra z nagrania powstała w 10 minut. Strona o roślinach zajęła zespołowi około 6 minut pracy. Większe projekty i rundy poprawek trwają dłużej.
+Gra o kocie powstała w 10 minut. Strona o roślinach zajęła zespołowi około 6 minut pracy. Większe projekty i rundy poprawek trwają dłużej.
 </details>
 
 <details>
