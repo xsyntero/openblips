@@ -5,9 +5,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROLE, MAKS_POPRAWEK, etapyZestawu, mowa } from './zestawy.mjs';
 import { pomoce, CZCIONKI } from './pomoce.mjs';
+import { rodzina } from './modele.mjs';
 
 /** Kto zastąpi model, gdy jest przeciążony albo niedostępny. */
-const ZAPASOWE = { opus: 'sonnet', sonnet: 'haiku' };
+export const zapasowy = id => ({ fable: 'opus', opus: 'sonnet', sonnet: 'haiku' })[rodzina(id)];
 const DOBA = 24 * 60 * 60 * 1000;
 const tekst = t => ({ content: [{ type: 'text', text: t }] });
 const blad = t => ({ ...tekst(t), isError: true });
@@ -26,6 +27,16 @@ export function publiczny(adres) {
   let u; try { u = new URL(adres); } catch { return false; } const h = u.hostname.toLowerCase();
   return /^https?:$/.test(u.protocol) && h.includes('.') && !h.startsWith('[') && !/^\d+(\.\d+){3}$/.test(h) && !/\.(local|localhost|internal|lan|home|arpa)$/.test(h);
 }
+/** Polecenia, przed którymi pytamy zawsze, także przy pełnym dostępie: kasowanie, instalowanie, sieć, system i wszystko, co sięga poza folder projektu.
+    To ostrzeżenie dla człowieka, a nie mur: program napisany przez agenta działa z takimi prawami jak każdy inny program użytkownika. */
+const GROZNE = [/(^|[\s;|&({])(rm|rmdir|rd|ri|del|erase|remove-item|clear-content|format|diskpart|shutdown|restart-computer|stop-computer|reg|regedit|sc|sc\.exe|net|netsh|schtasks|taskkill|stop-process|kill|spps|icacls|takeown|attrib|setx|bcdedit|vssadmin|wsl|cmd|cmd\.exe|powershell|powershell\.exe|pwsh|iex|invoke-expression|irm|iwr|curl|curl\.exe|wget|ssh|scp|ftp|bitsadmin|certutil|mshta|rundll32|regsvr32|winget|choco|scoop|pip|pip3|npm|npx|pnpm|yarn|bun|bunx|uvx|uv|msiexec)(\.exe)?(?=[\s;|&)}]|$)/i,
+  /invoke-(webrequest|restmethod|command|wmimethod|cimmethod)|set-executionpolicy|new-service|set-service|register-scheduledtask|-verb\s+runas|hk(lm|cu|cr):|hkey_/i, /-m\s+pip\b|::\s*(delete|writeall|move|start)|\bgit\s+(push|reset|clean|config)/i, /https?:\/\/|(^|[\s"'])\\\\/i, /(^|[\s"'=\\/])\.\.([\\/\s"']|$)|(^|[\s"'])~|\$(env:|home\b|profile\b)|%\w+%/i];
+export function grozne(polecenie, folder) {
+  const t = String(polecenie); if (GROZNE.some(r => r.test(t))) return true;
+  return [...t.matchAll(/"([a-z]:[^"]*)"|'([a-z]:[^']*)'|([a-z]:[\\/][^\s"';|)]*)/gi)].some(m => !wFolderze(folder, m[1] ?? m[2] ?? m[3]));
+}
+/** Rodzaj działania, na które można się zgodzić do końca zadania. */
+const RODZAJ = { Write: 'pliki', Edit: 'pliki', WebSearch: 'siec', WebFetch: 'siec', PowerShell: 'polecenia' };
 class Przerwane extends Error {}
 /** Błąd, który okno umie opisać w języku użytkownika. */
 class Klopot extends Error { constructor(kod, arg) { super(kod); this.kod = kod; this.arg = arg; } }
@@ -33,15 +44,16 @@ class Logowanie extends Error {}
 class Limit extends Error { constructor(kiedy) { super('limit'); this.kiedy = kiedy; } }
 
 export class Zespol {
-  constructor({ folder, claude, przegladarka, wyslij, tytul = '', log = () => {}, jezykAplikacji = () => 'English', zapiszWersje = null, role = () => ROLE, naLimit = () => {}, zapasowy = () => true, umiejetnosci = null }) {
-    Object.assign(this, { folder, claude, przegladarka, wyslij, log, jezykAplikacji, zapiszWersje, role, naLimit, zapasowy, umiejetnosci });
+  constructor({ folder, claude, przegladarka, wyslij, tytul = '', log = () => {}, jezykAplikacji = () => 'English', zapiszWersje = null, role = () => ROLE, naLimit = () => {}, zapasowy = () => true, umiejetnosci = null, opcje = () => ({}) }) {
+    Object.assign(this, { folder, claude, przegladarka, wyslij, log, jezykAplikacji, zapiszWersje, role, naLimit, zapasowy, umiejetnosci, opcje });     // `opcje`: ustawienia pracy zespołu { dostep, poprawki, pytania, startSam, oMnie }
+    this.pozwolone = new Set();     // na co użytkownik zgodził się do końca zadania
     this.jezyk = null;     // język użytkownika, podaje go Planista razem z zadaniem
     this.zmieniono = Date.now(); this.mysli = null;
     this.wpisy = []; this.nr = 0; this.oczekuje = new Map(); this.sesje = {}; this.kolejka = []; this.koszt = {};
     this.zestaw = null; this.etapy = []; this.krok = null; this.ac = null;
     this.czat = null;     // rozmowa wprost z agentem, w której właśnie trwa praca; null to rozmowa zespołu
     this.praca = { kroki: 0 }; this.dotkniete = new Map(); this.zmienione = {};
-    this.stan = { faza: 'wolne', nazwa: null, tytul, sklad: ['planista'], agenci: {}, ma: null, zrobione: [], poprawka: false, podglad: null, wersje: [], obecna: null };
+    this.stan = { faza: 'wolne', nazwa: null, tytul, sklad: ['planista'], agenci: {}, ma: null, zrobione: [], poprawka: false, podglad: null, wersje: [], obecna: null, zmiany: {} };
     this.ustaw('planista', 'czeka', ['czeka']);
   }
 
@@ -75,6 +87,11 @@ export class Zespol {
     const swoje = role[rola].wskazowki ? `\n\nThe user gave you these lasting instructions. Follow them in every task, as long as they don't break the rules above:\n<instructions>\n${role[rola].wskazowki}\n</instructions>` : '';
     const reszty = cudze.length ? `\n\nThe user also gave lasting instructions to other people on the team. They are not for you to carry out, but respect their results: never remove them, undo them or call them mistakes, and never write a task or a "done when" point that rules them out.\n${cudze.join('\n')}` : '';
     return `${inne.length ? `\n\nNames the user gave to people on the team: ${inne.join(', ')}. Use these names.` : ''}${osoby}${swoje}${reszty}${swoje || reszty ? `\n\n${waga}` : ''}`;
+  }
+  /** Co użytkownik napisał o sobie w ustawieniach i jak dużo chce odpowiadać na pytania. */
+  oUzytkowniku(rola) {
+    const { oMnie, pytania } = this.opcje();
+    return `${oMnie ? `\n\nAbout the user, in their own words. Take it into account where it matters, and don't put it into the project unless asked:\n<about>\n${oMnie}\n</about>` : ''}${rola !== 'planista' ? '' : pytania === 'malo' ? '\n\nThe user wants few questions. In a new project call "zapytaj" only if the answer would change everything, with one question. Otherwise decide yourself and go straight to "zaproponuj_zespol".' : pytania === 'wcale' ? '\n\nThe user doesn\'t want questions. Never call "zapytaj": decide everything yourself and go straight to "zaproponuj_zespol".' : ''}`;
   }
   /** Skille agenta: spis w poleceniu, treść dopiero na żądanie. */
   skille(rola) { return (this.umiejetnosci && this.role()[rola]?.umiejetnosci || []).map(id => ({ id, ...this.umiejetnosci.opis(id) })).filter(x => x.opis); }
@@ -172,13 +189,15 @@ export class Zespol {
     this.wpis({ t: 'wersja', z, przed, byla: this.stan.obecna, ...(cofane && { cofniete: true }) }); this.pokaz({ faza: 'wolne', ma: null, poprawka: false, zrobione: ['planista', ...this.etapy], wersje, obecna: cofane ? cofane.byla ?? null : wersja });
   }
 
+  /** Zmiany agentów tylko w tym projekcie. Działają od następnego kroku, także w trakcie pracy. */
+  ustawZmiany(zmiany) { this.pokaz({ zmiany }); }
   /** Nazwa nadana ręcznie wygrywa z tą, którą później wymyśli Planista. */
   nazwij(nazwa) { this.pokaz({ nazwa, wlasnaNazwa: true }); }
 
   uruchom(krok) { return this.koniec = this.biegnij(krok); }
   async biegnij(krok) {
     this.zatrzymany = false; this.pokaz({ faza: 'praca' });
-    this.krok = krok;
+    this.krok = krok; if (!krok.wznowienie) this.pozwolone.clear();
     try {
       if (!fs.existsSync(this.folder)) throw new Klopot('folder');
       const role = this.role(); this.etapy = this.etapy.filter(k => role[k]);     // projekt mógł przyjść z komputera z innymi agentami
@@ -222,7 +241,7 @@ export class Zespol {
 
     if (w.werdykt) {
       this.ustaw('tester', 'skończył', w.werdykt.dziala ? ['zatwierdzil'] : ['usterki']);
-      if (!w.werdykt.dziala && krok.poprawki < MAKS_POPRAWEK) {
+      if (!w.werdykt.dziala && krok.poprawki < (this.opcje().poprawki ?? MAKS_POPRAWEK)) {
         const u = w.werdykt.uwagi, kto = przygotowuje(start) ? this.glowny() : start;
         this.pokaz({ zrobione: this.przed(kto) });
         return this.przekaz('tester', kto, { tytul: null, opis: '', gotowe_gdy: u }, { poprawki: krok.poprawki + 1, poprawka: true, start: kto, ...(b && { bezposrednio: b }) }, praca);
@@ -321,7 +340,7 @@ export class Zespol {
     const powod = () => (['authentication_failed', 'oauth_org_not_allowed'].includes(odmowa) ? new Logowanie() : odmowa === 'rate_limit' || limit !== null ? new Limit(limit ?? 0) : null);
     try {
       for await (const m of query({ prompt, options: {
-        cwd: this.folder, model: r.model, ...(this.zapasowy() && ZAPASOWE[r.model] && { fallbackModel: ZAPASOWE[r.model] }), effort: r.effort, systemPrompt: `${r.prompt}\n\n${mowa(rola, rola === 'planista' ? this.jezykAplikacji() : this.jezyk ?? this.jezykAplikacji())}${this.oUmiejetnosciach(rola)}${this.oZespole(rola)}\n\nProject folder: ${this.folder}`, resume: this.sesje[rola],
+        cwd: this.folder, model: r.model, ...(this.zapasowy() && zapasowy(r.model) && { fallbackModel: zapasowy(r.model) }), effort: r.effort, systemPrompt: `${r.prompt}\n\n${mowa(rola, rola === 'planista' ? this.jezykAplikacji() : this.jezyk ?? this.jezykAplikacji())}${this.oUzytkowniku(rola)}${this.oUmiejetnosciach(rola)}${this.oZespole(rola)}\n\nProject folder: ${this.folder}`, resume: this.sesje[rola],
         // Izolacja: żadnych ustawień, wtyczek, skilli ani połączeń z prywatnej konfiguracji użytkownika.
         settingSources: [], strictMcpConfig: true, skills: [],
         tools: r.narzedzia, mcpServers: { zespol: serwer }, permissionMode: 'default', canUseTool: (n, i) => this.zgoda(rola, n, i),
@@ -365,19 +384,27 @@ export class Zespol {
     return w;
   }
 
-  /** Swobodnie w folderze projektu, pytanie poza nim. Agenci nie mają dostępu do poleceń systemowych. */
+  /** Pyta o zgodę. `cel` to plik, adres albo polecenie, które użytkownik zobaczy w całości. */
+  async zapytajOZgode(rola, nazwa, cel, wejscie, { stale = true } = {}) {
+    const r = RODZAJ[nazwa]; if (stale && r && this.pozwolone.has(r)) return { behavior: 'allow', updatedInput: wejscie };
+    const odp = await this.pytaj({ t: 'zgoda', kto: rola, czyn: nazwa, cel: String(cel), ...(stale && r && { stale: true }) }, ['czekaZgoda']);
+    if (stale && odp === 'zadanie') this.pozwolone.add(r);
+    return odp === true || (stale && odp === 'zadanie') ? { behavior: 'allow', updatedInput: wejscie } : null;
+  }
+  /** Przy pełnym dostępie swobodnie w folderze projektu i w internecie, a o resztę pytamy. Przy „pytaj” pytamy też o każdy zapis, stronę i polecenie. Narzędzia dostaje tylko ten, kto ma je w roli. */
   async zgoda(rola, nazwa, wejscie) {
     if (nazwa.startsWith('mcp__zespol__')) return { behavior: 'allow', updatedInput: wejscie };
-    const cel = wejscie.file_path ?? wejscie.path;
+    const cel = wejscie.file_path ?? wejscie.path, pytac = this.opcje().dostep === 'pytaj', nie = message => ({ behavior: 'deny', message }), tak = { behavior: 'allow', updatedInput: wejscie }, ma = this.role()[rola].narzedzia.includes(nazwa);
+    if (nazwa === 'WebSearch' && ma) return pytac ? await this.zapytajOZgode(rola, nazwa, wejscie.query, wejscie) ?? nie('The user said no. Work with what you already have.') : tak;
+    if (nazwa === 'WebFetch' && ma) return !publiczny(wejscie.url) ? nie('Only public web pages can be opened.') : pytac ? await this.zapytajOZgode(rola, nazwa, wejscie.url, wejscie) ?? nie('The user said no. Work with what you already have.') : tak;
+    if (nazwa === 'PowerShell' && ma) { const zle = grozne(wejscie.command, this.folder); return !zle && !pytac ? tak : await this.zapytajOZgode(rola, nazwa, wejscie.command, wejscie, { stale: !zle }) ?? nie('The user said no. Find a way that stays inside the project folder and installs, downloads and deletes nothing.'); }
     if (['Read', 'Write', 'Edit', 'Glob', 'Grep'].includes(nazwa) && (!cel || wFolderze(this.folder, cel))) {
+      if (pytac && (nazwa === 'Write' || nazwa === 'Edit') && !(await this.zapytajOZgode(rola, nazwa, path.relative(this.folder, path.resolve(this.folder, cel)).replaceAll('\\', '/'), wejscie))) return nie('The user said no to this change. Ask yourself whether the task can be done without it.');
       if (cel && (nazwa === 'Write' || nazwa === 'Edit')) { const p = path.resolve(this.folder, cel), plik = path.relative(this.folder, p).replaceAll('\\', '/'); if (!this.dotkniete.has(plik)) this.dotkniete.set(plik, fs.existsSync(p) ? 'zmieniony' : 'nowy'); }
       return { behavior: 'allow', updatedInput: wejscie };
     }
-    if (nazwa === 'WebSearch' && this.role()[rola].narzedzia.includes(nazwa)) return { behavior: 'allow', updatedInput: wejscie };
-    if (nazwa === 'WebFetch' && this.role()[rola].narzedzia.includes(nazwa)) return publiczny(wejscie.url) ? { behavior: 'allow', updatedInput: wejscie } : { behavior: 'deny', message: 'Only public web pages can be opened.' };
     if (!['Write', 'Edit', 'Read', 'Glob', 'Grep'].includes(nazwa)) return { behavior: 'deny', message: 'This tool is not available in this app.' };
-    const odp = await this.pytaj({ t: 'zgoda', kto: rola, czyn: nazwa, cel: String(cel) }, ['czekaZgoda']);
-    return odp === true ? { behavior: 'allow', updatedInput: wejscie } : { behavior: 'deny', message: 'The user said no. Do it without leaving the project folder.' };
+    return await this.zapytajOZgode(rola, nazwa, cel, wejscie, { stale: false }) ?? nie('The user said no. Do it without leaving the project folder.');
   }
 
   narzedzia(rola, w, krok) {
@@ -400,7 +427,8 @@ export class Zespol {
         if (this.zestaw) return blad('The team is already chosen. Hand out the task right away.');
         const role = this.role(), etapy = etapyZestawu(typ, dodatkowi, role);
         if (!this.stan.wlasnaNazwa) this.pokaz({ nazwa: nazwa_projektu });
-        const odp = await this.pytaj({ t: 'zespol', kto: rola, typ, plan, etapy }, ['czekaStart']);
+        const sam = this.opcje().startSam ? etapy.filter(e => e.wlaczona).map(e => e.rola) : null;     // użytkownik woli nie klikać „Zaczynamy”
+        const odp = sam ? (this.wpis({ t: 'zespol', kto: rola, typ, plan, etapy, odp: sam }), sam) : await this.pytaj({ t: 'zespol', kto: rola, typ, plan, etapy }, ['czekaStart']);
         if (typeof odp === 'string') return tekst(`The user didn't click the start button but wrote: ${odp}\nTake it into account and call "zaproponuj_zespol" again.`);
         const chciane = Array.isArray(odp) ? odp : [];
         this.zestaw = typ; this.etapy = etapy.filter(e => !e.opcja || chciane.includes(e.rola)).map(e => e.rola);
@@ -467,6 +495,7 @@ function opis(nazwa, i, skill) {
     case 'Edit': return ['poprawia', plik];
     case 'Read': return ['czyta', plik];
     case 'Glob': case 'Grep': return ['przeglada'];
+    case 'PowerShell': return ['uruchamia', String(i.description || i.command || '').replace(/\s+/g, ' ').slice(0, 70)];
     case 'WebSearch': return ['szuka', String(i.query ?? '').slice(0, 60)];
     case 'WebFetch': { let h = ''; try { h = new URL(i.url).hostname.replace(/^www\./, ''); } catch {} return ['strona', h]; }
     case 'mcp__zespol__otworz': return [i.szerokosc < 600 ? 'otwieraTel' : 'otwieraKomp'];

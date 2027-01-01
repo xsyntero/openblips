@@ -7,3 +7,5 @@ export function rytm({ sprawdz, teraz = Date.now, powtarzaj = (fn, ms) => setInt
   pytaj(); powtarzaj(pytaj, CO_ILE);
   return { okazja: () => { if (teraz() >= nastepne) pytaj(); } };
 }
+/** Za ile wznowić pracę po limicie: minutę po jego odnowieniu. Claude Code podaje godzinę w sekundach. Bez godziny albo przy odległej o ponad tydzień zostaje przycisk „Wznów”. */
+export function zaIleWznowic(kiedy, teraz = Date.now()) { if (!kiedy) return null; const za = Math.max(0, (kiedy < 1e12 ? kiedy * 1000 : kiedy) - teraz) + 60000; return za > 8 * 864e5 ? null : za; }

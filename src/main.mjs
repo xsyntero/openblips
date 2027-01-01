@@ -1,5 +1,5 @@
 // Główny proces: okno, foldery projektów i połączenie interfejsu z silnikiem zespołu.
-import { app, BrowserWindow, ipcMain, protocol, screen, session, shell, nativeTheme, dialog, Notification } from 'electron';
+import { app, BrowserWindow, ipcMain, powerSaveBlocker, protocol, screen, session, shell, nativeTheme, dialog, Notification } from 'electron';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs';
@@ -13,9 +13,11 @@ import { Wersje } from './wersje.mjs';
 import { wskaz, przerwijWskazywanie } from './wskaz.mjs';
 import { zapiszZdjecia } from './zdjecia.mjs';
 import { zapiszZip } from './zip.mjs';
-import { MODELE, ZESTAWY } from './zestawy.mjs';
 import { Agenci, TRYBY } from './agenci.mjs';
 import { Umiejetnosci } from './umiejetnosci.mjs';
+import { Modele } from './modele.mjs';
+import { zbierz, przyjmij, rozmowa } from './kopia.mjs';
+import { zaIleWznowic } from './rytm.mjs';
 import { MOTYWY, ROZMIARY } from './wyglad.mjs';
 import { JEZYKI } from './jezyki.mjs';
 import { pilnujAktualizacji } from './aktualizacje.mjs';
@@ -54,8 +56,12 @@ try { const d = path.join(KORZEN, 'dziennik.log'); if (fs.statSync(d).size > 2e6
 /* ── język: wybór użytkownika albo język Windowsa ── */
 const PLIK_USTAWIEN = path.join(KORZEN, 'ustawienia.json'), zArgumentu = process.argv.find(a => a.startsWith('--jezyk='))?.slice(8);
 /** Domyślne ustawienia i to, jakie wartości wolno zapisać. */
-const TAK_NIE = v => typeof v === 'boolean', DOZWOLONE = { powiadomienia: TAK_NIE, dzwiek: TAK_NIE, animacje: TAK_NIE, zapasowy: TAK_NIE, powitane: TAK_NIE, wyglad: v => MOTYWY.includes(v), rozmiar: v => ROZMIARY.includes(v), wysylanie: v => ['enter', 'ctrl'].includes(v) };
-const DOMYSLNE = { jezyk: 'auto', wyglad: 'auto', rozmiar: 1, animacje: true, wysylanie: 'enter', powiadomienia: true, dzwiek: true, zapasowy: true, powitane: false, limit: null };
+const TAK_NIE = v => typeof v === 'boolean', DOZWOLONE = { powiadomienia: TAK_NIE, dzwiek: TAK_NIE, animacje: TAK_NIE, zapasowy: TAK_NIE, powitane: TAK_NIE, wyglad: v => MOTYWY.includes(v), rozmiar: v => ROZMIARY.includes(v), wysylanie: v => ['enter', 'ctrl'].includes(v),
+  szeroko: TAK_NIE, zegar: v => ['auto', '12', '24'].includes(v), oMnie: v => typeof v === 'string' && v.length <= 2000, dostep: v => ['pelny', 'pytaj'].includes(v), internet: TAK_NIE, pytania: v => ['zwykle', 'malo', 'wcale'].includes(v), poprawki: v => [0, 1, 2, 4].includes(v), startSam: TAK_NIE, nieUsypiaj: TAK_NIE, wznowSam: TAK_NIE, autostart: TAK_NIE };
+const DOMYSLNE = { jezyk: 'auto', wyglad: 'auto', rozmiar: 1, animacje: true, wysylanie: 'enter', powiadomienia: true, dzwiek: true, zapasowy: true, powitane: false, limit: null,
+  szeroko: false, zegar: 'auto', oMnie: '', dostep: 'pelny', internet: true, pytania: 'zwykle', poprawki: 2, startSam: false, nieUsypiaj: true, wznowSam: false, autostart: false };
+/** Co trafia do kopii ustawień. Start z Windowsem i to, co dotyczy tylko tego komputera, zostaje. */
+const DO_KOPII = [...Object.keys(DOZWOLONE).filter(k => !['autostart', 'powitane'].includes(k)), 'jezyk'];
 let ustawienia = { ...DOMYSLNE }; try { ustawienia = { ...ustawienia, ...JSON.parse(fs.readFileSync(PLIK_USTAWIEN, 'utf8')) }; } catch {}
 for (const [k, ok] of Object.entries(DOZWOLONE)) if (!ok(ustawienia[k])) ustawienia[k] = DOMYSLNE[k];
 if (zArgumentu) ustawienia.jezyk = zArgumentu;
@@ -65,7 +71,9 @@ const oJezyku = () => ({ wybor: JEZYKI[ustawienia.jezyk] ? ustawienia.jezyk : 'a
 function zapiszUstawienia() {
   try { fs.writeFileSync(`${PLIK_USTAWIEN}.nowy`, JSON.stringify(ustawienia)); fs.renameSync(`${PLIK_USTAWIEN}.nowy`, PLIK_USTAWIEN); } catch (e) { dziennik('nie zapisano ustawień', e.message); }
 }
-const umiejetnosci = new Umiejetnosci(path.join(KORZEN, 'umiejetnosci'), dziennik), agenci = new Agenci(ustawienia, zapiszUstawienia, { skille: () => umiejetnosci.znane() });
+const umiejetnosci = new Umiejetnosci(path.join(KORZEN, 'umiejetnosci'), dziennik), modele = new Modele(path.join(KORZEN, 'modele.json'), { log: dziennik, folder: KORZEN }), agenci = new Agenci(ustawienia, zapiszUstawienia, { skille: () => umiejetnosci.znane(), modele: () => modele.znane() });
+/** Pyta Claude Code o modele konta. Gdy lista jest nowa, okno od razu ją dostaje. */
+async function odswiezModele() { if (await modele.odswiez(claude) && okno && !okno.isDestroyed()) okno.webContents.send('zdarzenie', 'modele', modele.lista(), null); }
 const przesiadka = new Przesiadka({ korzen: KORZEN, most: osobno ? path.join(KORZEN, 'most') : path.join(app.getPath('temp'), `${app.getName()}-update`), log: dziennik });
 /** Skąd wracamy po aktualizacji. `--updated` dopisuje instalator, także gdy poprzednia wersja nie umiała jeszcze niczego zapamiętać. */
 const powrot = przesiadka.odbierz(app.getVersion()) ?? (process.argv.includes('--updated') ? { z: null, swieze: true, udana: true } : null), poAktualizacji = !!powrot?.swieze;
@@ -78,7 +86,9 @@ function ustaw(klucz, v) {
   if (!Object.hasOwn(DOZWOLONE, klucz) || !DOZWOLONE[klucz](v)) return ustawienia[klucz];
   ustawienia[klucz] = v; zapiszUstawienia();
   if (klucz === 'wyglad') nativeTheme.themeSource = { jasny: 'light', ciemny: 'dark' }[v] ?? 'system';
-  if (klucz === 'rozmiar') powieksz(); return v;
+  if (klucz === 'rozmiar') powieksz(); if (klucz === 'autostart' && zainstalowana) app.setLoginItemSettings({ openAtLogin: v });
+  if (klucz === 'nieUsypiaj') czuwaj(); if (klucz === 'wznowSam') for (const id of projekty.keys()) planujWznowienie(id);
+  if (klucz === 'internet') rozeslijAgentow(); return v;
 }
 const powieksz = () => { if (!okno || okno.isDestroyed()) return; okno.webContents.setZoomFactor(ustawienia.rozmiar); okno.setTitleBarOverlay(BELKA()); };
 /** Ile limitu zużyto. Claude Code podaje to przy każdej pracy, więc liczba jest z ostatniej tury. */
@@ -127,21 +137,38 @@ function powiadom(id) {
   n.on('click', () => { powiadomienia.delete(n); if (!okno || okno.isDestroyed()) return; if (okno.isMinimized()) okno.restore(); okno.show(); okno.focus(); okno.webContents.send('zdarzenie', 'pokaz', null, id); }); n.on('close', () => powiadomienia.delete(n));
   n.on('show', () => dziennik('powiadomienie pokazane', id)); n.on('failed', (_e, b) => { powiadomienia.delete(n); dziennik('powiadomienie nie wyszło', id, b); }); n.show();
 }
+/** Komputer nie zasypia, dopóki któryś zespół pracuje. Ekran może zgasnąć. */
+let czuwa = null;
+function czuwaj() {
+  const trzeba = ustawienia.nieUsypiaj && !zamykanie && [...projekty.values()].some(p => p.zespol.stan.faza === 'praca');
+  if (trzeba && czuwa === null) czuwa = powerSaveBlocker.start('prevent-app-suspension'); else if (!trzeba && czuwa !== null) { powerSaveBlocker.stop(czuwa); czuwa = null; }
+}
+/** Po limicie zespół może wrócić do pracy sam, o ile użytkownik to włączył i w tym czasie niczego nie zmienił. */
+const wznowienia = new Map();
+function planujWznowienie(id) {
+  clearTimeout(wznowienia.get(id)); wznowienia.delete(id); const { zespol } = projekty.get(id) ?? {}; if (!ustawienia.wznowSam || zespol?.stan.faza !== 'limit') return;
+  const za = zaIleWznowic(zespol.wpisy.findLast(w => w.t === 'limit')?.kiedy); if (za === null) return; dziennik('wznowię sam', id, `za ${Math.round(za / 60000)} min`);
+  const t = setTimeout(() => { wznowienia.delete(id); if (ustawienia.wznowSam && projekty.get(id)?.zespol.stan.faza === 'limit') projekty.get(id).zespol.wznow(); }, za); t.unref(); wznowienia.set(id, t);
+}
+/** Agenci projektu po zmianach zrobionych tylko w nim. */
+const agenciProjektu = id => agenci.dlaOkna(projekty.get(id)?.zespol.stan.zmiany ?? {});
+/** Po zmianie, która dotyczy wszystkich, okno musi na nowo poznać agentów. */
+function rozeslijAgentow() { if (okno && !okno.isDestroyed()) okno.webContents.send('zdarzenie', 'agenci', agenci.dlaOkna(), null); }
 const powiadomienia = new Set();     // bez tego system sprząta powiadomienie, zanim ktoś w nie kliknie
 function dodajProjekt(id, tytul, dane) {
   const folder = path.join(PROJEKTY, id), host = `p-${id}`, adres = `projekt://${host}/`; foldery.set(host, folder);
   const przegladarka = new Przegladarka({ adres, obsluz });
-  let byl = null;
+  let byl = null, zmianyByly = JSON.stringify(dane?.stan?.zmiany ?? {});
   const wyslij = (typ, d) => {
     if (zamykanie || !projekty.has(id)) return;
     if (okno && !okno.isDestroyed()) { okno.webContents.send('zdarzenie', typ, d, id); if (typ === 'stan') okno.webContents.send('zdarzenie', 'projekt', wiersz(id), id); }
     if (typ !== 'mysli') magazyn.zapisz(id, () => zespol.zapis());
     if (typ !== 'stan') return;
-    if (d.faza !== 'praca') przegladarka.zamknij();
-    const { pyta, faza } = wiersz(id), warto = (pyta && !byl?.pyta) || (byl?.faza === 'praca' && !['praca', 'stop'].includes(faza)); byl = { pyta, faza }; if (warto) powiadom(id);
+    if (d.faza !== 'praca') przegladarka.zamknij(); czuwaj(); const zm = JSON.stringify(d.zmiany ?? {}); if (zm !== zmianyByly) { zmianyByly = zm; okno?.webContents.send('zdarzenie', 'agenciProjektu', agenci.dlaOkna(d.zmiany), id); }
+    const { pyta, faza } = wiersz(id), warto = (pyta && !byl?.pyta) || (byl?.faza === 'praca' && !['praca', 'stop'].includes(faza)); if (faza !== byl?.faza) planujWznowienie(id); byl = { pyta, faza }; if (warto) powiadom(id);
   };
-  const zespol = new Zespol({ folder, claude: () => claude, przegladarka, wyslij, tytul, jezykAplikacji: () => T().dlaAgentow, role: () => agenci.role(), umiejetnosci, zapasowy: () => ustawienia.zapasowy, naLimit: zapamietajLimit, zapiszWersje: async nr => { await wersje.zapisz(id, nr, folder); return wersje.lista(id); }, log: (...t) => dziennik(`[${id}]`, ...t) });
-  if (dane) zespol.odtworz(dane);
+  const zespol = new Zespol({ folder, claude: () => claude, przegladarka, wyslij, tytul, jezykAplikacji: () => T().dlaAgentow, role: () => agenci.role(zespol.stan.zmiany), umiejetnosci, opcje: () => ustawienia, zapasowy: () => ustawienia.zapasowy, naLimit: zapamietajLimit, zapiszWersje: async nr => { await wersje.zapisz(id, nr, folder); return wersje.lista(id); }, log: (...t) => dziennik(`[${id}]`, ...t) });
+  if (dane) { zespol.odtworz(dane); zespol.stan.zmiany = agenci.oczyscProjekt(zespol.stan.zmiany); }
   zespol.stan.wersje = wersje.lista(id);
   projekty.set(id, { zespol, przegladarka, adres });
 }
@@ -194,11 +221,11 @@ async function zapiszStary(id) {
   const { stan, wpisy, folder } = projekty.get(id).zespol, ost = wpisy.findLast(w => w.t === 'final'); if (!ost || stan.faza !== 'wolne' || wersje.jest(id)) return;
   try { await wersje.zapisz(id, ost.id, folder); stan.wersje = wersje.lista(id); stan.obecna = ost.id; } catch (e) { dziennik('nie zapisano wersji', id, e.message); }
 }
-function nowyProjekt(prosba) {
+function nowyProjekt(prosba, zmiany) {
   const slowo = prosba.toLowerCase().replaceAll('ł', 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').split('-').filter(x => x.length > 2).slice(0, 4).join('-').slice(0, 60) || 'project';
   const id = wolneId(slowo);
   fs.mkdirSync(path.join(PROJEKTY, id), { recursive: true });
-  dodajProjekt(id, prosba.replace(/\s+/g, ' ').slice(0, 60)); dziennik('nowy projekt', id);
+  dodajProjekt(id, prosba.replace(/\s+/g, ' ').slice(0, 60)); projekty.get(id).zespol.stan.zmiany = agenci.oczyscProjekt(zmiany); dziennik('nowy projekt', id);
   return id;
 }
 
@@ -221,7 +248,7 @@ async function aktualizuj(d) {
   const maks = okno.isMaximized(), pelny = okno.isFullScreen(), miejsce = okno.getNormalBounds(), szkice = Array.isArray(d?.szkice) ? d.szkice : [], aktywny = d?.aktywny ?? null;
   try {
     przesiadka.zapamietaj({ z: app.getVersion(), na: nowaWersja, miejsce, maks, pelny, aktywny, szkice });
-    const zastepcze = !UKRYTE && await przesiadka.otworz({ miejsce, maks, pelny, rozmiar: ustawienia.rozmiar, motyw: nativeTheme.themeSource, tlo: EKRAN(), belka: BELKA(), dziennik: path.join(KORZEN, 'dziennik.log'), dlaOkna: { na: nowaWersja, jezyk: oJezyku(), modele: MODELE, agenci: agenci.dlaOkna(), ustawienia: { animacje: ustawienia.animacje } } });
+    const zastepcze = !UKRYTE && await przesiadka.otworz({ miejsce, maks, pelny, rozmiar: ustawienia.rozmiar, motyw: nativeTheme.themeSource, tlo: EKRAN(), belka: BELKA(), dziennik: path.join(KORZEN, 'dziennik.log'), dlaOkna: { na: nowaWersja, jezyk: oJezyku(), modele: modele.lista(), agenci: agenci.dlaOkna(), ustawienia: { animacje: ustawienia.animacje } } });
     if (pracujace().length || !okno || okno.isDestroyed()) { if (zastepcze) przesiadka.zamknij(); przesiadka.zapomnij(); return 'praca'; }
     zainstaluj.teraz = true; okno.close(); if (okno && !zamykanie) { zainstaluj.teraz = false; przesiadka.zamknij(); przesiadka.zapomnij(); return 'praca'; }
     return 'trwa';
@@ -234,6 +261,7 @@ app.on('second-instance', () => { if (okno?.isMinimized()) okno.restore(); okno?
 
 app.whenReady().then(() => {
   for (const d of magazyn.wczytaj()) try { dodajProjekt(d.id, '', d); } catch (e) { projekty.delete(d.id); dziennik('nie odtworzono', d.id, e.message); }
+  for (const id of projekty.keys()) planujWznowienie(id);
   obsluz(session.defaultSession);
   session.defaultSession.setPermissionRequestHandler((_w, _p, ok) => ok(false));
   okno = new BrowserWindow({
@@ -251,7 +279,7 @@ app.whenReady().then(() => {
     if (pracuja.length && !UKRYTE && dialog.showMessageBoxSync(okno, { type: 'question', title: 'OpenBlips', message: pracuja.length === 1 ? T().jeszczePracuje(pracuja[0].nazwa) : T().jeszczePracuja(pracuja.length), detail: T().poZamknieciu, buttons: [T().zamknijO, T().zostaje], defaultId: 1, cancelId: 1, noLink: true })) return e.preventDefault();
     // Zapis musi pokazywać pracę w toku, dopiero potem zatrzymujemy agentów.
     for (const p of pracuja) magazyn.zapisz(p.id, () => projekty.get(p.id).zespol.zapis());
-    magazyn.wszystko(); zamykanie = true;
+    magazyn.wszystko(); zamykanie = true; czuwaj();
     for (const { zespol, przegladarka } of projekty.values()) { zespol.stop(); przegladarka.zamknij(); }
   });
   nativeTheme.on('updated', () => { if (okno && !okno.isDestroyed()) { okno.setTitleBarOverlay(BELKA()); okno.setBackgroundColor(TLO_OKNA()); } });
@@ -262,15 +290,17 @@ app.whenReady().then(() => {
 
   pilnujAktualizacji({ log: dziennik, gotowa: n => { nowaWersja = n; okno?.webContents.send('zdarzenie', 'aktualizacja', n, null); } }).then(f => { zainstaluj = f; }).catch(e => dziennik('aktualizacje nie działają', e.message));
 
-  const dlaOkna = () => Object.fromEntries(['wyglad', 'rozmiar', 'animacje', 'wysylanie', 'powiadomienia', 'dzwiek', 'zapasowy', 'powitane', 'tryb', 'limit'].map(k => [k, ustawienia[k]]));
+  const dlaOkna = () => Object.fromEntries(['wyglad', 'rozmiar', 'animacje', 'wysylanie', 'powiadomienia', 'dzwiek', 'zapasowy', 'powitane', 'tryb', 'limit', 'modelZespolu', 'szeroko', 'zegar', 'oMnie', 'dostep', 'internet', 'pytania', 'poprawki', 'startSam', 'nieUsypiaj', 'wznowSam', 'autostart'].map(k => [k, ustawienia[k]]));
   const z = id => (wTrakcieUsuwania.has(String(id)) ? null : projekty.get(String(id))), tresc = t => String(t).trim().slice(0, 4000);
   const obsluga = {
-    start: async () => ({ claude: await sprawdzClaude(), modele: MODELE, zestawy: Object.fromEntries(Object.entries(ZESTAWY).map(([k, x]) => [k, x.etapy.map(e => e.rola)])), agenci: agenci.dlaOkna(), skille: umiejetnosci.lista(), jezyk: oJezyku(), ustawienia: dlaOkna(), wersja: app.getVersion(), projekty: [...projekty.keys()].map(wiersz), nowaWersja, folder: PROJEKTY, powrot: oddajPowrot() && { z: powrot.z, swieze: powrot.swieze, udana: powrot.udana, aktywny: powrot.aktywny ?? null, szkice: powrot.szkice ?? [] } }),
+    start: async () => { const c = await sprawdzClaude(); if (c.ok) odswiezModele(); return { claude: c, modele: modele.lista(), agenci: agenci.dlaOkna(), skille: umiejetnosci.lista(), jezyk: oJezyku(), ustawienia: dlaOkna(), wersja: app.getVersion(), projekty: [...projekty.keys()].map(wiersz), nowaWersja, folder: PROJEKTY, powrot: oddajPowrot() && { z: powrot.z, swieze: powrot.swieze, udana: powrot.udana, aktywny: powrot.aktywny ?? null, szkice: powrot.szkice ?? [] } }; },
     narysowane: pokaz,
-    claude: sprawdzClaude, zainstalujClaude,
+    claude: async () => { const c = await sprawdzClaude(); if (c.ok && !modele.znane()) odswiezModele(); return c; }, zainstalujClaude,
     ustaw: (k, v) => ustaw(String(k), v),
     // Każda zmiana zespołu zwraca całą listę agentów, więc okno nigdy nie zgaduje, co się zapisało.
-    tryb: t => { if (Object.hasOwn(TRYBY, t)) agenci.tryb(t); return { tryb: ustawienia.tryb, agenci: agenci.dlaOkna() }; },
+    tryb: t => { if (Object.hasOwn(TRYBY, t)) agenci.tryb(t); return { tryb: ustawienia.tryb, modelZespolu: ustawienia.modelZespolu, agenci: agenci.dlaOkna() }; },
+    modelZespolu: m => { agenci.model(m === null ? null : String(m)); return { modelZespolu: ustawienia.modelZespolu, agenci: agenci.dlaOkna() }; },
+    instrukcja: (k, id) => agenci.instrukcja(String(k), z(id)?.zespol.stan.zmiany),
     zmienAgenta: (k, z) => { agenci.zmien(String(k), z); return agenci.dlaOkna(); },
     dodajAgenta: d => { const k = agenci.dodaj(d); return { k, agenci: agenci.dlaOkna() }; },
     usunAgenta: k => { agenci.usun(String(k)); return agenci.dlaOkna(); },
@@ -284,12 +314,32 @@ app.whenReady().then(() => {
     },
     usunSkill: id => { umiejetnosci.usun(String(id)); return { skille: umiejetnosci.lista(), agenci: agenci.dlaOkna() }; },
     trescSkilla: id => umiejetnosci.tekst(String(id)),
+    /** Agenci z poprawkami jednego projektu. Dla projektu, którego jeszcze nie ma, okno podaje same poprawki. */
+    agenciProjektu: (id, zmiany) => (z(id) ? agenciProjektu(String(id)) : agenci.dlaOkna(agenci.oczyscProjekt(zmiany))),
+    /** Zmienia agenta („*”: cały zespół) tylko w tym projekcie. Null w polu albo w całej zmianie wraca do ustawień. */
+    zmienWProjekcie: (id, k, zmiana) => {
+      const p = z(id); if (!p) return null; const stare = p.zespol.stan.zmiany ?? {}, n = { ...stare }; k = String(k);
+      if (zmiana === null) delete n[k]; else n[k] = Object.fromEntries(Object.entries({ ...n[k], ...zmiana }).filter(([, v]) => v !== null));
+      p.zespol.ustawZmiany(agenci.oczyscProjekt(n)); return agenciProjektu(String(id));
+    },
+    zapiszKopie: async () => {
+      const { canceled, filePath } = await dialog.showSaveDialog(okno, { defaultPath: path.join(app.getPath('documents'), `OpenBlips ${new Date().toLocaleDateString('sv-SE')}.json`), filters: [{ name: 'OpenBlips', extensions: ['json'] }] }); if (canceled || !filePath) return null;
+      try { fs.writeFileSync(filePath, JSON.stringify(zbierz(ustawienia, umiejetnosci, DO_KOPII, app.getVersion()), null, 1)); return true; } catch (e) { dziennik('nie zapisano kopii ustawień', e.message); return false; }
+    },
+    wczytajKopie: async () => {
+      const { canceled, filePaths } = await dialog.showOpenDialog(okno, { properties: ['openFile'], filters: [{ name: 'OpenBlips', extensions: ['json'] }] }); if (canceled || !filePaths[0]) return null;
+      try { if (fs.statSync(filePaths[0]).size > 3e8) return false; const w = przyjmij(JSON.parse(fs.readFileSync(filePaths[0], 'utf8')), agenci, umiejetnosci); if (!w.ok) return false; for (const k of DO_KOPII) if (k === 'jezyk') zmienJezyk(w.ustawienia.jezyk); else if (Object.hasOwn(w.ustawienia, k)) ustaw(k, w.ustawienia[k]); return true; } catch (e) { dziennik('nie wczytano kopii ustawień', e.message); return false; }
+    },
+    zapiszRozmowe: async id => {
+      const p = z(id); if (!p) return null; const nazwa = wiersz(String(id)).nazwa, role = agenci.role(p.zespol.stan.zmiany), { canceled, filePath } = await dialog.showSaveDialog(okno, { defaultPath: path.join(app.getPath('documents'), `${nazwa.replace(/[<>:"/\\|?*\x00-\x1f]+/g, ' ').trim() || id}.md`), filters: [{ name: 'Markdown', extensions: ['md'] }] }); if (canceled || !filePath) return null;
+      try { fs.writeFileSync(filePath, rozmowa({ nazwa, wpisy: p.zespol.wpisy }, k => role[k]?.wlasnaNazwa ?? T().role[k]?.nazwa ?? T().dawnyAgent, T(), oJezyku().lokal)); shell.showItemInFolder(filePath); return true; } catch (e) { dziennik('nie zapisano rozmowy', e.message); return false; }
+    },
     sklad: (id, lista) => z(id)?.zespol.zmienSklad(Array.isArray(lista) ? lista.map(String) : []) ?? false,
     sprawdzAktualizacje: async () => (nowaWersja ? 'gotowa' : zainstaluj ? zainstaluj.sprawdz() : 'wylaczone'),
     folderProjektow: () => shell.openPath(PROJEKTY),
     strona: n => { const u = { claude: 'https://claude.com/claude-code', github: 'https://github.com/xsyntero/openblips', nowosci: 'https://github.com/xsyntero/openblips/releases', plany: 'https://claude.com/pricing' }[n]; if (u) shell.openExternal(u); },
-    utworz: t => nowyProjekt(tresc(t) || T().nowyProjekt),
-    otworz: id => { const p = z(id); return p ? { stan: p.zespol.stan, wpisy: p.zespol.wpisy, mysli: p.zespol.mysli } : null; },
+    utworz: (t, zmiany) => nowyProjekt(tresc(t) || T().nowyProjekt, zmiany),
+    otworz: id => { const p = z(id); return p ? { stan: p.zespol.stan, wpisy: p.zespol.wpisy, mysli: p.zespol.mysli, agenci: agenciProjektu(String(id)) } : null; },
     napisz: async (id, t, d) => {
       if (z(id)) await zapiszStary(String(id)); const p = z(id); if (!p) return; const zdjecia = zapiszZdjecia(p.zespol.folder, d?.zdjecia), cel = typeof d?.cel?.opis === 'string' ? { nazwa: String(d.cel.nazwa).slice(0, 40), opis: d.cel.opis.slice(0, 500) } : null;
       if (tresc(t) || zdjecia.length) p.zespol.napisz(tresc(t), { zdjecia, cel, czat: typeof d?.czat === 'string' ? d.czat.slice(0, 40) : null });

@@ -66,6 +66,17 @@ export class Umiejetnosci {
       this.log('nie dodano skilla', e.message); if (cel) try { this.schowaj(path.basename(cel)); } catch {} return { powod: 'blad' };
     }
   }
+  /** Własne skille do kopii ustawień, z treścią plików. */
+  spakuj() { return [...this.moje.keys()].map(id => { const gdzie = path.join(this.folder, id); return { id, pliki: Object.fromEntries([...spis(gdzie), '.info.json'].filter(p => fs.existsSync(path.join(gdzie, p))).map(p => [p, fs.readFileSync(path.join(gdzie, p)).toString('base64')])) }; }); }
+  /** Dokłada skille z kopii. Te, które już są, zostają bez zmian. */
+  rozpakuj(lista) {
+    for (const s of lista.slice(0, MAKS_MOICH)) try {
+      const wpisy = Object.entries(s?.pliki ?? {}), gdzie = path.join(this.folder, String(s?.id)); if (!/^m-[a-z0-9]{4,12}$/.test(s?.id) || fs.existsSync(gdzie) || this.moje.size >= MAKS_MOICH) continue;
+      if (!wpisy.some(([p]) => GLOWNY.test(p)) || wpisy.length > MAKS_PLIKOW + 1 || wpisy.some(([p, t]) => typeof t !== 'string' || /(^|[\\/])\.\.([\\/]|$)|^[\\/]|[:\x00-\x1f]/.test(p)) || wpisy.reduce((n, [, t]) => n + t.length, 0) > MAKS_ROZMIAR * 1.4) continue;
+      for (const [p, t] of wpisy) { const d = path.join(gdzie, p); fs.mkdirSync(path.dirname(d), { recursive: true }); fs.writeFileSync(d, Buffer.from(t, 'base64')); }
+    } catch (e) { this.log('nie wczytano skilla z kopii', e.message); }
+    this.wczytaj();
+  }
   schowaj(id) { const a = path.join(this.folder, '_archive'); fs.mkdirSync(a, { recursive: true }); fs.renameSync(path.join(this.folder, id), path.join(a, `${id}-${Date.now()}`)); }
   /** Zabiera skill z listy. Pliki zostają w archiwum. */
   usun(id) { if (!this.moje.has(id)) return false; try { this.schowaj(id); } catch (e) { this.log('nie usunięto skilla', e.message); return false; } this.moje.delete(id); return true; }

@@ -31,9 +31,6 @@ const GAME = `How you make a good small game:
 const HANDOVER = `When you finish, call the "oddaj" tool with a short description for the next person. After that, stop and write nothing more. Don't write comments while you work either.`;
 const FINISHED = `You get a working project. Read its files first. If your job is about something people see or hear, open the project in the browser and look at it before and after. Change only what your job needs and don't break anything else. If there is nothing for you to do, change nothing and say so when you hand in the work.`;
 
-/** Nazwy modeli dla użytkownika. */
-export const MODELE = { opus: 'Claude Opus', sonnet: 'Claude Sonnet', haiku: 'Claude Haiku' };
-
 /** W jakim języku agent mówi. Planista słucha użytkownika, reszta dostaje język razem z zadaniem. */
 export const mowa = (rola, jezyk) => (rola === 'planista'
   ? `Language: always write in the language the user writes in. If you can't tell which one it is, write in ${jezyk}. This covers questions, answers to pick, plans and tasks.`

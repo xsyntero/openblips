@@ -27,7 +27,7 @@ let zapisy = 0; const u = {}, a = new Agenci(u, () => zapisy++);
 assert.deepEqual(Object.fromEntries(Object.entries(a.role()).map(([k, r]) => [k, [r.nazwa, r.model, r.effort, r.prompt]])), Object.fromEntries(Object.entries(ROLE).map(([k, r]) => [k, [r.nazwa, r.model, r.effort, r.prompt]])));     // bez zmian wszystko jest jak w zestawach
 a.zmien('budowniczy', { nazwa: '  Zosia\n ', model: 'sonnet', kolor: 'fiolet', wskazowki: 'Dodaj podpis.' }); assert.deepEqual(u.agenci.budowniczy, { nazwa: 'Zosia', model: 'sonnet', kolor: 'fiolet', wskazowki: 'Dodaj podpis.' });
 a.zmien('budowniczy', { model: 'opus', kolor: 'koral' }); assert.deepEqual(u.agenci.budowniczy, { nazwa: 'Zosia', wskazowki: 'Dodaj podpis.' });     // powrót do zalecanego nie zostaje w pliku
-a.zmien('budowniczy', { model: 'gpt', kolor: '"};x{', glowa: 5, wysilek: 'max', prompt: 'x', opis: 'x', usuniety: true }); assert.deepEqual(u.agenci.budowniczy, { nazwa: 'Zosia', wskazowki: 'Dodaj podpis.' });
+a.zmien('budowniczy', { model: 'gpt', kolor: '"};x{', glowa: 5, wysilek: 'ultra', prompt: 'x', opis: 'x', usuniety: true }); assert.deepEqual(u.agenci.budowniczy, { nazwa: 'Zosia', wskazowki: 'Dodaj podpis.' });
 assert.equal(a.dlaOkna().budowniczy.zmieniony, true); assert.equal(a.dlaOkna().tester.zmieniony, false); assert(!JSON.stringify(a.dlaOkna()).includes('Technical rules'));
 a.przywroc('budowniczy'); assert.equal(u.agenci.budowniczy, undefined);
 assert.equal(a.dodaj({ nazwa: 'X' }), null); assert.equal(a.dodaj({ opis: 'x' }), null);

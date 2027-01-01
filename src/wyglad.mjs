@@ -10,6 +10,6 @@ export const WYGLAD_ROLI = {
   planista: { kolor: 'bursztyn', glowa: 'miekka' }, budowniczy: { kolor: 'koral', glowa: 'skrzynka' }, programista: { kolor: 'zielen', glowa: 'kula' }, grafik: { kolor: 'roz', glowa: 'balon' }, tester: { kolor: 'blekit', glowa: 'krysztal' },
   badacz: { kolor: 'wisnia', glowa: 'krysztal' }, analityk: { kolor: 'piasek', glowa: 'skrzynka' }, dzwiekowiec: { kolor: 'turkus', glowa: 'domek' }, redaktor: { kolor: 'fiolet', glowa: 'kapsula' }, tlumacz: { kolor: 'limonka', glowa: 'wiadro' },
 };
-export const WYSILKI = ['low', 'medium', 'high'];
+export const WYSILKI = ['low', 'medium', 'high', 'xhigh', 'max'];
 export const ROZMIARY = [1, 1.15, 1.3];
 export const MOTYWY = ['auto', 'jasny', 'ciemny'];
