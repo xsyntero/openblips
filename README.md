@@ -38,7 +38,7 @@ OpenBlips is made for people who have an idea and don't write code. There is no 
 1. **Write what you want.** "A website about my plants" is enough. You can add up to 8 of your own photos, and text, CSV or PDF files.
 2. **Answer a few questions.** The Planner asks about the mood, who it's for and what matters most, with ready answers to click. Not sure? Pick **Choose for me**.
 3. **Accept the team.** The Planner suggests who should work on this project. Start right away, or change the line-up.
-4. **Watch the work move.** Each handoff appears in the conversation with the task and a list of what must be true when it's done.
+4. **Watch the work move.** A strip above the conversation shows who has the work now and who is next. Each handoff appears in the conversation with the task and a list of what must be true when it's done.
 5. **Get a tested result.** The Tester goes through that list. If something is still broken after two rounds of fixes, the Planner tells you what doesn't work instead of hiding it.
 
 ![The Coder has passed the cat game to the Artist, and the team panel shows who is working](images/team.png)
@@ -86,6 +86,8 @@ The recommended team works without any setup. When you want more, open **Setting
 - **Choose how thoroughly the team works:** Light, Recommended or Thorough.
 - **Pick the model next to the message box**, for the whole team or one agent, only in this project.
 
+Under **Appearance** you can pick a light or dark theme, make the text bigger and turn off animations.
+
 ![The Artist's screen: what they can do, name, color and head, with tabs for instructions, skills, memory, model and access](images/agent.png)
 
 ## What you can make
@@ -111,6 +113,7 @@ What it doesn't make yet: online shops, user accounts, anything that needs a ser
 
 - **Click what you want to change.** In the preview, choose **Show what to change**, click a heading or a picture and write what should be different.
 - **Write to one agent.** Each agent has their own chat under the project. Ask the Artist for other colors directly, and the Tester still checks the change.
+- **Keep the project next to the conversation.** The panel on the right has the preview, the team's progress and the project files. Fold it away when you need space.
 - **Go back.** Every finished version is kept, up to the last 15. You can return to an earlier one, and undo that too.
 - **See it as a phone.** Switch the preview between computer and phone width.
 - **Ask what's next.** The Planner suggests a few next steps for your project.
@@ -182,6 +185,12 @@ The team pauses and the app shows when the limit resets. Your work is saved. Cli
 </details>
 
 <details>
+<summary><b>What if Claude is overloaded?</b></summary>
+<br>
+The agent finishes the work on a lighter Claude model. You can turn this off in <b>Settings</b>, then <b>Claude</b>.
+</details>
+
+<details>
 <summary><b>How do I put my website online?</b></summary>
 <br>
 OpenBlips doesn't publish websites. Save the project as a ZIP and upload the files to any hosting that accepts ordinary HTML pages.
@@ -207,7 +216,7 @@ The app is in English and Polish. The agents reply in the language you write to 
 
 ## Run it from source
 
-You need Windows, [Node.js](https://nodejs.org) and Claude Code.
+You need Windows, [Node.js](https://nodejs.org) 22.12 or newer and Claude Code.
 
 ```
 git clone https://github.com/xsyntero/openblips.git
@@ -224,7 +233,7 @@ The first start downloads Electron. `npm run okno` builds the window, and `npm r
 | [`src/`](src) | The app itself: teams, handoffs, previews, updates, texts in both languages |
 | [`src/zestawy.mjs`](src/zestawy.mjs) | The agents: their instructions, models, tools and ready-made teams |
 | [`okno/`](okno) | The window, in React |
-| [`test/`](test) | Tests that drive the real window. Some use your Claude limit. |
+| [`test/`](test) | Tests. Some run on their own, such as `node test/wersje.mjs`. Others drive the real window, and a few use your Claude limit. |
 | [`narzedzia/`](narzedzia) | Release script and asset collector |
 
 It's an Electron app built on the [Claude Agent SDK](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk), and it runs the Claude Code installed on your computer. Names and comments in the code are in Polish. The agents' instructions are in English.

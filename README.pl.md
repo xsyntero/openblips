@@ -40,7 +40,7 @@ Aplikacja jest po polsku i po angielsku. Polski włącza się sam, gdy Windows j
 1. **Napisz, co chcesz zrobić.** Wystarczy „strona o moich roślinach”. Możesz dodać do 8 własnych zdjęć naraz oraz pliki tekstowe, CSV i PDF.
 2. **Odpowiedz na kilka pytań.** Planista pyta o nastrój, odbiorców i to, co najważniejsze. Gotowe odpowiedzi wystarczy kliknąć, a wybór możesz też zostawić jemu.
 3. **Zatwierdź zespół.** Planista proponuje, kto zajmie się projektem. Zacznij od razu albo zmień skład.
-4. **Patrz, jak praca krąży.** Każde przekazanie widać w rozmowie: jest zadanie i lista warunków, które trzeba spełnić.
+4. **Patrz, jak praca krąży.** Pasek nad rozmową pokazuje, kto teraz pracuje i kto będzie następny. Każde przekazanie widać w rozmowie: jest zadanie i lista warunków, które trzeba spełnić.
 5. **Odbierz sprawdzony wynik.** Tester przechodzi przez tę listę. Jeśli po dwóch rundach poprawek coś nadal nie działa, Planista mówi o tym wprost.
 
 ![Programista przekazał grę o kocie Grafikowi, a panel zespołu pokazuje, kto pracuje](images/team.png)
@@ -67,6 +67,8 @@ Razem z wynikiem dostajesz listę tego, co zespół sprawdził i czego sprawdzi�
 
 Skład zależy od projektu. Stronę robią Planista, Budowniczy i Tester, a Grafika możesz dołączyć. Grę robią Planista, Programista, Grafik i Tester. Mały program na Windowsa robią Planista, Narzędziowiec i Tester. Do wszystkiego innego, na przykład planu treningów, Planista sam układa zespół i może dodać agentów tylko do tego projektu. Wynik bywa wtedy słabszy niż przy stronach i grach. Badacz, Analityk, Dźwiękowiec, Redaktor i Tłumacz dołączają, gdy projekt ich potrzebuje.
 
+### Ustaw zespół po swojemu
+
 Zalecany zespół działa bez żadnych ustawień. W **Ustawieniach** możesz więcej:
 
 - **Zmień agenta:** imię, wygląd, model Claude, czas na myślenie i dostęp.
@@ -76,6 +78,8 @@ Zalecany zespół działa bez żadnych ustawień. W **Ustawieniach** możesz wi�
 - **Dodaj do sześciu własnych agentów.**
 
 Model zmienisz też przy polu wiadomości, dla całego zespołu albo jednego agenta, tylko w tym projekcie.
+
+W dziale **Wygląd** wybierzesz jasny albo ciemny motyw, powiększysz tekst i wyłączysz animacje.
 
 ![Ekran Grafika: co umie, imię, kolor i głowa, a w zakładkach instrukcja, skille, pamięć, model i dostęp](images/agent.png)
 
@@ -100,6 +104,7 @@ Na razie nie powstaną tu sklepy internetowe, konta użytkowników, aplikacje na
 
 - **Kliknij to, co chcesz zmienić.** W podglądzie wskaż nagłówek albo obrazek i napisz, jak ma być.
 - **Napisz do jednego agenta.** Każdy ma pod projektem osobną rozmowę. Poproś Grafika wprost o inne kolory, a Tester i tak sprawdzi zmianę.
+- **Miej projekt obok rozmowy.** Panel po prawej ma podgląd, postęp zespołu i pliki projektu. Zwiniesz go, gdy potrzebujesz miejsca.
 - **Wróć do wcześniejszej wersji.** Aplikacja trzyma do 15 ostatnich, a powrót też możesz cofnąć.
 - **Zobacz projekt jak na telefonie.** Podgląd ma szerokość komputera i telefonu.
 - **Zapytaj, co dalej.** Planista podsuwa kilka następnych kroków.
@@ -161,13 +166,19 @@ Gra z nagrania powstała w 10 minut. Strona o roślinach zajęła zespołowi oko
 <details>
 <summary><b>Ile limitu Claude zużywa projekt?</b></summary>
 <br>
-To zależy od projektu i planu. Nad projektem pracuje kilku agentów, więc zużycie jest większe niż przy jednym czacie. Ile limitu już poszło, zobaczysz w <b>Ustawieniach</b>, w dziale <b>Claude</b>. Mniej zużywa lżejszy tryb pracy zespołu i skład bez Grafika.
+To zależy od projektu i planu. Nad projektem pracuje kilku agentów, więc zużycie jest większe niż przy jednym czacie. Ile limitu już poszło, zobaczysz w <b>Ustawieniach</b>, w dziale <b>Claude</b>. Mniej zużywa tryb <b>Oszczędnie</b> i skład bez Grafika.
 </details>
 
 <details>
 <summary><b>Co, jeśli limit skończy się w trakcie?</b></summary>
 <br>
 Zespół się zatrzyma, a aplikacja pokaże, kiedy limit się odnowi. Praca jest zapisana. Potem klikasz <b>Wznów</b> i zespół kończy. Tak samo jest po zamknięciu aplikacji.
+</details>
+
+<details>
+<summary><b>Co, jeśli Claude jest przeciążony?</b></summary>
+<br>
+Agent dokończy pracę na lżejszym modelu Claude. Możesz to wyłączyć w <b>Ustawieniach</b>, w dziale <b>Claude</b>.
 </details>
 
 <details>
