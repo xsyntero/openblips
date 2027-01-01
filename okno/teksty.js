@@ -4,7 +4,11 @@ import { JEZYKI } from '../src/jezyki.mjs';
 export let T = JEZYKI.en, lokal = 'en-GB';
 export function ustawJezyk({ jezyk, lokal: l }) { T = JEZYKI[jezyk]; lokal = l; document.documentElement.lang = jezyk; }
 
-export const godzina = t => new Date(t).toLocaleTimeString(lokal, { hour: 'numeric', minute: '2-digit' });
+/** Format godziny z ustawień: 'auto' zostawia ten, którego używa Windows. */
+let zegar = 'auto'; export const ustawZegar = z => { zegar = z; };
+/** Data i godzina w języku okna, z wybranym zegarem. */
+export const termin = (t, opcje) => new Date(t).toLocaleString(lokal, { ...opcje, hour: 'numeric', minute: '2-digit', ...(zegar !== 'auto' && { hourCycle: zegar === '12' ? 'h12' : 'h23' }) });
+export const godzina = t => termin(t, {});
 /** Dzień i godzina, gdy sama data nie wystarczy. */
 export const chwila = t => { const k = kiedy(t), g = godzina(t); return k === g ? g : `${k}, ${g}`; };
 export const kiedy = t => { const d = new Date(t), dni = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return dni <= 0 ? godzina(t) : dni === 1 ? T.wczoraj : d.toLocaleDateString(lokal, { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }); };

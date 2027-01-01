@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { DropdownMenu, Tooltip, Dialog, Switch } from 'radix-ui';
 import { clsx } from 'clsx';
-import { Brush, Gamepad2, Hammer, Map, ScanSearch, X, FilePen, BookOpen, Monitor, Smartphone, MousePointerClick, TextCursorInput, Image, Keyboard, Shapes, Type, ScanEye, Search, Check, Puzzle, GraduationCap, Globe, Library, ChartColumn, AudioLines, SpellCheck, Languages } from 'lucide-react';
+import { Brush, Gamepad2, Hammer, Map, ScanSearch, X, FilePen, BookOpen, Monitor, Smartphone, MousePointerClick, TextCursorInput, Image, Keyboard, Shapes, Type, ScanEye, Search, Check, Puzzle, GraduationCap, Globe, Library, ChartColumn, AudioLines, SpellCheck, Languages, SquareTerminal } from 'lucide-react';
 import { uzyj } from '../dane.js';
 import { dlugo, T } from '../teksty.js';
 import { Blip } from './blip.jsx';
@@ -19,7 +19,7 @@ const ZNAKI = {
 export const znakAgenta = k => ZNAKI[k]?.Znak ?? Puzzle;
 /** Czynność → [znak przy kroku, mina podczas pracy]. */
 const CZYNNOSCI = { pisze: [FilePen, 'pisze'], zapisuje: [FilePen, 'pisze'], poprawia: [FilePen, 'pisze'], czyta: [BookOpen, 'oglada'], przeglada: [Search, 'oglada'], otwieraTel: [Smartphone, 'oglada'], otwieraKomp: [Monitor, 'oglada'], klika: [MousePointerClick, 'oglada'], trzyma: [MousePointerClick, 'oglada'], wypelnia: [TextCursorInput, 'pisze'],
-  klawisze: [Keyboard, 'pisze'], ikony: [Shapes, 'oglada'], umiejetnosc: [GraduationCap, 'oglada'], szuka: [Globe, 'oglada'], strona: [Globe, 'oglada'], czcionka: [Type, 'oglada'], czytelnosc: [ScanEye, 'oglada'], ekran: [Image, 'oglada'], czytaWiad: [BookOpen, 'oglada'], czytaUwagi: [BookOpen, 'oglada'], czytaZadanie: [BookOpen, 'oglada'], mysli: [Check, 'mysli'], obmysla: [Check, 'mysli'] };
+  klawisze: [Keyboard, 'pisze'], ikony: [Shapes, 'oglada'], umiejetnosc: [GraduationCap, 'oglada'], uruchamia: [SquareTerminal, 'pracuje'], szuka: [Globe, 'oglada'], strona: [Globe, 'oglada'], czcionka: [Type, 'oglada'], czytelnosc: [ScanEye, 'oglada'], ekran: [Image, 'oglada'], czytaWiad: [BookOpen, 'oglada'], czytaUwagi: [BookOpen, 'oglada'], czytaZadanie: [BookOpen, 'oglada'], mysli: [Check, 'mysli'], obmysla: [Check, 'mysli'] };
 const MINA = (stan, teraz) => ({ pyta: 'pyta', zatrzymany: 'spi', 'skończył': 'gotowe', pracuje: CZYNNOSCI[teraz?.[0]]?.[1] ?? 'pracuje' }[stan] ?? 'czeka');
 /** Twarz agenta. Rusza się tylko wtedy, gdy agent pracuje albo na Ciebie czeka. */
 export function Twarz({ k, stan, teraz, size = 36, znak = false, swietuje = false, className }) {
@@ -61,6 +61,6 @@ export const Okienko = ({ id, open, onOpenChange, tytul, opis, children }) => <D
 
 /** Wybór jednej z kilku krótkich możliwości, z polami radio pod spodem. Etykieta z ukrytym polem jest wszędzie `relative`: inaczej pole leży poza przewijaną treścią i fokus może przesunąć okno. */
 export const Wybor = ({ nazwa, etykieta, opcje, wartosc, zmien }) => <div role="radiogroup" aria-label={etykieta} className="flex w-fit flex-wrap rounded-[20px] bg-dotyk p-1">{opcje.map(([v, n]) => <label key={String(v)} className="relative cursor-pointer"><input type="radio" className="peer sr-only" name={nazwa} value={String(v)} checked={wartosc === v} onChange={() => zmien(v)} /><span className="flex h-8 items-center rounded-full px-3.5 text-[13.5px] text-cichy transition-colors peer-checked:bg-najwyzej peer-checked:font-medium peer-checked:text-tekst peer-checked:shadow-[inset_0_0_0_1px_var(--linia-mocna)] peer-focus-visible:outline-2 peer-focus-visible:outline-tekst hover:text-tekst">{n}</span></label>)}</div>;
-export const Przelacznik = ({ id, etykieta, wlaczony, zmien }) => <Switch.Root id={id} aria-label={etykieta} checked={wlaczony} onCheckedChange={zmien} className="relative h-7 w-12 flex-none rounded-full bg-linia-mocna transition-colors data-[state=checked]:bg-pelny"><Switch.Thumb className="block size-[22px] translate-x-[3px] rounded-full bg-white shadow-[0_1px_3px_rgb(0_0_0/.35)] transition-transform data-[state=checked]:translate-x-[23px] data-[state=checked]:bg-na-pelnym" /></Switch.Root>;
+export const Przelacznik = ({ id, etykieta, wlaczony, zmien, nie = false }) => <Switch.Root id={id} aria-label={etykieta} checked={wlaczony} disabled={nie} onCheckedChange={zmien} className="relative h-7 w-12 flex-none rounded-full bg-linia-mocna transition-colors disabled:opacity-45 data-[state=checked]:bg-pelny"><Switch.Thumb className="block size-[22px] translate-x-[3px] rounded-full bg-white shadow-[0_1px_3px_rgb(0_0_0/.35)] transition-transform data-[state=checked]:translate-x-[23px] data-[state=checked]:bg-na-pelnym" /></Switch.Root>;
 /** Pole tekstowe w ustawieniach. */
 export const POLE = 'w-full rounded-2xl bg-uniesione px-4 py-2.5 shadow-[inset_0_0_0_1px_var(--linia-mocna)] outline-none placeholder:text-cichy focus:shadow-[inset_0_0_0_1.5px_var(--tekst)]';

@@ -328,7 +328,7 @@ app.whenReady().then(() => {
     },
     wczytajKopie: async () => {
       const { canceled, filePaths } = await dialog.showOpenDialog(okno, { properties: ['openFile'], filters: [{ name: 'OpenBlips', extensions: ['json'] }] }); if (canceled || !filePaths[0]) return null;
-      try { if (fs.statSync(filePaths[0]).size > 3e8) return false; const w = przyjmij(JSON.parse(fs.readFileSync(filePaths[0], 'utf8')), agenci, umiejetnosci); if (!w.ok) return false; for (const k of DO_KOPII) if (k === 'jezyk') zmienJezyk(w.ustawienia.jezyk); else if (Object.hasOwn(w.ustawienia, k)) ustaw(k, w.ustawienia[k]); return true; } catch (e) { dziennik('nie wczytano kopii ustawień', e.message); return false; }
+      try { if (fs.statSync(filePaths[0]).size > 3e8) return false; const w = przyjmij(JSON.parse(fs.readFileSync(filePaths[0], 'utf8')), agenci, umiejetnosci); if (!w.ok) return false; for (const k of DO_KOPII) if (k === 'jezyk') zmienJezyk(w.ustawienia.jezyk); else if (Object.hasOwn(w.ustawienia, k)) ustaw(k, w.ustawienia[k]); return { jezyk: oJezyku(), ustawienia: dlaOkna(), agenci: agenci.dlaOkna(), skille: umiejetnosci.lista() }; } catch (e) { dziennik('nie wczytano kopii ustawień', e.message); return false; }
     },
     zapiszRozmowe: async id => {
       const p = z(id); if (!p) return null; const nazwa = wiersz(String(id)).nazwa, role = agenci.role(p.zespol.stan.zmiany), { canceled, filePath } = await dialog.showSaveDialog(okno, { defaultPath: path.join(app.getPath('documents'), `${nazwa.replace(/[<>:"/\\|?*\x00-\x1f]+/g, ' ').trim() || id}.md`), filters: [{ name: 'Markdown', extensions: ['md'] }] }); if (canceled || !filePath) return null;

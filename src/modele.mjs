@@ -1,13 +1,11 @@
 // Modele, które Claude Code ma dla konta użytkownika. Pytamy go o listę przy starcie (bez zużywania limitu) i pamiętamy ostatnią odpowiedź.
 import fs from 'node:fs';
 import { WYSILKI } from './wyglad.mjs';
+import { duza, rodzina, zNazwy } from './nazwy.mjs';
+export { nazwaModelu, rodzina } from './nazwy.mjs';
 
 /** Identyfikatory, które wolno zapisać i przekazać dalej: krótkie nazwy zawsze najnowszych modeli albo dokładna wersja. */
 export const poprawny = id => typeof id === 'string' && /^(opus|sonnet|haiku|claude-[a-z0-9-]{3,60}(\[1m\])?)$/.test(id);
-export const rodzina = id => String(id).match(/fable|opus|sonnet|haiku/)?.[0] ?? 'inny';
-const duza = t => t[0].toUpperCase() + t.slice(1);
-/** „claude-opus-5-5” → „Opus 5.5”. Dla modeli, których nie ma na liście. */
-const zNazwy = id => { const r = rodzina(id); return r === 'inny' ? id : [duza(r), id.match(/-(\d{1,2}(?:-\d{1,2})?)(?:-\d{6,})?(?:\[|$)/)?.[1].replace('-', '.')].filter(Boolean).join(' '); };
 const ZAPAS = ['opus', 'sonnet', 'haiku'].map(id => ({ id, nazwa: duza(id), pelne: id, starszy: false, wysilki: WYSILKI }));
 const KOLEJ = ['fable', 'opus', 'sonnet', 'haiku', 'inny'];
 
@@ -16,7 +14,6 @@ export function uporzadkuj(odp) {
   const l = (Array.isArray(odp) ? odp : []).filter(m => m && m.value !== 'default' && poprawny(m.value)).map(m => ({ id: m.value, nazwa: String(m.displayName || zNazwy(m.value)).slice(0, 40), pelne: poprawny(m.resolvedModel) ? m.resolvedModel : m.value, starszy: m.overflow === true, wysilki: WYSILKI.filter(w => m.supportedEffortLevels?.includes(w)) }));
   return [...l.filter(m => !m.starszy).sort((a, b) => KOLEJ.indexOf(rodzina(a.id)) - KOLEJ.indexOf(rodzina(b.id))), ...l.filter(m => m.starszy)];
 }
-export const nazwaModelu = (id, lista) => (lista.find(m => m.id === id) ?? lista.find(m => m.pelne === id))?.nazwa ?? zNazwy(id);
 
 /** Pyta oficjalny program o modele i od razu go zamyka. Żadna wiadomość do modelu nie wychodzi. */
 async function zClaudeCode(claude, folder) {

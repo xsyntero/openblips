@@ -1,13 +1,14 @@
 // Stan okna i rozmowa z głównym procesem. Komponenty tylko czytają stan i wywołują akcje.
 import { useSyncExternalStore } from 'react';
 import { MotionGlobalConfig } from 'motion/react';
-import { T, ustawJezyk, ustawImiona } from './teksty.js';
+import { T, ustawJezyk, ustawImiona, ustawZegar } from './teksty.js';
 import { KOLORY } from '../src/wyglad.mjs';
+import { nazwaModelu } from '../src/nazwy.mjs';
 import { przygotuj } from './zdjecia.js';
 const api = window.zespol, sluchacze = new Set(), szkice = new Map(), usuwane = new Set();
 /** Panel po prawej pamięta, czy był otwarty, którą zakładkę pokazywał i jak był szeroki. */
 const PANEL = (() => { try { const d = JSON.parse(localStorage.getItem('panel')) ?? {}; return { panel: d.panel === true, karta: ['podglad', 'postep', 'pliki'].includes(d.karta) ? d.karta : 'postep', szerPanelu: Number.isFinite(d.szerPanelu) ? d.szerPanelu : 440 }; } catch { return { panel: false, karta: 'postep', szerPanelu: 440 }; } })();
-let s = { gotowe: false, role: {}, agenci: {}, modele: {}, zestawy: {}, jezyk: null, wersja: '', folder: '', ustawienia: {}, dzial: null, agent: null, wstep: false, claude: { ok: true }, sprawdza: false, projekty: {}, aktywny: null, wpisy: [], stan: null, mysli: null, nieczytane: {}, archiwum: [], archiwumOtwarte: false, toast: null, podglad: null, czat: null, ...PANEL, edytowany: null, swieze: null, nowaWersja: null, akt: null, aktNa: null, aktSkad: null, aktPozniej: false, zaktualizowano: null, zdjecia: [] };
+let s = { gotowe: false, role: {}, agenci: {}, agenciP: {}, modele: [], skille: [], jezyk: null, wersja: '', folder: '', ustawienia: {}, dzial: null, agent: null, zakres: 'wszedzie', wstep: false, claude: { ok: true }, sprawdza: false, projekty: {}, aktywny: null, wpisy: [], stan: null, mysli: null, nieczytane: {}, archiwum: [], archiwumOtwarte: false, toast: null, podglad: null, czat: null, ...PANEL, edytowany: null, swieze: null, nowaWersja: null, akt: null, aktNa: null, aktSkad: null, aktPozniej: false, zaktualizowano: null, zdjecia: [] };
 const ustaw = z => { s = { ...s, ...(typeof z === 'function' ? z(s) : z) }; sluchacze.forEach(f => f()); };
 const sub = f => { sluchacze.add(f); return () => sluchacze.delete(f); };
 export const uzyj = f => useSyncExternalStore(sub, () => f(s));
@@ -17,7 +18,9 @@ export const uzyjAkt = () => s.akt === 'trwa' || s.akt === 'gotowe';
 const pole = () => document.getElementById('pole');
 export const fokus = () => requestAnimationFrame(() => pole()?.focus());
 
-const NOWY = () => ({ faza: 'wolne', nazwa: null, sklad: ['planista'], agenci: { planista: { stan: 'czeka', teraz: ['czeka'] } }, ma: null, zrobione: [] });
+/** Zmiany agentów wybrane, zanim powstał projekt. Zostają, gdy użytkownik zajrzy po drodze do innego projektu. */
+let zmianyNowego = {};
+const NOWY = () => ({ zmiany: zmianyNowego, faza: 'wolne', nazwa: null, sklad: ['planista'], agenci: { planista: { stan: 'czeka', teraz: ['czeka'] } }, ma: null, zrobione: [] });
 const bez = (o, k) => { const { [k]: _, ...r } = o; return r; };
 /** Zapamiętuje niewysłany tekst i zdjęcia starego projektu i wstawia te z nowego. */
 function przelacz(id, reszta) {
@@ -27,15 +30,15 @@ function przelacz(id, reszta) {
 let proba = 0;
 export async function otworz(id) {
   const ta = ++proba, r = await api.otworz(id); if (!r || ta !== proba) return;
-  przelacz(id, { wpisy: r.wpisy, stan: r.stan, mysli: r.mysli, nieczytane: bez(s.nieczytane, id) });
+  przelacz(id, { wpisy: r.wpisy, stan: r.stan, mysli: r.mysli, ...widok(r.agenci), nieczytane: bez(s.nieczytane, id) });
 }
-export function nowy() { proba++; przelacz(null, { wpisy: [], stan: NOWY() }); }
+export function nowy() { proba++; przelacz(null, { wpisy: [], stan: NOWY(), ...widok(s.agenci) }); odswiezAgentowProjektu(); }
 let tworzy = false;
 export async function napisz(t, cel) {
   const zdjecia = cel ? [] : s.zdjecia, d = { zdjecia: zdjecia.map(({ nazwa, dane, szer, wys, mini }) => ({ nazwa, dane, szer, wys, mini })), cel, czat: s.czat };
   if (s.aktywny) { if (!cel) ustaw({ zdjecia: [] }); return void api.napisz(s.aktywny, t, d); }
   if (tworzy) return; tworzy = true; ustaw({ zdjecia: [] });
-  try { const id = await api.utworz(t); await otworz(id); szkice.delete(null); api.napisz(id, t, d); } catch { if (pole()) pole().value = t; ustaw({ zdjecia }); } finally { tworzy = false; }
+  try { const id = await api.utworz(t, zmianyNowego); zmianyNowego = {}; await otworz(id); szkice.delete(null); api.napisz(id, t, d); } catch { if (pole()) pole().value = t; ustaw({ zdjecia }); } finally { tworzy = false; }
 }
 /** Zdjęcia do następnej wiadomości. Pliki, których nie da się otworzyć, zgłasza po nazwie. */
 export async function dodajZdjecia(pliki) {
@@ -56,28 +59,53 @@ export const wskaz = () => api.wskaz(s.aktywny), nieWskazuj = () => api.nieWskaz
 export async function wrocDoWersji(nr) { const r = await api.wersja(s.aktywny, nr); if (!r.ok) powiadom(T.wersjaZajeta); }
 export async function zip(id) { const r = await api.zip(id ?? s.aktywny); if (r !== null) powiadom(r ? T.zipGotowy : T.zipBlad); }
 /* ── ustawienia i agenci. Główny proces oddaje to, co naprawdę zapisał ── */
-export async function zmienUstawienie(k, v) { ustaw({ ustawienia: { ...s.ustawienia, [k]: v } }); const w = await api.ustaw(k, v); ustaw({ ustawienia: { ...s.ustawienia, [k]: w } }); if (k === 'animacje') ruch(); }
+export async function zmienUstawienie(k, v) { ustaw({ ustawienia: { ...s.ustawienia, [k]: v } }); const w = await api.ustaw(k, v); ustaw({ ustawienia: { ...s.ustawienia, [k]: w } }); if (k === 'animacje') ruch(); if (k === 'zegar') ustawZegar(w); }
 const TEST = new URLSearchParams(location.search).has('spokoj');
 /** Bez animacji: w testach zawsze, u użytkownika według ustawienia. */
 function ruch() { const bez = TEST || s.ustawienia.animacje === false; MotionGlobalConfig.skipAnimations = bez; document.documentElement.classList.toggle('spokoj', bez); }
 const NIEZNANY = { get nazwa() { return T.dawnyAgent; }, get komu() { return T.dawnemuAgentowi; }, opis: '', umie: [], kolor: 'piasek', glowa: 'kapsula', wlasny: true, usuniety: true, model: '' };
 /** Łączy słownik ze zmianami użytkownika. Kolory trafiają do arkusza jako klasy .ag-…, a projekt z nieznanym agentem i tak się rysuje. */
-function zlozRole(agenci, modele = s.modele) {
-  const role = Object.fromEntries(Object.entries(agenci).map(([k, a]) => { const t = T.role[k] ?? { umie: [] }; return [k, { ...t, ...a, nazwa: a.nazwa ?? t.nazwa, komu: a.nazwa ? null : t.komu, opis: a.opis ?? t.opis, modelId: a.model, model: modele[a.model] }]; }));
+function zlozRole(agenci, modele = s.modele ?? []) {
+  const role = Object.fromEntries(Object.entries(agenci).map(([k, a]) => { const t = T.role[k] ?? { umie: [] }; return [k, { ...t, ...a, nazwa: a.nazwa ?? t.nazwa, komu: a.nazwa ? null : t.komu, opis: a.opis ?? t.opis, modelId: a.model, model: nazwaModelu(a.model, modele) }]; }));
   let arkusz = document.getElementById('kolory'); if (!arkusz) { arkusz = document.createElement('style'); arkusz.id = 'kolory'; document.head.append(arkusz); }
   arkusz.textContent = Object.entries(role).map(([k, r]) => { const [a, jasny, ciemny] = KOLORY[r.kolor]; return `.ag-${k}{--a:${a};--at:light-dark(${jasny},${ciemny})}`; }).join('');
   ustawImiona(Object.fromEntries(Object.entries(role).map(([k, r]) => [k, { nazwa: r.nazwa, komu: r.komu }])));
   return new Proxy(role, { get: (o, k) => (typeof k === 'string' && !(k in o) ? NIEZNANY : o[k]) });
 }
-const przyjmijAgentow = agenci => ustaw({ agenci, role: zlozRole(agenci) });
+/** Agenci tak, jak pracują w otwartym projekcie: wzór z ustawień i zmiany zrobione tylko tu. */
+const widok = agenciP => ({ agenciP, role: zlozRole(agenciP) });
+/** Ustawienia to wzór dla wszystkich. Projekt ze swoimi zmianami musi się do nowego wzoru dopasować. */
+async function odswiezAgentowProjektu() {
+  if (!Object.keys(s.stan?.zmiany ?? {}).length) return; const gdzie = s.aktywny, a = await api.agenciProjektu(gdzie, zmianyNowego); if (a && s.aktywny === gdzie) ustaw(widok(a));
+}
+const przyjmijAgentow = agenci => { ustaw({ agenci, ...(!Object.keys(s.stan?.zmiany ?? {}).length ? widok(agenci) : {}) }); return odswiezAgentowProjektu(); };
+/** Zmienia agenta albo cały zespół („*”) tylko w otwartym projekcie. Przed pierwszą wiadomością zmiana czeka w oknie. */
+export async function zmienWProjekcie(k, z) {
+  const id = s.aktywny; if (id) { const a = await api.zmienWProjekcie(id, k, z); if (a && s.aktywny === id) ustaw(widok(a)); return; }
+  const n = { ...zmianyNowego }; if (z === null) delete n[k]; else n[k] = Object.fromEntries(Object.entries({ ...n[k], ...z }).filter(([, v]) => v !== null)); if (n[k] && !Object.keys(n[k]).length) delete n[k];
+  zmianyNowego = n; ustaw({ stan: { ...s.stan, zmiany: n } }); const a = await api.agenciProjektu(null, n); if (a && s.aktywny === null) ustaw(widok(a));
+}
+/** Jeden model dla wszystkich agentów, we wszystkich projektach. Null: według trybu pracy. */
+export async function zmienModelZespolu(m) { const r = await api.modelZespolu(m); ustaw({ ustawienia: { ...s.ustawienia, modelZespolu: r.modelZespolu } }); przyjmijAgentow(r.agenci); }
+export const instrukcjaAgenta = (k, wProjekcie) => api.instrukcja(k, wProjekcie ? s.aktywny : null), trescSkilla = id => api.trescSkilla(id);
+/** Kopiuje skill z folderu użytkownika i włącza go agentowi, z którego ekranu przyszedł. */
+export async function dodajSkill(k) { const r = await api.dodajSkill(k); if (!r) return; ustaw({ skille: r.skille }); await przyjmijAgentow(r.agenci); powiadom(r.id ? T.skillDodany : T.skillBlad[r.powod] ?? T.skillBlad.blad); }
+export async function usunSkill({ id, nazwa }) { const r = await api.usunSkill(id); ustaw({ skille: r.skille }); await przyjmijAgentow(r.agenci); powiadom(T.skillUsuniety(nazwa)); }
+export async function zapiszKopie() { const r = await api.zapiszKopie(); if (r !== null) powiadom(r ? T.kopiaZapisana : T.kopiaBlad); }
+export async function wczytajKopie() {
+  const r = await api.wczytajKopie(); if (r === null) return; if (!r) return powiadom(T.kopiaZla);
+  ustaw({ ustawienia: r.ustawienia, skille: r.skille }); ruch(); ustawZegar(r.ustawienia.zegar); przyjmijJezyk(r.jezyk, { agenci: r.agenci }); odswiezAgentowProjektu(); powiadom(T.kopiaWczytana);
+}
+export async function zapiszRozmowe(id) { const r = await api.zapiszRozmowe(id); if (r !== null) powiadom(r ? T.rozmowaZapisana : T.rozmowaBlad); }
 export const zmienAgenta = async (k, z) => przyjmijAgentow(await api.zmienAgenta(k, z));
 export async function dodajAgenta(d) { const r = await api.dodajAgenta(d); przyjmijAgentow(r.agenci); if (r.k) ustaw({ agent: null }); return r.k; }
 export async function usunAgenta(k) { const n = s.role[k].nazwa; ustaw({ agent: null }); przyjmijAgentow(await api.usunAgenta(k)); powiadom(T.agentUsuniety(n), async () => { ustaw({ toast: null }); przyjmijAgentow(await api.cofnijAgenta(k)); }); }
 /** Zalecane ustawienia z możliwością cofnięcia, bo wskazówki mogły być długo pisane. */
-export async function przywrocAgenta(k) { const { nazwa, kolor, glowa, model, wysilek, wskazowki } = s.agenci[k]; przyjmijAgentow(await api.przywrocAgenta(k)); powiadom(T.przywroconoAgenta(s.role[k].nazwa), async () => { ustaw({ toast: null }); await zmienAgenta(k, { nazwa, kolor, glowa, model, wysilek, wskazowki }); }); }
-export async function zmienTryb(t) { ustaw({ ustawienia: { ...s.ustawienia, tryb: t } }); const r = await api.tryb(t); przyjmijAgentow(r.agenci); ustaw({ ustawienia: { ...s.ustawienia, tryb: r.tryb } }); }
+export async function przywrocAgenta(k) { const { nazwa, kolor, glowa, model, wysilek, wskazowki, umiejetnosci, siec, polecenia } = s.agenci[k], i = await api.instrukcja(k), sieci = s.ustawienia.internet !== false; przyjmijAgentow(await api.przywrocAgenta(k)); powiadom(T.przywroconoAgenta(s.role[k].nazwa), async () => { ustaw({ toast: null }); await zmienAgenta(k, { nazwa, kolor, glowa, model, wysilek, wskazowki, umiejetnosci, polecenia, instrukcja: i.zmieniona ? i.tresc : null, ...(sieci && { siec }) }); }); }
+export async function zmienTryb(t) { ustaw({ ustawienia: { ...s.ustawienia, tryb: t } }); const r = await api.tryb(t); przyjmijAgentow(r.agenci); ustaw({ ustawienia: { ...s.ustawienia, tryb: r.tryb, modelZespolu: r.modelZespolu } }); }
 export const zmienSklad = lista => api.sklad(s.aktywny, lista);
-export const otworzUstawienia = (dzial = 'ogolne', agent = null) => ustaw({ dzial, agent }), zamknijUstawienia = () => { ustaw({ dzial: null, agent: null }); fokus(); };
+/** `zakres`: czy ekran agenta zmienia go wszędzie, czy tylko w otwartym projekcie. */
+export const otworzUstawienia = (dzial = 'ogolne', agent = null, zakres = 'wszedzie') => ustaw({ dzial, agent, zakres }), zamknijUstawienia = () => { ustaw({ dzial: null, agent: null, zakres: 'wszedzie' }); fokus(); };
 export const sprawdzAktualizacje = () => api.sprawdzAktualizacje(), folderProjektow = () => api.folderProjektow(), strona = n => api.strona(n), zainstalujClaude = () => api.zainstalujClaude();
 /** Pyta Claude Code, czy jest i czy ktoś jest zalogowany. */
 export async function sprawdzClaude() { if (s.sprawdza) return s.claude.ok; ustaw({ sprawdza: true }); try { ustaw({ claude: await api.claude() }); } finally { ustaw({ sprawdza: false }); } return s.claude.ok; }
@@ -129,19 +157,22 @@ api.sluchaj((typ, d, id) => {
   }
   if (typ === 'aktualizacja') return ustaw({ nowaWersja: d, aktPozniej: d === s.nowaWersja && s.aktPozniej });
   if (typ === 'most') return ustaw({ akt: d });
+  if (typ === 'modele') return ustaw({ modele: d, role: zlozRole(s.agenciP, d) });
+  if (typ === 'agenci') return void przyjmijAgentow(d);
   if (typ === 'limit') return ustaw({ ustawienia: { ...s.ustawienia, limit: d } });
   if (typ === 'pokaz') { if (s.dzial) zamknijUstawienia(); return void (id !== s.aktywny && otworz(id)); }
   if (id !== s.aktywny) return;
+  if (typ === 'agenciProjektu') return ustaw(widok(d));
   if (typ === 'wpis') { const i = s.wpisy.findIndex(x => x.id === d.id); ustaw({ wpisy: i < 0 ? [...s.wpisy, d] : s.wpisy.with(i, d), swieze: d.id }); }
   else if (typ === 'stan') ustaw({ stan: d }); else if (typ === 'mysli') ustaw({ mysli: d });
 });
-function przyjmijJezyk(jezyk, z = {}) { ustawJezyk(jezyk); const agenci = z.agenci ?? s.agenci; ustaw({ ...z, jezyk, agenci, role: zlozRole(agenci, z.modele) }); }
+function przyjmijJezyk(jezyk, z = {}) { ustawJezyk(jezyk); const agenci = z.agenci ?? s.agenci, agenciP = z.agenci ?? s.agenciP; ustaw({ ...z, jezyk, agenci, agenciP, role: zlozRole(agenciP, z.modele) }); }
 /** Zmiana języka rysuje okno od nowa, więc niewysłany tekst trzeba przenieść. */
 export async function zmienJezyk(wybor) { const t = pole()?.value, j = await api.jezyk(wybor); przyjmijJezyk(j); requestAnimationFrame(() => { if (pole() && t) pole().value = t; }); }
 export async function start() {
   const r = await api.start(), projekty = Object.fromEntries(r.projekty.map(p => [p.id, p]));
-  s = { ...s, ustawienia: r.ustawienia }; ruch(); przyjmijJezyk(r.jezyk, { modele: r.modele, agenci: r.agenci });
-  ustaw({ gotowe: true, zestawy: r.zestawy, nowaWersja: r.nowaWersja, folder: r.folder, wersja: r.wersja, claude: r.claude, wstep: !r.ustawienia.powitane && !r.projekty.length, projekty, ...(r.powrot?.swieze && r.powrot.udana && { akt: 'gotowe', aktNa: r.wersja }) });
+  s = { ...s, ustawienia: r.ustawienia, skille: r.skille }; ruch(); ustawZegar(r.ustawienia.zegar); przyjmijJezyk(r.jezyk, { modele: r.modele, agenci: r.agenci });
+  ustaw({ gotowe: true, nowaWersja: r.nowaWersja, folder: r.folder, wersja: r.wersja, claude: r.claude, wstep: !r.ustawienia.powitane && !r.projekty.length, projekty, ...(r.powrot?.swieze && r.powrot.udana && { akt: 'gotowe', aktNa: r.wersja }) });
   for (const d of r.powrot?.szkice ?? []) szkice.set(d.id, { tekst: d.tekst, zdjecia: d.zdjecia.map((z, i) => ({ ...z, id: `p${i}` })) });
   const p = r.powrot, ost = p?.swieze ? s.projekty[p.aktywny] ?? (p.z && p.aktywny === null ? null : poKolei(s.projekty)[0]) : poKolei(s.projekty)[0]; if (ost) await otworz(ost.id); else nowy(); odswiezArchiwum();
   // Szkic wraca do pola dopiero wtedy, gdy pole już jest na ekranie.

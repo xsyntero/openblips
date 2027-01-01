@@ -1,8 +1,8 @@
 // Lewa kolumna: projekty, a pod otwartym projektem jego zespół i rozmowy z agentami.
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Archive, Check, Ellipsis, FileArchive, FolderOpen, PencilLine, Plus, Settings } from 'lucide-react';
-import { uzyj, ustaw, otworz, nowy, usun, pliki, nazwij, przywroc, poKolei, zip, otworzUstawienia, otworzCzat } from '../dane.js';
+import { Archive, Check, Ellipsis, FileArchive, FileText, FolderOpen, PencilLine, Plus, Settings } from 'lucide-react';
+import { uzyj, ustaw, otworz, nowy, usun, pliki, nazwij, przywroc, poKolei, zip, zapiszRozmowe, otworzUstawienia, otworzCzat } from '../dane.js';
 import { czynnosc, duza, kiedy, nazwaStanu, opisProjektu, stanAgenta, wRundzie, T } from '../teksty.js';
 import { clsx, Menu, Okienko, Podpowiedz, Pozycja, Twarz } from './podstawy.jsx';
 import { KartaWersji } from './aktualizacja.jsx';
@@ -48,7 +48,7 @@ function Wiersz({ p }) {
     </button>
     <Menu open={menu} onOpenChange={setMenu} onCloseAutoFocus={e => { if (zmiana.current) { e.preventDefault(); zmiana.current = false; ustaw({ edytowany: p.id }); } }}
       trigger={<button type="button" className={clsx('wiecej kolko absolute! right-2.5 size-7! opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100', aktywny ? 'top-3' : 'top-1.5')} aria-label={T.opcje(p.nazwa)}><Ellipsis size={17} /></button>}>
-      <Pozycja id="mNazwa" Znak={PencilLine} onSelect={() => { zmiana.current = true; }}>{T.zmienNazwe}</Pozycja><Pozycja id="mPliki" Znak={FolderOpen} onSelect={() => pliki(p.id)}>{T.pokazPliki}</Pozycja><Pozycja id="mZip" Znak={FileArchive} onSelect={() => zip(p.id)}>{T.zapiszZip}</Pozycja><Pozycja id="mUsun" Znak={Archive} onSelect={() => usun(p.id)}>{T.usunProjekt}</Pozycja>
+      <Pozycja id="mNazwa" Znak={PencilLine} onSelect={() => { zmiana.current = true; }}>{T.zmienNazwe}</Pozycja><Pozycja id="mPliki" Znak={FolderOpen} onSelect={() => pliki(p.id)}>{T.pokazPliki}</Pozycja><Pozycja id="mZip" Znak={FileArchive} onSelect={() => zip(p.id)}>{T.zapiszZip}</Pozycja><Pozycja id="mRozmowa" Znak={FileText} onSelect={() => zapiszRozmowe(p.id)}>{T.zapiszRozmowe}</Pozycja><Pozycja id="mUsun" Znak={Archive} onSelect={() => usun(p.id)}>{T.usunProjekt}</Pozycja>
     </Menu>
     {aktywny && <Rozmowy nazwa={p.nazwa} />}
   </motion.li>;

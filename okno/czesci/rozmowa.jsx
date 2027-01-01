@@ -1,10 +1,11 @@
 // Środek: rozmowa zespołu albo rozmowa z jednym agentem.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowRight, ArrowUp, Check, ChevronRight, CircleAlert, Clock, Files, FolderOpen, Gamepad2, History, ImagePlus, MousePointerClick, PanelsTopLeft, PencilLine, Play, ShieldQuestion, Shuffle, Square, SquareCheckBig, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, Check, ChevronRight, CircleAlert, Clock, Files, FolderLock, FolderOpen, Gamepad2, History, ImagePlus, MousePointerClick, PanelsTopLeft, PencilLine, Play, ShieldQuestion, Shuffle, Square, SquareCheckBig, X } from 'lucide-react';
 import { uzyj, napisz, odpowiedz, podglad, stopWznow, zaloguj, fokus, dodajZdjecia, usunZdjecie, wrocDoWersji, otworzCzat, pokazKarte, otworzUstawienia } from '../dane.js';
-import { czynnosc, dlugo, duza, ktoTo, godzina, chwila, lokal, stanAgenta, wRundzie, T } from '../teksty.js';
+import { czynnosc, dlugo, duza, ktoTo, godzina, chwila, stanAgenta, termin, wRundzie, T } from '../teksty.js';
 import { clsx, Czas, Imie, JakPlik, PIGULKA, Podpowiedz, Twarz, ZnakKroku } from './podstawy.jsx';
 import { Czat } from './zespol.jsx';
+import { WyborModelu } from './model.jsx';
 
 const doDolu = { fn: () => {} };
 const swiezy = w => Date.now() - w.czas < 3000;
@@ -49,13 +50,14 @@ function Pytania({ w }) {
     <button type="submit" className="guzik glowny justify-self-start" disabled={poszlo}>{T.dalej}</button></form></div>;
 }
 function KartaZespolu({ w }) {
-  const role = uzyj(s => s.role), [zmiana, setZmiana] = useState(false), [poszlo, setPoszlo] = useState(false), [wyb, setWyb] = useState(() => w.etapy.filter(e => e.wlaczona).map(e => e.rola));
+  const role = uzyj(s => s.role), dostep = uzyj(s => (s.ustawienia.dostep === 'pytaj' ? 'pytaj' : 'pelny')), [zmiana, setZmiana] = useState(false), [poszlo, setPoszlo] = useState(false), [wyb, setWyb] = useState(() => w.etapy.filter(e => e.wlaczona).map(e => e.rola));
   if (w.przerwane || typeof w.odp === 'string') return <p className="text-[13.5px] text-cichy">{w.przerwane ? T.propozycjaPrzerwana : T.poprawiaPlan}</p>;
   if (w.odp) return <div className="karta po flex flex-wrap gap-x-5 gap-y-2 rounded-2xl border border-linia px-4 py-3">{['planista', ...w.etapy.filter(e => !e.opcja || w.odp.includes(e.rola)).map(e => e.rola)].map(k => <span key={k} className="flex items-center gap-2 text-[13.5px]"><Twarz k={k} size={22} />{role[k].nazwa}</span>)}</div>;
   const widoczne = [{ rola: 'planista' }, ...w.etapy].filter(e => zmiana || !e.opcja || wyb.includes(e.rola));
   return <div className={KARTA}><h3 className="text-[19px] leading-snug font-semibold tracking-[-.01em]">{T.takiZespol}</h3>{w.typ === 'inne' && <p className="uwaga mt-1.5 text-cichy">{T.uwagaInne}</p>}
     <ol className="mt-3 grid gap-1.5">{w.plan.map((x, i) => <li key={i} className="grid grid-cols-[20px_minmax(0,1fr)] gap-1"><span className="text-cichy tabular-nums">{i + 1}.</span>{x}</li>)}</ol>
     <ul className="sklad mt-4 grid gap-1 border-t border-linia pt-3">{widoczne.map(e => { const wl = !e.opcja || wyb.includes(e.rola); return <li key={e.rola}><label className={clsx('flex items-center gap-3.5 rounded-2xl py-1.5', zmiana && e.opcja && 'cursor-pointer')}><Twarz k={e.rola} size={38} znak className={clsx(!wl && 'opacity-45 saturate-50')} /><span className="min-w-0 flex-1"><Imie k={e.rola} /><span className="block text-[13.5px] leading-snug text-cichy">{role[e.rola].opis}</span></span>{zmiana && e.opcja && <input type="checkbox" className="size-[18px] accent-[var(--pelny)]" aria-label={role[e.rola].nazwa} checked={wl} onChange={() => setWyb(x => (wl ? x.filter(y => y !== e.rola) : [...x, e.rola]))} />}</label></li>; })}</ul>
+    <p className="dostep mt-3 flex flex-wrap items-center gap-x-2 border-t border-linia pt-3 text-[13px] text-cichy"><FolderLock size={15} className="flex-none" /><span>{T.kartaDostep[dostep]}</span><button type="button" className="lacze" onClick={() => otworzUstawienia('praca')}>{T.zmienDostep}</button></p>
     <div className="mt-4 flex items-center gap-5"><button type="button" className="guzik glowny" disabled={poszlo} onClick={() => { setPoszlo(true); doDolu.fn(); odpowiedz(w.id, wyb); }}>{T.zaczynamy}</button>{!zmiana && <button type="button" className="lacze" onClick={() => setZmiana(true)}>{T.zmienZespol}</button>}</div></div>;
 }
 /** Ktoś przekazuje pracę dalej. W dymku jest to, co oddaje: zadanie, opis zmian, pliki i miniatura. */
@@ -117,6 +119,8 @@ function Powrot({ w }) {
 const Klopot = ({ Znak, tytul, children }) => <div className="blad flex gap-3.5 rounded-2xl bg-uniesione p-4 shadow-[inset_0_0_0_1px_var(--linia-mocna)]"><Znak size={20} className="mt-0.5 flex-none text-zle" /><div className="czytaj min-w-0"><b className="font-semibold">{tytul}</b><div className="text-cichy">{children}</div></div></div>;
 
 const opisBledu = w => { const b = T.blad[w.kod]; return typeof b === 'function' ? b(ktoTo(w.arg)) : b ?? w.tekst; };
+/** O co agent prosi. Zgoda, którą da się dać na całe zadanie, dotyczy plików w projekcie, a zwykła plików spoza niego. */
+const oCoProsi = w => (w.stale && T.zgodyWProjekcie[w.czyn]) || (T.zgody[w.czyn] ?? w.co);
 const RYSUJ = {
   ja: w => ['odemnie max-w-[82%] justify-self-end whitespace-pre-line czytaj rounded-[22px_22px_8px_22px] bg-pelny px-[18px] py-2.5 font-medium text-na-pelnym selection:bg-[color-mix(in_srgb,var(--na-pelnym)_22%,transparent)]', <Moja w={w} />],
   wersja: w => ['wtracie justify-self-center text-center text-[13px] text-cichy', <Powrot w={w} />],
@@ -127,10 +131,10 @@ const RYSUJ = {
   przekazanie: (w, kroki) => [`przekazanie ${RZAD}`, <Przekazanie w={w} kroki={kroki} />],
   pytania: w => (w.odp !== undefined || w.przerwane ? ['ml-14', <Pytania w={w} />] : [RZAD, <Pusty k={w.kto}><Pytania w={w} /></Pusty>]),
   zespol: w => (w.odp !== undefined || w.przerwane ? ['ml-14', <KartaZespolu w={w} />] : [RZAD, <Pusty k={w.kto}><KartaZespolu w={w} /></Pusty>]),
-  zgoda: w => (w.przerwane || w.odp !== undefined ? ['zgoda po ml-14 text-[13.5px] text-cichy', `${w.odp === true ? T.pozwolono : T.niePozwolono}: ${T.zgody[w.czyn] ?? w.co} (${w.cel})`]
-    : [`zgoda ${RZAD}`, <Pusty k={w.kto}><div className={KARTA}><p className="flex items-center gap-2 text-[13.5px] text-cichy"><ShieldQuestion size={16} /><span><Imie k={w.kto} />{T.prosiOZgode}</span></p><h3 className="mt-1.5 text-[17px] leading-snug font-semibold">{T.chce(T.zgody[w.czyn] ?? w.co)}</h3><p className="czytaj mt-1 text-cichy">{w.cel}</p><div className="guziki mt-4 flex gap-2"><button type="button" className="guzik glowny" onClick={() => odpowiedz(w.id, true)}>{T.pozwol}</button><button type="button" className="guzik" onClick={() => odpowiedz(w.id, false)}>{T.niePozwalaj}</button></div></div></Pusty>]),
+  zgoda: w => (w.przerwane || w.odp !== undefined ? ['zgoda po ml-14 text-[13.5px] text-cichy', `${w.odp === 'zadanie' ? T.pozwolonoNaZadanie : w.odp === true ? T.pozwolono : T.niePozwolono}: ${oCoProsi(w)} (${w.cel})`]
+    : [`zgoda ${RZAD}`, <Pusty k={w.kto}><div className={KARTA}><p className="flex items-center gap-2 text-[13.5px] text-cichy"><ShieldQuestion size={16} /><span><Imie k={w.kto} />{T.prosiOZgode}</span></p><h3 className="mt-1.5 text-[17px] leading-snug font-semibold">{T.chce(oCoProsi(w))}</h3><p className={clsx('czytaj mt-1 text-cichy', w.czyn === 'PowerShell' && 'max-h-40 overflow-y-auto rounded-xl bg-najwyzej px-3.5 py-2.5 font-mono text-[13px] whitespace-pre-wrap shadow-[inset_0_0_0_1px_var(--linia)]')}>{w.cel}</p><div className="guziki mt-4 flex flex-wrap gap-2"><button type="button" className="guzik glowny" onClick={() => odpowiedz(w.id, true)}>{T.pozwol}</button>{w.stale && <button type="button" className="naZadanie guzik" onClick={() => odpowiedz(w.id, 'zadanie')}>{T.pozwolNaZadanie}</button>}<button type="button" className="guzik" onClick={() => odpowiedz(w.id, false)}>{T.niePozwalaj}</button></div></div></Pusty>]),
   final: (w, kroki) => [RZAD, <Final w={w} kroki={kroki} />],
-  limit: w => { const k = w.kiedy ? new Date(w.kiedy < 1e12 ? w.kiedy * 1000 : w.kiedy) : null; return ['', <Klopot Znak={Clock} tytul={T.limitTytul}>{k ? T.odnowi(k.toLocaleString(lokal, { weekday: 'long', hour: 'numeric', minute: '2-digit' })) : ''}{T.limitOpis}</Klopot>]; },
+  limit: w => { const k = w.kiedy ? new Date(w.kiedy < 1e12 ? w.kiedy * 1000 : w.kiedy) : null; return ['', <Klopot Znak={Clock} tytul={T.limitTytul}>{k ? T.odnowi(termin(k, { weekday: 'long' })) : ''}{T.limitOpis}</Klopot>]; },
   blad: w => ['', w.logowanie ? <Klopot Znak={CircleAlert} tytul={T.logowanieTytul}>{T.wylogowany}<div className="mt-3"><button type="button" className="guzik maly text-tekst" onClick={zaloguj}>{T.zaloguj}</button></div></Klopot> : <Klopot Znak={CircleAlert} tytul={T.przerwaneTytul}>{opisBledu(w)} {T.sprobuj}</Klopot>],
 };
 const Wpis = memo(function Wpis({ w, kroki }) { const [nowy] = useState(() => swiezy(w)), [kl, tresc] = RYSUJ[w.t](w, kroki); return <li data-id={w.id} data-t={w.t} className={clsx(kl, nowy && 'wjazd')}>{tresc}</li>; });
@@ -182,10 +186,10 @@ function Pisze({ ostatni, czat }) {
 /** Do kogo idzie wiadomość: cały zespół albo jeden agent (`k`). To napis, nie przycisk. W niskim oknie znika, wtedy mówi o tym podpowiedź w polu. */
 function Zeton({ k }) {
   const sklad = uzyj(s => s.stan.sklad), role = uzyj(s => s.role), n = sklad.length, twarze = k ? [k] : sklad.slice(0, n > 4 ? 3 : 4);
-  return <span id="zeton" className="inline-flex max-w-full justify-self-start h-[30px] min-w-0 items-center gap-[7px] rounded-full pr-[11px] pl-[5px] text-[13.5px] shadow-[inset_0_0_0_1px_var(--linia)] niskie:hidden"><span className="flex flex-none items-center" aria-hidden="true">{twarze.map(x => <Twarz key={x} k={x} size={20} />)}{!k && n > 4 && <span className="ml-1 text-[12px] text-cichy">+{n - 3}</span>}</span><span className="truncate">{k ? role[k].nazwa : T.calyZespol}</span></span>;
+  return <span id="zeton" className="inline-flex max-w-full justify-self-start h-[30px] min-w-0 items-center gap-[7px] rounded-full pr-[11px] pl-[5px] text-[13.5px] shadow-[inset_0_0_0_1px_var(--linia)]"><span className="flex flex-none items-center" aria-hidden="true">{twarze.map(x => <Twarz key={x} k={x} size={20} />)}{!k && n > 4 && <span className="ml-1 text-[12px] text-cichy">+{n - 3}</span>}</span><span className="truncate">{k ? role[k].nazwa : T.calyZespol}</span></span>;
 }
 export function Rozmowa() {
-  const wszystkie = uzyj(s => s.wpisy), aktywny = uzyj(s => s.aktywny), czat = uzyj(s => s.czat), stan = uzyj(s => s.stan), srodek = useRef(), lista = useRef(), tresc = useRef(), pisanie = useRef(), klei = useRef(true), [odklejone, setOdklejone] = useState(false), nowy = aktywny === null && !wszystkie.length, ctrl = uzyj(s => s.ustawienia.wysylanie === 'ctrl'), zdjecia = uzyj(s => s.zdjecia), wybor = useRef(), [nad, setNad] = useState(false);
+  const wszystkie = uzyj(s => s.wpisy), aktywny = uzyj(s => s.aktywny), czat = uzyj(s => s.czat), stan = uzyj(s => s.stan), srodek = useRef(), lista = useRef(), tresc = useRef(), pisanie = useRef(), klei = useRef(true), [odklejone, setOdklejone] = useState(false), nowy = aktywny === null && !wszystkie.length, ctrl = uzyj(s => s.ustawienia.wysylanie === 'ctrl'), zdjecia = uzyj(s => s.zdjecia), wybor = useRef(), [nad, setNad] = useState(false), szer = uzyj(s => (s.ustawienia.szeroko ? 1080 : 780));
   const wpisy = useMemo(() => wszystkie.filter(w => RYSUJ[w.t] && wRozmowie(w, czat)), [wszystkie, czat]), { kroki, schowane } = useMemo(() => scal(wpisy), [wpisy]);
   // Rozmowa trzyma się dołu. Dopóki jest w niej sama karta agenta, nic jej nie przewija: otwiera się od góry i zostaje tam, gdzie ustawił ją użytkownik.
   const samaKarta = () => tresc.current.lastElementChild?.id === 'profil';
@@ -206,10 +210,10 @@ export function Rozmowa() {
     {nad && <div id="upusc" className="pointer-events-none absolute inset-3 z-10 grid place-items-center rounded-3xl border-2 border-dashed border-linia-mocna bg-[color-mix(in_srgb,var(--okno)_95%,transparent)] text-[17px] font-semibold"><span className="flex items-center gap-2.5"><ImagePlus size={22} />{T.upusc}</span></div>}
     <div ref={lista} id="lista" role="log" aria-label={czat ? T.pokazWatek(ktoTo(czat).nazwa) : T.rozmowa} tabIndex={0} className={clsx('flex flex-col outline-none', nowy ? 'mt-auto flex-none pt-4' : 'min-h-0 flex-1 scroll-pb-(--pole) overflow-x-hidden overflow-y-auto overscroll-contain')} onWheel={sprawdz} onPointerUp={sprawdz} onKeyUp={sprawdz} onTouchEnd={sprawdz}>
       {nowy && <Powitanie />}
-      <ol ref={tresc} key={`${aktywny}:${czat}`} className="wpisy mx-auto grid w-full max-w-[780px] gap-5 px-6 pt-[22px] pb-(--pole) empty:p-0">{czat && <Profil k={czat} pusto={!wpisy.length} />}{wpisy.map(w => !schowane.has(w.id) && <Wpis key={w.id} w={w} kroki={kroki.get(w.id)} />)}<Pisze ostatni={wpisy.at(-1)} czat={czat} /></ol>
+      <ol ref={tresc} key={`${aktywny}:${czat}`} className="wpisy mx-auto grid w-full gap-5 px-6 pt-[22px] pb-(--pole) empty:p-0" style={{ maxWidth: szer }}>{czat && <Profil k={czat} pusto={!wpisy.length} />}{wpisy.map(w => !schowane.has(w.id) && <Wpis key={w.id} w={w} kroki={kroki.get(w.id)} />)}<Pisze ostatni={wpisy.at(-1)} czat={czat} /></ol>
     </div>
     {/* Na ekranie nowego projektu pole leży w zwykłym układzie. To ten sam element, żeby szkic i fokus nie ginęły przy zmianie projektu. */}
-    <div ref={pisanie} id={nowy ? undefined : 'pisanie'} className={nowy ? 'relative px-6 pb-5' : 'pointer-events-none absolute inset-x-0 bottom-0 bg-[linear-gradient(transparent,var(--okno)_44%)] px-6 pt-6 pb-[18px] niskie:px-3 niskie:pb-2.5'}><div className="relative mx-auto max-w-[780px]">
+    <div ref={pisanie} id={nowy ? undefined : 'pisanie'} className={nowy ? 'relative px-6 pb-5' : 'pointer-events-none absolute inset-x-0 bottom-0 bg-[linear-gradient(transparent,var(--okno)_44%)] px-6 pt-6 pb-[18px] niskie:px-3 niskie:pb-2.5'}><div className="relative mx-auto" style={{ maxWidth: nowy ? 780 : szer }}>
       {odklejone && wpisy.length > 0 && <button type="button" id="najnowsze" className="wjazd pointer-events-auto absolute bottom-full left-1/2 mb-2.5 flex h-9 -translate-x-1/2 items-center gap-1.5 rounded-full bg-najwyzej px-4 text-[13.5px] font-medium whitespace-nowrap shadow-[inset_0_0_0_1px_var(--linia-mocna),0_6px_20px_-6px_rgb(0_0_0/.4)]" onClick={naDol}><ArrowDown size={15} />{T.najnowsze}</button>}
       {!mozna && <p id="nieWZespole" className="pointer-events-auto mx-auto mb-2 w-fit rounded-2xl bg-okno px-3 py-1 text-center text-[13px] text-cichy">{T.nieWZespole}</p>}
       <form id="formularz" onSubmit={wyslij} className="pointer-events-auto rounded-[26px] bg-najwyzej p-3 shadow-[inset_0_1px_0_var(--blask),0_0_0_1px_var(--linia-mocna),0_22px_44px_-18px_var(--cien)] transition-shadow focus-within:shadow-[inset_0_1px_0_var(--blask),0_0_0_1.5px_var(--cichy),0_22px_44px_-18px_var(--cien)] niskie:p-[7px]" onClick={e => { if (!e.target.closest('button, input')) document.getElementById('pole').focus(); }}>
@@ -219,7 +223,7 @@ export function Rozmowa() {
         <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-[13px] pt-[3px] niskie:items-end niskie:gap-x-1.5 niskie:pt-0 niskie:[reading-flow:grid-rows]">
           <textarea id="pole" rows={1} maxLength={4000} autoComplete="off" disabled={!mozna} aria-label={napiszDo ?? T.wiadomosc} placeholder={!aktywny ? T.naPrzyklad : napiszDo ?? T.napisz} className="max-h-[min(160px,20vh)] col-span-full w-full min-w-0 resize-none bg-transparent px-1.5 leading-6 outline-none placeholder:text-cichy niskie:col-span-1 niskie:col-start-2 niskie:row-start-1 niskie:my-2 niskie:px-0" onPaste={e => { const p = [...e.clipboardData.files].filter(f => f.type.startsWith('image/')); if (p.length) { e.preventDefault(); dodajZdjecia(p); } }} onKeyDown={e => { if (e.key === 'Enter' && (ctrl ? e.ctrlKey : !e.shiftKey) && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form.requestSubmit(); } }} />
           <Podpowiedz t={T.dodajZdjecia} side="top"><button type="button" id="dodajZdjecia" className="kolko niskie:col-start-1 niskie:row-start-1 niskie:mb-1" aria-label={T.dodajZdjecia} onClick={() => wybor.current.click()}><ImagePlus size={18} /></button></Podpowiedz>
-          {!nowy && <Zeton k={adresat} />}
+          <div className="flex min-w-0 items-center gap-1.5 niskie:hidden">{!nowy && <Zeton k={adresat} />}<WyborModelu k={czat} /></div>
           <button type="button" id="stop" hidden={!dziala && !stoi} className={clsx('guzik col-start-3 niskie:row-start-1 niskie:mb-px', stoi && 'glowny')} onClick={stopWznow}>{stoi ? <Play size={14} fill="currentColor" /> : <Square size={12} fill="currentColor" />}<span id="stopTekst">{stoi ? T.wznow : T.stop}</span></button>
           <button id="wyslij" aria-label={T.wyslij} disabled={!mozna} className={clsx('col-start-4 grid size-10 place-items-center rounded-full transition-transform active:scale-95 disabled:opacity-40 niskie:row-start-1', stoi ? 'bg-dotyk text-tekst' : 'bg-pelny text-na-pelnym')}><ArrowUp size={19} strokeWidth={2.4} /></button>
         </div></form></div></div>
