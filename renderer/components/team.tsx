@@ -28,7 +28,7 @@ function Stations({ mode, chat, ruler = false }) {
 }
 /** The relay bar above the conversation: agents in working order, and the link between two of them is colored once the task has moved on. When space runs out the times disappear first, then the names; the faces stay. */
 export function Relay({ chat }) {
-  const exists = useStore(x => x.state.lineup.length > 1), nav = useRef(), ruler = useRef(), [mode, setMode] = useState('faces');
+  const exists = useStore(x => x.state.lineup.length > 1), nav = useRef(null), ruler = useRef(null), [mode, setMode] = useState('faces');
   // An invisible ruler shows how much room the stops take with and without times. Neither it nor the width of the bar depends on the mode, so measuring cannot loop.
   const measure = () => { if (!nav.current) return; const bounds = nav.current.getBoundingClientRect().width - 8, [full, names] = [...ruler.current.children].map(e => e.getBoundingClientRect().width); setMode(full <= bounds ? 'full' : names <= bounds ? 'names' : 'faces'); };
   // After every change it measures before painting, so the bar does not flash in another mode. The observer watches the width of the conversation and the loading of the font.
@@ -86,7 +86,7 @@ const SWITCH = 'relative flex h-7 items-center gap-1.5 rounded-full px-3 text-[1
 
 /** The running project next to the conversation. The desktop view is scaled down so the page looks as it does on a big screen. */
 function PanelPreview() {
-  const active = useStore(s => s.active), big = useStore(s => !!s.preview), filesOnly = useStore(s => s.state?.preview === 'files'), snapshot = useStore(s => s.entries.findLast(w => w.files?.length || w.t === 'final' || w.t === 'version')?.id ?? null), [address, setAddress] = useState(null), [phone, setPhone] = useState(false), [nr, setNr] = useState(0), field = useRef(), [stageSize, setStageSize] = useState(null);
+  const active = useStore(s => s.active), big = useStore(s => !!s.preview), filesOnly = useStore(s => s.state?.preview === 'files'), snapshot = useStore(s => s.entries.findLast(w => w.files?.length || w.t === 'final' || w.t === 'version')?.id ?? null), [address, setAddress] = useState(null), [phone, setPhone] = useState(false), [nr, setNr] = useState(0), field = useRef(null), [stageSize, setStageSize] = useState(null);
   useEffect(() => { setAddress(null); }, [active]);
   useEffect(() => { let live = true; if (active) previewAddress().then(a => { if (live) { setAddress(a); setNr(n => n + 1); } }); return () => { live = false; }; }, [active, snapshot]);
   useEffect(() => { const o = new ResizeObserver(([e]) => setStageSize({ w: e.contentRect.width, h: e.contentRect.height })); o.observe(field.current); return () => o.disconnect(); }, []);

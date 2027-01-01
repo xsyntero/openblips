@@ -37,7 +37,7 @@ function Preview({ address }) {
 export function AppWindow() {
   const done = useStore(s => s.done && !!s.state), isNew = useStore(s => s.active === null), blocker = useStore(s => !s.claude.ok && !s.section), intro = useStore(s => s.intro), section = useStore(s => s.section), state = useStore(s => s.state), roles = useStore(s => s.roles), address = useStore(s => s.preview), panel = useStore(s => s.panel), width = useStore(s => s.panelWidth), chat = useStore(s => s.chat), wideView = useWideView();
   const name = state?.name || state?.title; useEffect(() => { document.title = name ? `${name} – OpenBlips` : 'OpenBlips'; }, [name]);
-  const shortcuts = useRef(); useEffect(() => { const f = e => shortcuts.current?.(e); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
+  const shortcuts = useRef(undefined); useEffect(() => { const f = e => shortcuts.current?.(e); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
   if (!done) return <div className="drag-region h-full" />;
   const beside = wideView && panel, a = chat && inRound(state, chat);
   shortcuts.current = e => { if (!e.ctrlKey || e.altKey || e.shiftKey || intro || blocker || address || isUpdating()) return; const what = { n: () => { set({ section: null, agent: null }); newProject(); }, ',': () => openSettings(), k: () => document.getElementById('search')?.focus(), b: () => section || setPanel({ panel: !panel }) }[e.key.toLowerCase()]; if (what) { e.preventDefault(); what(); } };

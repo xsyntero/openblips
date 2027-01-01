@@ -25,7 +25,7 @@ const Bar = ({ x, y = 70, w, h, r = w / 2 }) => <rect x={x - w / 2} y={y - h / 2
 const Shape = ({ d }) => <path d={d} fill={INK} stroke={INK} strokeWidth="4" strokeLinejoin="round" />;
 const PLAIN = {
   soft: both(x => <Bar x={x} w={13} h={25} />), box: both(x => <Bar x={x} w={20} h={20} r={6} />), capsule: both(x => <Bar x={x} w={24} h={13} r={6.5} />),
-  ball: both((x, i) => <Stroke d={i ? 'M84 60l-11 10 11 10' : 'M36 60l11 10-11 10'} />), balloon: both(x => <Stroke d={`M${x - 9} 67q9 11 18 0`} />),
+  ball: both((_x, i) => <Stroke d={i ? 'M84 60l-11 10 11 10' : 'M36 60l11 10-11 10'} />), balloon: both(x => <Stroke d={`M${x - 9} 67q9 11 18 0`} />),
   crystal: both(x => <><circle cx={x} cy="70" r="13" fill={INK} /><circle cx={x + 4} cy="65" r="4.6" fill="#fff" /></>),
   house: both(x => <Shape d={`M${x} 58l10 12-10 12-10-12z`} />), bucket: both(x => <Shape d={`M${x - 10.5} 75a10.5 10.5 0 0 1 21 0z`} />),
   cone: both((x, i) => <Bar x={x} y={i ? 70.5 : 75.5} w={14} h={i ? 29 : 19} r={5.5} />), ears: both(x => <Stroke d={`M${x} 60v20M${x - 10} 70h20`} />),

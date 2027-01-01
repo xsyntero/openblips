@@ -12,7 +12,7 @@ import { VersionCard } from './update.tsx';
 import { RoutineCard, Routines } from './routines.tsx';
 
 function RenameField({ p }) {
-  const r = useRef(), finish = useRef(false); useEffect(() => { r.current.focus(); r.current.select(); }, []);
+  const r = useRef(null), finish = useRef(false); useEffect(() => { r.current.focus(); r.current.select(); }, []);
   const close = save => { if (finish.current) return; finish.current = true; save ? rename(p.id, r.current.value) : set({ renaming: null }); };
   return <input ref={r} defaultValue={p.name} maxLength={60} aria-label={T.projectName} className="name-field my-1 h-10 w-full rounded-xl bg-surface px-3 font-medium shadow-[inset_0_0_0_1.5px_var(--ink)] outline-none"
     onBlur={() => close(true)} onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); close(e.key === 'Enter'); } }} />;
