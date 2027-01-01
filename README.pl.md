@@ -20,7 +20,7 @@ Piszesz jedno zdanie. Agenci dopytują, planują, budują, dopracowują i testuj
 
 ![Nagranie z OpenBlips: z jednego zdania powstaje gra o kocie, który łowi ryby, a agenci podają sobie pracę](images/demo.webp)
 
-<p align="center"><sub>Prawdziwy przebieg w przyspieszeniu: 8 minut pracy w 40 sekund.</sub></p>
+<p align="center"><sub>Prawdziwy przebieg w przyspieszeniu: 16 minut pracy w 45 sekund.</sub></p>
 
 OpenBlips jest dla osób, które mają pomysł, a nie piszą kodu. Nie ma tu terminala ani technicznych pytań i niczego nie trzeba najpierw ustawiać. Aplikacja korzysta z Twojej subskrypcji Claude przez oficjalny program [Claude Code](https://claude.com/claude-code) na Twoim komputerze.
 
