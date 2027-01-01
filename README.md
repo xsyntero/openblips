@@ -31,7 +31,7 @@ OpenBlips is made for people who have an idea and don't write code. There is no 
 
 ![You write to the Planner, who hands the task to the Builder or the Coder, then the Artist, then the Tester. The Tester sends problems back or approves the result.](images/flow.svg)
 
-1. **Write what you want.** "A website about my plants" is enough. You can add up to 8 of your own photos, and text, CSV or PDF files.
+1. **Write what you want.** "A website about my plants" is enough. You can add up to 8 of your own photos, and text, CSV or PDF files. You can also dictate: click the microphone and speak in English or Polish.
 2. **Answer a few questions.** The Planner asks about the mood, who it's for and what matters most, with ready answers to click. Not sure? Pick **Choose for me**.
 3. **Accept the team.** The Planner suggests who should work on this project. Start right away, or change the line-up.
 4. **Watch the work move.** A strip above the conversation shows who has the work now and who is next. Each handoff appears in the conversation with the task and a list of what must be true when it's done.
@@ -75,7 +75,7 @@ The Researcher, Analyst, Sound Designer, Editor and Translator join when a proje
 The recommended team works without any setup. When you want more, open **Settings**, then **Team**:
 
 - **Change an agent:** name, color, head, Claude model, how long they think and what they have access to.
-- **Read and edit their instructions and skills.** You see exactly what each agent is told. You can write your own skill or add one from a folder, and go back to ours at any time.
+- **Read and edit their instructions and skills.** You see exactly what each agent is told. You can write your own skill, add one from a folder or from a GitHub link, and go back to ours at any time.
 - **See what they remember.** When you write "always" or "never", the team notes it for later projects. Every note is visible and can be deleted.
 - **Give lasting instructions**, such as "add my signature at the bottom of every page". The agent gets them in every project.
 - **Add up to six agents of your own.** Describe the job in everyday words. There are examples to start from.
@@ -147,7 +147,8 @@ Then:
 | **The internet** | Agents who need it, such as the Researcher, can search and read pages. You can turn this off for everyone. |
 | **Your Claude account** | You sign in through Claude Code. OpenBlips never sees your password. |
 | **Sent to Anthropic** | Your messages, attachments and project files, through Claude Code, under your own account. |
-| **Sent to GitHub** | A check for new versions of the app, and the download. |
+| **Your voice** | Speech turns into text on your computer. Recordings are not saved or sent anywhere. Before the first dictation the app asks to download a speech model (672 MB) from Hugging Face. |
+| **Sent to GitHub** | A check for new versions of the app, and the download. When you add a skill from a link, also a request for that skill. |
 | **Sent to us** | Nothing. OpenBlips has no account, no server and no analytics of its own. |
 
 Want to approve everything yourself? In **Settings**, then **Work**, set access to **Ask every time**.
@@ -229,6 +230,7 @@ The first start downloads Electron. `npm run build` builds the window and the re
 | [`src/`](src) | The app itself: teams, handoffs, previews, updates, texts in both languages |
 | [`src/roles.mjs`](src/roles.mjs) | The agents: their instructions, models, tools and ready-made teams |
 | [`renderer/`](renderer) | The window, in React |
+| [`effects/`](effects) | Ready-made page elements that the agents can use, such as a gallery or a price list |
 | [`test/`](test) | Tests. Some run on their own, such as `node test/versions.mjs`. Others drive the real window, and a few use your Claude limit. |
 | [`scripts/`](scripts) | Release script and asset collector |
 

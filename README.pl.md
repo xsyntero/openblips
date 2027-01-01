@@ -33,7 +33,7 @@ Aplikacja jest po polsku i po angielsku. Polski włącza się sam, gdy Windows j
 
 ![Piszesz do Planisty, który przekazuje zadanie Budowniczemu albo Programiście, potem pracuje Grafik, a na końcu Tester. Tester odsyła usterki albo zatwierdza wynik.](images/flow.pl.svg)
 
-1. **Napisz, co chcesz zrobić.** Wystarczy „strona o moich roślinach”. Możesz dodać do 8 własnych zdjęć naraz oraz pliki tekstowe, CSV i PDF.
+1. **Napisz, co chcesz zrobić.** Wystarczy „strona o moich roślinach”. Możesz dodać do 8 własnych zdjęć naraz oraz pliki tekstowe, CSV i PDF. Możesz też dyktować: kliknij mikrofon i mów po polsku albo po angielsku.
 2. **Odpowiedz na kilka pytań.** Planista pyta o nastrój, odbiorców i to, co najważniejsze. Gotowe odpowiedzi wystarczy kliknąć, a wybór możesz też zostawić jemu.
 3. **Zatwierdź zespół.** Planista proponuje, kto zajmie się projektem. Zacznij od razu albo zmień skład.
 4. **Patrz, jak praca krąży.** Pasek nad rozmową pokazuje, kto teraz pracuje i kto będzie następny. Każde przekazanie widać w rozmowie: jest zadanie i lista warunków, które trzeba spełnić.
@@ -68,7 +68,7 @@ Skład zależy od projektu. Stronę robią Planista, Budowniczy i Tester, a Graf
 Zalecany zespół działa bez żadnych ustawień. W **Ustawieniach** możesz więcej:
 
 - **Zmień agenta:** imię, wygląd, model Claude, czas na myślenie i dostęp.
-- **Przeczytaj i popraw jego instrukcję i skille.** Widzisz dokładnie, co agent dostaje. Możesz napisać własny skill albo dodać go z folderu i w każdej chwili wrócić do naszej wersji.
+- **Przeczytaj i popraw jego instrukcję i skille.** Widzisz dokładnie, co agent dostaje. Możesz napisać własny skill albo dodać go z folderu lub z linku do GitHuba i w każdej chwili wrócić do naszej wersji.
 - **Zobacz, co pamięta.** Gdy napiszesz „zawsze” albo „nigdy”, zespół zapisuje to na następne projekty. Każdą notatkę widać i można ją skasować.
 - **Daj stałe wskazówki**, na przykład „dodawaj mój podpis na dole strony”.
 - **Dodaj do sześciu własnych agentów.**
@@ -138,7 +138,8 @@ Potem:
 | **Internet** | Szukają w nim tylko agenci, którzy tego potrzebują, na przykład Badacz. Możesz to wyłączyć dla wszystkich. |
 | **Twoje konto Claude** | Logujesz się przez Claude Code. OpenBlips nie widzi Twojego hasła. |
 | **Do Anthropic** | Trafiają Twoje wiadomości, załączniki i pliki projektu, przez Claude Code, z Twojego konta. |
-| **Do GitHuba** | Trafia pytanie o nową wersję aplikacji i jej pobranie. |
+| **Twój głos** | Mowa zamienia się w tekst na Twoim komputerze. Nagrania nie są zapisywane ani nigdzie wysyłane. Przed pierwszym dyktowaniem aplikacja pyta o zgodę na pobranie modelu mowy (672 MB) z Hugging Face. |
+| **Do GitHuba** | Trafia pytanie o nową wersję aplikacji i jej pobranie. Gdy dodajesz skill z linku, także prośba o ten skill. |
 | **Do nas** | Nic. OpenBlips nie ma własnych kont, serwera ani statystyk. |
 
 Chcesz zatwierdzać wszystko? W **Ustawieniach**, w dziale **Praca**, wybierz dostęp **Pytaj za każdym razem**.
