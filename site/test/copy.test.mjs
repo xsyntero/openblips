@@ -39,3 +39,11 @@ test('there are eight questions and the headline is the approved one', () => {
 test('mint is the color of the logo in the app', () => {
   assert.ok(fs.readFileSync(new URL('../../renderer/components/logo.jsx', import.meta.url), 'utf8').includes(`mint: '${MINT}'`));
 });
+
+test('every icon named in the page and in the manifest is there, and the tab icon is mint', () => {
+  const site = new URL('../', import.meta.url), read = file => fs.readFileSync(new URL(file, site), 'utf8');
+  const named = [...read('index.html').matchAll(/<link rel="(?:icon|apple-touch-icon|manifest)"[^>]*href="\/([^"]+)"/g)].map(m => m[1]);
+  assert.equal(named.length, 4);
+  for (const file of [...named, ...JSON.parse(read('public/site.webmanifest')).icons.map(i => i.src.slice(1))]) assert.ok(fs.existsSync(new URL(`public/${file}`, site)), file);
+  assert.ok(read('public/favicon.svg').includes(MINT));
+});
