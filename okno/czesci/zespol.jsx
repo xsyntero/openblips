@@ -86,7 +86,7 @@ const PRZELACZ = 'relative flex h-7 items-center gap-1.5 rounded-full px-3 text-
 
 /** Działający projekt obok rozmowy. Widok komputera jest pomniejszony, żeby strona wyglądała jak na dużym ekranie. */
 function PodgladWPanelu() {
-  const aktywny = uzyj(s => s.aktywny), duzy = uzyj(s => !!s.podglad), zapis = uzyj(s => s.wpisy.findLast(w => w.pliki?.length || w.t === 'final' || w.t === 'wersja')?.id ?? null), [adres, setAdres] = useState(null), [tel, setTel] = useState(false), [nr, setNr] = useState(0), pole = useRef(), [rozm, setRozm] = useState(null);
+  const aktywny = uzyj(s => s.aktywny), duzy = uzyj(s => !!s.podglad), samePliki = uzyj(s => s.stan?.podglad === 'pliki'), zapis = uzyj(s => s.wpisy.findLast(w => w.pliki?.length || w.t === 'final' || w.t === 'wersja')?.id ?? null), [adres, setAdres] = useState(null), [tel, setTel] = useState(false), [nr, setNr] = useState(0), pole = useRef(), [rozm, setRozm] = useState(null);
   useEffect(() => { setAdres(null); }, [aktywny]);
   useEffect(() => { let zywy = true; if (aktywny) adresPodgladu().then(a => { if (zywy) { setAdres(a); setNr(n => n + 1); } }); return () => { zywy = false; }; }, [aktywny, zapis]);
   useEffect(() => { const o = new ResizeObserver(([e]) => setRozm({ w: e.contentRect.width, h: e.contentRect.height })); o.observe(pole.current); return () => o.disconnect(); }, []);
@@ -99,7 +99,7 @@ function PodgladWPanelu() {
     <div ref={pole} className="mx-4 mb-4 grid min-h-0 flex-1 place-items-start justify-center">
       {adres && rozm && !duzy ? <div className={clsx('relative overflow-hidden bg-white', tel ? 'rounded-[22px] shadow-[0_0_0_5px_var(--najwyzej)]' : 'rounded-[18px] shadow-[0_0_0_1px_var(--linia-mocna)]')} style={{ width: Math.floor(baza * skala), height: wys }}>
         <iframe key={nr} title={T.podgladProjektu} src={adres} sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock" className="absolute top-0 left-0 origin-top-left border-0" style={{ width: baza, height: Math.ceil(wys / skala), transform: `scale(${skala})` }} />
-      </div> : !adres && <p className="mt-16 grid max-w-[28ch] justify-items-center gap-3 self-start text-center text-cichy"><MonitorPlay size={28} strokeWidth={1.6} />{T.brakPodgladu}</p>}
+      </div> : !adres && <p className="mt-16 grid max-w-[28ch] justify-items-center gap-3 self-start text-center text-cichy">{samePliki ? <><FolderOpen size={28} strokeWidth={1.6} />{T.brakPodgladuPliki}<button type="button" className="guzik maly" onClick={() => otworzFolder()}>{T.otworzFolder}</button></> : <><MonitorPlay size={28} strokeWidth={1.6} />{T.brakPodgladu}</>}</p>}
     </div>
   </div>;
 }

@@ -1,7 +1,7 @@
 // Środek: rozmowa zespołu albo rozmowa z jednym agentem.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowRight, ArrowUp, Check, ChevronRight, CircleAlert, Clock, Files, FolderLock, FolderOpen, Gamepad2, History, ImagePlus, MousePointerClick, PanelsTopLeft, PencilLine, Play, ShieldQuestion, Shuffle, Square, SquareCheckBig, X } from 'lucide-react';
-import { uzyj, napisz, odpowiedz, podglad, stopWznow, zaloguj, fokus, dodajZdjecia, usunZdjecie, wrocDoWersji, otworzCzat, pokazKarte, otworzUstawienia } from '../dane.js';
+import { uzyj, napisz, odpowiedz, podglad, stopWznow, zaloguj, fokus, dodajZdjecia, usunZdjecie, wrocDoWersji, otworzCzat, pokazKarte, otworzUstawienia, pliki as otworzFolder } from '../dane.js';
 import { czynnosc, dlugo, duza, ktoTo, godzina, chwila, stanAgenta, termin, wRundzie, T } from '../teksty.js';
 import { clsx, Czas, Imie, JakPlik, PIGULKA, Podpowiedz, Twarz, ZnakKroku } from './podstawy.jsx';
 import { Czat } from './zespol.jsx';
@@ -95,7 +95,7 @@ const wstaw = t => { const p = document.getElementById('pole'); p.value = t; fok
 function Final({ w, kroki }) {
   const ostatni = uzyj(s => s.stan.faza === 'wolne' && s.wpisy.at(-1)?.id === w.id), powrot = uzyj(s => s.stan.faza !== 'praca' && !!s.stan.wersje?.includes(w.id) && s.stan.obecna !== w.id);
   const obejrzyj = T.podglad[w.podglad] ?? (w.podglad || T.podglad.inne), [swiezo] = useState(() => swiezy(w)), [trwa, setTrwa] = useState(swiezo); useEffect(() => { if (trwa) { const t = setTimeout(() => setTrwa(false), 6000); return () => clearTimeout(t); } }, [trwa]);
-  const zle = w.sprawdzone === false, sa = w.zrobione?.length > 0, uwagi = w.uwagi?.length > 0;
+  const zle = w.sprawdzone === false, sa = w.zrobione?.length > 0, uwagi = w.uwagi?.length > 0, folder = w.podglad === 'pliki';
   return <Dymek w={w} swietuje={trwa} szeroki klasa="final" pod={ostatni && w.nastepne?.length > 0 && <div className="nastepne mt-4"><p className="mb-2 text-[13.5px] text-cichy">{T.coDalej}</p><div className="flex flex-wrap gap-2">{w.nastepne.map(t => <button key={t} type="button" className={`${PIGULKA} text-left`} onClick={() => wstaw(t)}>{t}</button>)}</div></div>}>
     <p className="text-[16.5px] leading-snug font-medium">{w.tekst}</p>
     {w.miniatura && <button type="button" className={`${KAFEL} mt-3 block w-full overflow-hidden`} aria-label={obejrzyj} onClick={podglad}><img src={w.miniatura} alt={T.miniatura} className="aspect-[16/9] w-full object-cover object-top transition-transform duration-500 hover:scale-[1.02]" /></button>}
@@ -104,7 +104,7 @@ function Final({ w, kroki }) {
       {uwagi && <section className={`${KAFEL} uwagi p-3.5`}><h4 className="text-[13px] font-medium">{zle ? T.doPoprawy : T.wartoWiedziec}</h4><div className="text-[13.5px] text-cichy"><Lista t={w.uwagi} zle={zle} /></div></section>}</div>}
     {w.pliki?.length > 0 && <ZmienionePliki pliki={w.pliki} className="mt-2.5" />}
     <Praca w={w} kroki={kroki} />
-    <div className="mt-4 flex flex-wrap gap-2"><button type="button" className="guzik glowny" onClick={podglad}><Play size={15} fill="currentColor" />{obejrzyj}</button><button type="button" className="guzik" onClick={() => pokazKarte('pliki')}><FolderOpen size={16} />{T.pokazPliki}</button>{powrot && <button type="button" className="wersja guzik" onClick={() => wrocDoWersji(w.id)}><History size={16} />{T.wrocDoWersji}</button>}</div>
+    <div className="mt-4 flex flex-wrap gap-2"><button type="button" className="guzik glowny" onClick={folder ? () => otworzFolder() : podglad}>{folder ? <FolderOpen size={16} /> : <Play size={15} fill="currentColor" />}{obejrzyj}</button><button type="button" className="guzik" onClick={() => pokazKarte('pliki')}><Files size={16} />{T.pokazPliki}</button>{powrot && <button type="button" className="wersja guzik" onClick={() => wrocDoWersji(w.id)}><History size={16} />{T.wrocDoWersji}</button>}</div>
   </Dymek>;
 }
 /** Ślad w rozmowie zespołu po wiadomości napisanej wprost do agenta. */

@@ -31,6 +31,12 @@ const GAME = `How you make a good small game:
 const HANDOVER = `When you finish, call the "oddaj" tool with a short description for the next person. After that, stop and write nothing more. Don't write comments while you work either.`;
 const FINISHED = `You get a working project. Read its files first. If your job is about something people see or hear, open the project in the browser and look at it before and after. Change only what your job needs and don't break anything else. If there is nothing for you to do, change nothing and say so when you hand in the work.`;
 
+const FILES = `Technical rules:
+- The project is a folder of finished files, not a web page. The user opens them with a double click on Windows, so choose types that open there without installing anything: .txt for plain notes, .html with print styles for anything to read, print or look at, .csv for tables, .svg for drawings. Everything works without internet.
+- Name files in plain words, in the language of the user. Keep few of them, and make it obvious which one to open first.
+- Everything is complete and ready to use. Don't invent facts, people or numbers. List examples to replace when you hand in the work.
+- If someone worked on the project before you, read their files first and change only what your job needs. The user's own photos are in the "photos" folder: never rename or delete them.`;
+
 /** W jakim języku agent mówi. Planista słucha użytkownika, reszta dostaje język razem z zadaniem. */
 export const mowa = (rola, jezyk) => (rola === 'planista'
   ? `Language: always write in the language the user writes in. If you can't tell which one it is, write in ${jezyk}. This covers questions, answers to pick, plans and tasks.`
@@ -92,6 +98,22 @@ ${LOOK}`,
 
 ${GAME}`,
     zasady: [COMMON, TECHNICAL, HANDOVER],
+  },
+  narzedziowiec: {
+    nazwa: 'Toolmaker', model: 'opus', effort: 'medium', narzedzia: [...EDYCJA, 'PowerShell'], umiejetnosci: ['windows-tools', 'safe-files', 'data-cleaning'],
+    instrukcja: `You are the Toolmaker. You make small programs that do a boring job for the user on their own Windows computer: sort files, rename photos, join tables, count, convert.
+
+How you work:
+- Make the smallest thing that does the whole job. One task, one tool.
+- The user isn't a programmer. They start the tool with a double click, read plain sentences and always know what happened.
+- The user's files are precious. The tool first shows what it is going to do, and every change can be undone.
+- Try it on example data before you hand it in, and look at the result with your own eyes.`,
+    zasady: [COMMON, `Technical rules:
+- Work only in the project folder. Use only what is already on this computer: never install or download anything, never change the settings of the system, never look for the user's private files.
+- The project has: one file to start with a double click, the program itself, a short text file with instructions in the language of the user, and a folder with example data made by you.
+- Your commands run without a person at the keyboard. Don't start anything that opens a window, waits for a key or runs forever: give the program a way to run on the example data without questions.
+- The tool never deletes or overwrites files of the user.
+- If the user attached photos, they are in the "photos" folder: never rename or delete them.`, HANDOVER],
   },
   analityk: {
     nazwa: 'Analyst', model: 'opus', effort: 'medium', narzedzia: EDYCJA, pomoce: true, przegladarka: true, umiejetnosci: ['charts', 'data-cleaning'], dodatkowa: true,
@@ -184,16 +206,23 @@ ${opis}
   zasady: [COMMON, FINISHED, TECHNICAL, HANDOVER],
 };
 
+/** Agent, którego Planista ułożył do jednego projektu. Robi pliki, a nie stronę, i nie ma go w ustawieniach. */
+export const DOBRANY = { nazwa: 'Specialist', model: 'opus', effort: 'medium', narzedzia: EDYCJA, pomoce: true, przegladarka: true, umiejetnosci: [], instrukcja: WLASNY.instrukcja, zasady: [COMMON, FILES, HANDOVER] };
+
 /** Podstawa zespołu dla typu projektu. Resztę dodatkowych agentów dokłada `etapyZestawu`, wyłączonych. */
 export const ZESTAWY = {
   strona: { etapy: [{ rola: 'budowniczy' }, { rola: 'grafik', opcja: true, wlaczona: false }, { rola: 'tester', opcja: true, wlaczona: true }] },
   gra: { etapy: [{ rola: 'programista' }, { rola: 'grafik', opcja: true, wlaczona: true }, { rola: 'tester', opcja: true, wlaczona: true }] },
-  inne: { etapy: [{ rola: 'budowniczy' }, { rola: 'tester', opcja: true, wlaczona: true }] },
+  narzedzie: { etapy: [{ rola: 'narzedziowiec' }, { rola: 'tester', opcja: true, wlaczona: true }] },
+  inne: { etapy: [{ rola: 'tester', opcja: true, wlaczona: true }] },     // resztę układa Planista
 };
+/** Projekty, których wynikiem jest strona w przeglądarce. */
+export const WEB = ['strona', 'gra'];
 /** Wszyscy, którzy mogą pracować przy projekcie, w kolejności pracy. `chciani` to dodatkowi wybrani przez Planistę, `role` to agenci po zmianach użytkownika. */
 export function etapyZestawu(typ, chciani, role) {
   const z = ZESTAWY[typ].etapy, zZestawu = k => z.find(e => e.rola === k);
+  const pierwszy = Object.keys(role).find(k => role[k].tylkoTu);     // ten zespół bez niego nie istnieje
   return Object.keys(role).filter(k => k !== 'planista' && (zZestawu(k) || role[k].dodatkowa || (role[k].wlasny && !role[k].usuniety)))
-    .map(k => { const e = zZestawu(k); return e && !e.opcja ? { rola: k } : { rola: k, opcja: true, wlaczona: chciani.includes(k) || !!(e ? e.wlaczona : role[k].wlasny && role[k].zawsze) }; });
+    .map(k => { if (role[k].tylkoTu) return k === pierwszy ? { rola: k } : { rola: k, opcja: true, wlaczona: true }; const e = zZestawu(k); return e && !e.opcja ? { rola: k } : { rola: k, opcja: true, wlaczona: chciani.includes(k) || !!(e ? e.wlaczona : role[k].wlasny && role[k].zawsze) }; });
 }
 export const MAKS_POPRAWEK = 2;

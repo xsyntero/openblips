@@ -1,0 +1,15 @@
+// Prawdziwy Claude w trybie oszczędnym, na pustym korzeniu. --co=narzedzie: program na komputer. --co=inne: zespół ułożony przez Planistę.
+import fs from 'node:fs'; import path from 'node:path'; import assert from 'node:assert/strict'; import { execFileSync } from 'node:child_process'; import { nativeTheme } from 'electron';
+const PROSBA = { narzedzie: 'Mały program: w folderze leży plik tekstowy, a program liczy, ile razy występuje w nim każde słowo, i zapisuje wynik do tabeli. Uruchamiany dwuklikiem. Bez pytań, przyjmij rozsądne założenia.', inne: 'Ułóż mi plan biegania na 4 tygodnie, zaczynam od zera, trzy razy w tygodniu. Chcę jeden plik tekstowy, nie stronę. Bez pytań, przyjmij rozsądne założenia.' };
+export default async ({ w, js, zrzut, czekaj, napisz, spij }) => {
+  nativeTheme.themeSource = 'dark'; w.setContentSize(1360, 860); const co = process.argv.find(a => a.startsWith('--co=')).slice(5), k = process.argv.find(a => a.startsWith('--korzen=')).slice(9), t0 = Date.now(), sek = () => Math.round((Date.now() - t0) / 1000);
+  await js(`window.zespol.ustaw('powitane', true)`); await js(`window.zespol.tryb('oszczedny')`); await js('location.reload()'); await spij(900); await czekaj(`document.querySelector('.pusto')`, 20000); await napisz(PROSBA[co]);
+  const start = `document.querySelector('.karta .sklad') && [...document.querySelectorAll('.karta .guzik.glowny')].at(-1)`; await czekaj(start, 120000); await zrzut('zespol'); await js(`${start}.click()`);
+  try { await czekaj(`(document.querySelector('.final') && document.getElementById('stop').hidden) || document.querySelector('.wpisy > li .blad')`, 420000); } finally {
+    await zrzut('wynik'); const id = fs.readdirSync(path.join(k, 'projekty'))[0], f = path.join(k, 'projekty', id), d = JSON.parse(fs.readFileSync(path.join(k, 'rozmowy', `${id}.json`), 'utf8'));
+    console.log(`[${sek()} s]`, d.zestaw, JSON.stringify(d.etapy), JSON.stringify(Object.values(d.stan.zmiany ?? {}).map(x => [x.nazwa, x.opis]))); console.log('droga:', d.wpisy.filter(x => x.t === 'przekazanie').map(x => `${x.od}→${x.do}${x.poprawka ? '(poprawka)' : ''}`).join(' '));
+    for (const p of fs.readdirSync(f, { recursive: true, withFileTypes: true }).filter(x => x.isFile())) { const b = fs.readFileSync(path.join(p.parentPath, p.name)); console.log('plik', path.relative(f, path.join(p.parentPath, p.name)), b.length, b.subarray(0, 3).toString('hex')); }
+    for (const x of d.wpisy.filter(x => ['final', 'werdykt', 'zgoda', 'blad'].includes(x.t))) console.log(x.t, x.kto ?? '', JSON.stringify([x.tekst, x.punkty, x.zrobione, x.uwagi, x.cel, x.kod, x.podglad]).slice(0, 900));
+    assert.equal(d.zestaw, co); assert.equal(d.stan.podglad, 'pliki'); const cmd = fs.readdirSync(f).find(x => /\.(cmd|bat)$/i.test(x)); if (co === 'narzedzie') { assert(cmd, 'brak pliku na dwuklik'); try { console.log('uruchomienie:', execFileSync('cmd.exe', ['/c', cmd], { cwd: f, input: '\r\n\r\n\r\n', timeout: 30000, encoding: 'utf8' }).slice(-700)); } catch (e) { console.log('uruchomienie BŁĄD:', e.message.slice(0, 500)); } console.log('po uruchomieniu:', fs.readdirSync(f).join(' | ')); }
+  }
+};

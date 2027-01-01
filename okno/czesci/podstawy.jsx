@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { DropdownMenu, Tooltip, Dialog, Switch } from 'radix-ui';
 import { clsx } from 'clsx';
-import { Brush, Gamepad2, Hammer, Map, ScanSearch, X, FilePen, BookOpen, Monitor, Smartphone, MousePointerClick, TextCursorInput, Image, Keyboard, Shapes, Type, ScanEye, Search, Check, Puzzle, GraduationCap, Globe, Library, ChartColumn, AudioLines, SpellCheck, Languages, SquareTerminal } from 'lucide-react';
+import { Brush, Gamepad2, Hammer, Map, ScanSearch, X, FilePen, BookOpen, Monitor, Smartphone, MousePointerClick, TextCursorInput, Image, Keyboard, Shapes, Type, ScanEye, Search, Check, Puzzle, GraduationCap, Globe, Library, ChartColumn, AudioLines, SpellCheck, Languages, SquareTerminal, Wrench } from 'lucide-react';
 import { uzyj } from '../dane.js';
 import { dlugo, T } from '../teksty.js';
 import { Blip } from './blip.jsx';
@@ -14,6 +14,7 @@ export { clsx };
 const ZNAKI = {
   planista: { Znak: Map }, budowniczy: { Znak: Hammer }, programista: { Znak: Gamepad2 }, grafik: { Znak: Brush }, tester: { Znak: ScanSearch },
   badacz: { Znak: Library }, analityk: { Znak: ChartColumn }, dzwiekowiec: { Znak: AudioLines }, redaktor: { Znak: SpellCheck }, tlumacz: { Znak: Languages },
+  narzedziowiec: { Znak: Wrench },
 };
 /** Mały znak zajęcia. Agenci dodani przez użytkownika mają wspólny. */
 export const znakAgenta = k => ZNAKI[k]?.Znak ?? Puzzle;

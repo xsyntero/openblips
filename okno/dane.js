@@ -98,6 +98,8 @@ export async function wczytajKopie() {
 }
 export async function zapiszRozmowe(id) { const r = await api.zapiszRozmowe(id); if (r !== null) powiadom(r ? T.rozmowaZapisana : T.rozmowaBlad); }
 export const zmienAgenta = async (k, z) => przyjmijAgentow(await api.zmienAgenta(k, z));
+/** Agent ułożony do jednego projektu zostaje w zespole na stałe. */
+export async function zachowajAgenta(d) { const r = await api.dodajAgenta(d); await przyjmijAgentow(r.agenci); if (r.k) powiadom(T.zachowanoAgenta(d.nazwa)); }
 export async function dodajAgenta(d) { const r = await api.dodajAgenta(d); przyjmijAgentow(r.agenci); if (r.k) ustaw({ agent: null }); return r.k; }
 export async function usunAgenta(k) { const n = s.role[k].nazwa; ustaw({ agent: null }); przyjmijAgentow(await api.usunAgenta(k)); powiadom(T.agentUsuniety(n), async () => { ustaw({ toast: null }); przyjmijAgentow(await api.cofnijAgenta(k)); }); }
 /** Zalecane ustawienia z możliwością cofnięcia, bo wskazówki mogły być długo pisane. */

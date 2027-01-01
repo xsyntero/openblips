@@ -3,7 +3,8 @@ import { query, tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROLE, MAKS_POPRAWEK, etapyZestawu, mowa } from './zestawy.mjs';
+import { ROLE, MAKS_POPRAWEK, WEB, ZESTAWY, etapyZestawu, mowa } from './zestawy.mjs';
+import { GLOWY, KOLORY, WYGLAD_ROLI } from './wyglad.mjs';
 import { pomoce, CZCIONKI } from './pomoce.mjs';
 import { rodzina } from './modele.mjs';
 
@@ -35,6 +36,8 @@ export function grozne(polecenie, folder) {
   const t = String(polecenie); if (GROZNE.some(r => r.test(t))) return true;
   return [...t.matchAll(/"([a-z]:[^"]*)"|'([a-z]:[^']*)'|([a-z]:[\\/][^\s"';|)]*)/gi)].some(m => !wFolderze(folder, m[1] ?? m[2] ?? m[3]));
 }
+/** Czy w folderze jest już coś, co zrobił zespół. Zdjęcia użytkownika i notatki Badacza to jeszcze nie projekt. */
+const maPliki = folder => { try { return fs.readdirSync(folder, { withFileTypes: true }).some(e => (e.isDirectory() ? !['photos', 'notes', '__pycache__'].includes(e.name) && fs.readdirSync(path.join(folder, e.name)).length > 0 : !e.name.startsWith('.'))); } catch { return false; } };
 /** Rodzaj działania, na które można się zgodzić do końca zadania. */
 const RODZAJ = { Write: 'pliki', Edit: 'pliki', WebSearch: 'siec', WebFetch: 'siec', PowerShell: 'polecenia' };
 class Przerwane extends Error {}
@@ -78,6 +81,27 @@ export class Zespol {
   imie(k) { return this.role()[k]?.nazwa ?? 'Someone'; }
   /** Kto buduje projekt: pierwszy, kto nie tylko przygotowuje materiały. Do niego wracają poprawki i od niego zaczynają się zmiany. */
   glowny() { const role = this.role(); return this.etapy.find(k => !role[k]?.przygotowuje) ?? this.etapy[0]; }
+  /** Czy wynikiem jest strona w przeglądarce. Projekt z plikami staje się nią, gdy powstanie w nim index.html. */
+  web() { return !this.zestaw || WEB.includes(this.zestaw) || fs.existsSync(path.join(this.folder, 'index.html')); }
+  /** Co pokazuje przycisk przy wyniku. */
+  wynik() { return WEB.includes(this.zestaw) ? this.zestaw : this.web() ? 'inne' : 'pliki'; }
+  /** Czy jest już co zmieniać. */
+  istnieje() { return fs.existsSync(path.join(this.folder, 'index.html')) || (!this.web() && maPliki(this.folder)); }
+  /** Narzędzia Claude Code dla agenta w tym projekcie. Programu nie da się sprawdzić w przeglądarce, więc Tester dostaje polecenia, o ile ma je ktoś z budujących. */
+  narzedziaRoli(rola) { const role = this.role(), n = role[rola].narzedzia; return rola === 'tester' && !n.includes('PowerShell') && !this.web() && this.etapy.some(k => role[k]?.narzedzia.includes('PowerShell')) ? [...n, 'PowerShell'] : n; }
+  /** Poprawka do zasad, gdy projekt nie jest stroną. Narzędziowiec i agenci ułożeni do projektu mają to już w swoich. */
+  oProjekcie(rola) {
+    if (this.web() || rola === 'planista' || rola === 'narzedziowiec' || this.role()[rola].tylkoTu) return '';
+    if (rola !== 'tester') return `\n\nThis project isn't a web page but a folder of files. Rules about index.html, browsers, icons and fonts don't apply here. Read the files and do your job in them, keeping their types and names.`;
+    return `\n\nThis project isn't a web page, so there is nothing to open in the browser, and the rules about the browser, widths and "czytelnosc" don't apply. Check the result the way its user would: read every file made for them and compare it with the task.${this.narzedziaRoli('tester').includes('PowerShell') ? ' If it is a program, run it on its example data without questions or windows, run it a second time, and look at the files it made. Also read its code for anything that could delete or overwrite the user\'s files. Work only in the project folder and change nothing yourself.' : ' Check numbers, dates and names against each other, and look for anything missing, contradictory or made up.'} Say honestly what you could not check.`;
+  }
+  /** Ludzie ułożeni przez Planistę do tego projektu. Nowa propozycja zastępuje poprzednich. */
+  dobierz(nowi) {
+    const zajete = [...Object.values(this.role()).filter(r => !r.tylkoTu && !r.usuniety), ...nowi].map(r => r.nazwa.trim().toLowerCase()), zmiany = Object.fromEntries(Object.entries(this.stan.zmiany ?? {}).filter(([k]) => !k.startsWith('p-')));
+    const wolne = (lista, pole) => { const nie = ['planista', 'tester', 'badacz'].map(k => WYGLAD_ROLI[k][pole]); return lista.filter(x => !nie.includes(x)); }, kolory = wolne(Object.keys(KOLORY), 'kolor'), glowy = wolne(GLOWY, 'glowa');
+    nowi.forEach((n, i) => { zmiany[`p-${Math.random().toString(36).slice(2, 8).padEnd(6, '0')}`] = { nazwa: n.nazwa.trim(), opis: n.zajecie.trim(), instrukcja: n.instrukcja.trim(), kolor: kolory[i % kolory.length], glowa: glowy[i % glowy.length], ...(n.internet && { siec: true }), ...(n.polecenia && { polecenia: true }) }; });
+    return { zmiany, powtorka: nowi.some(n => zajete.filter(x => x === n.nazwa.trim().toLowerCase()).length > 1) };
+  }
   /** Kto jest w zespole. Użytkownik mógł zmienić imiona i dodać własnych agentów, a polecenia znają tylko zwykłe role. */
   oZespole(rola) {
     const role = this.role(), inne = Object.entries(role).filter(([k, r]) => !r.wlasny && r.wlasnaNazwa).map(([k, r]) => `the ${ROLE[k].nazwa} is called "${r.nazwa}"`);
@@ -161,9 +185,9 @@ export class Zespol {
   doAgenta(k, t, skrot, wstep = '') {
     const pisze = this.role()[k].narzedzia.includes('Write'), c = this.czat; this.czat = null; this.wpis({ t: 'prywatnie', kto: k, tekst: skrot }); this.czat = c;
     this.zmienione = {};
-    const jest = !this.sesje[k] && fs.existsSync(path.join(this.folder, 'index.html')) ? '\n\nThe project already exists in the folder. Read its files first.' : '';
+    const jest = !this.sesje[k] && this.istnieje() ? '\n\nThe project already exists in the folder. Read its files first.' : '';
     return { rola: k, poprawki: 0, start: pisze ? k : this.glowny(), bezposrednio: { kto: k, prosba: skrot.slice(0, 600) },
-      prompt: `${wstep}The user writes to you directly, without the Planner:\n${t}\n\nIf this is only a question, answer it with the "odpowiedz" tool and change nothing. If it asks ${pisze ? 'for a change, make it in the project files and then call "oddaj"' : 'you to check something, check it in the browser and then call "werdykt"'}. Do only what the message asks for.${jest}` };
+      prompt: `${wstep}The user writes to you directly, without the Planner:\n${t}\n\nIf this is only a question, answer it with the "odpowiedz" tool and change nothing. If it asks ${pisze ? 'for a change, make it in the project files and then call "oddaj"' : `you to check something, check it${this.web() ? ' in the browser' : ''} and then call "werdykt"`}. Do only what the message asks for.${jest}` };
   }
   /** Co użytkownik dopisał w trakcie pracy: najpierw wiadomości do zespołu, potem te wprost do agentów. */
   zKolejki() {
@@ -225,7 +249,7 @@ export class Zespol {
     let w = await this.tura(rola, prompt, krok);
     // Agent zapytany wprost może po prostu odpowiedzieć, o ile niczego nie zmienił.
     const sama = () => (b && rola !== 'planista' && !w.oddane && !w.werdykt && !this.dotkniete.size ? w.odpowiedz ?? w.tekst ?? null : null);
-    if (rola !== 'planista' && !w.oddane && !w.werdykt && sama() === null) w = { ...await this.tura(rola, `You haven't handed in the work. Finish it and call "${rola === 'tester' ? 'werdykt' : 'oddaj'}".`, { ...krok, otwarto: w.otwarto }), tekst: null };
+    if (rola !== 'planista' && !w.oddane && !w.werdykt && sama() === null) w = { ...await this.tura(rola, `You haven't handed in the work. Finish it and call "${rola === 'tester' ? 'werdykt' : 'oddaj'}".`, { ...krok, otwarto: w.otwarto, zajrzal: w.zajrzal }), tekst: null };
     if (rola === 'planista') {
       if (w.zadanie) { const { start } = w; this.zadanie = w.zadanie; this.zmienione = {}; this.pokaz({ zrobione: this.przed(start) }); return this.przekaz('planista', start, w.zadanie, { poprawki: 0, start }); }
       this.ustaw('planista', w.wynik ? 'skończył' : 'czeka', ['czeka']);
@@ -277,7 +301,7 @@ export class Zespol {
     const o = b.oddane, zle = !!werdykt && !werdykt.dziala;
     this.pokaz({ zrobione: ['planista', ...this.etapy] });
     if (!o) { this.wpis({ t: 'wiad', kto: 'tester', tekst: werdykt.wiadomosc, punkty: zle ? werdykt.uwagi : werdykt.sprawdzone, ok: !zle, ...praca }); return null; }
-    const { id } = this.wpis({ t: 'final', kto: werdykt ? 'tester' : o.kto, tekst: werdykt ? werdykt.wiadomosc : o.wiadomosc, zrobione: werdykt && !zle ? werdykt.sprawdzone : [], uwagi: [...(o.uwagi ?? []), ...(zle ? werdykt.uwagi : [])], nastepne: [], podglad: this.stan.podglad, miniatura: await this.obraz(), pliki: this.plikiZadania(), sprawdzone: werdykt ? !zle : null, ...(werdykt && praca) });
+    const { id } = this.wpis({ t: 'final', kto: werdykt ? 'tester' : o.kto, tekst: werdykt ? werdykt.wiadomosc : o.wiadomosc, zrobione: werdykt && !zle ? werdykt.sprawdzone : [], uwagi: [...(o.uwagi ?? []), ...(zle ? werdykt.uwagi : [])], nastepne: [], podglad: this.wynik(), miniatura: await this.obraz(), pliki: this.plikiZadania(), sprawdzone: werdykt ? !zle : null, ...(werdykt && praca) });
     const wersje = await this.zapiszWersje?.(id).catch(e => void this.log('nie zapisano wersji', e.message)); if (wersje) this.pokaz({ wersje, obecna: id });
     this.dopisek = `${this.dopisek ?? ''}Since your last turn the user asked ${this.imie(b.kto)} directly: "${b.prosba}". ${this.imie(o.kto)} reported: ${o.wiadomosc}${zle ? ` The Tester still sees problems: ${werdykt.uwagi.join('; ')}.` : ''} The project files have changed, so read them if you need to know what is there now. `;
     return null;
@@ -294,7 +318,7 @@ export class Zespol {
   }
   doPlanisty(co) {
     this.pokaz({ zrobione: ['planista', ...this.etapy] });
-    return { rola: 'planista', prompt: `The work has come back to you. ${co}${this.uwagi?.length ? ` Notes from the person who did it: ${this.uwagi.join('; ')}.` : ''}\nCall "oglos_wynik".`, final: true };
+    return { rola: 'planista', prompt: `The work has come back to you. ${co}${this.uwagi?.length ? ` Notes from the person who did it: ${this.uwagi.join('; ')}.` : ''}${this.web() ? '' : '\nThis project is a folder of files, not a page. Next to the result the app shows a button that opens the folder, so say in one plain sentence which file to open first.'}\nCall "oglos_wynik".`, final: true };
   }
   /** `praca`: co zrobił ten, kto oddaje (czas, kroki, zmienione pliki, miniatura). */
   przekaz(od, doKogo, z, dane, praca = {}) {
@@ -306,10 +330,10 @@ export class Zespol {
       : dane.poprawka === 'sprawdz'
         ? `The work is back after fixes. ${z.opis}\nCheck that the reported problems are gone and that nothing else broke.${lista ? ` Original conditions:\n${lista}` : ''}`
         : dane.bezposrednio && od !== 'planista'
-          ? `${this.imie(od)} made a change that the user asked for directly: "${dane.bezposrednio.prosba}"\nWhat was done: ${z.opis}\n\nCheck in the browser that this change works and that nothing else broke.`
+          ? `${this.imie(od)} made a change that the user asked for directly: "${dane.bezposrednio.prosba}"\nWhat was done: ${z.opis}\n\nCheck${this.web() ? ' in the browser' : ''} that this change works and that nothing else broke.`
         : `Task from: ${this.imie(od)}\nTitle: ${z.tytul}\n\n${z.opis}\n\n${lista ? `Done when:\n${lista}` : ''}${od !== 'planista' ? `\n\nOriginal task from the Planner:\n${this.zadanie.opis}` : ''}`;
     // Bez wcześniejszej sesji agent nie wie, że projekt już istnieje.
-    const jest = od === 'planista' && !this.sesje[doKogo] && fs.existsSync(path.join(this.folder, 'index.html')) ? '\n\nThe project already exists in the folder. Read its files first and change only what the task asks for.' : '';
+    const jest = od === 'planista' && !this.sesje[doKogo] && this.istnieje() ? '\n\nThe project already exists in the folder. Read its files first and change only what the task asks for.' : '';
     return { rola: doKogo, prompt: prompt + jest, ...dane };
   }
 
@@ -326,7 +350,7 @@ export class Zespol {
     }
   }
   async jednaTura(rola, prompt, krok) {
-    const r = this.role()[rola], w = { otwarto: krok.otwarto }, kr = { id: null, lista: [] }, otwarte = new Map();
+    const r = this.role()[rola], w = { otwarto: krok.otwarto, zajrzal: krok.zajrzal }, kr = { id: null, lista: [] }, otwarte = new Map();
     const kroki = (teraz, trwa = true) => { const n = this.wpis({ ...(kr.id ? { id: kr.id } : { t: 'kroki', kto: rola }), lista: [...kr.lista], teraz, trwa }); kr.id = n.id; };
     const robi = (teraz, wpis = true) => { this.ustaw(rola, 'pracuje', teraz); if (wpis) kroki(teraz); };
     this.ustaw(rola, 'pracuje', [rola === 'planista' ? (krok.final ? 'podsumowuje' : 'czytaWiad') : krok.poprawka === true ? 'czytaUwagi' : 'czytaZadanie']);
@@ -340,10 +364,10 @@ export class Zespol {
     const powod = () => (['authentication_failed', 'oauth_org_not_allowed'].includes(odmowa) ? new Logowanie() : odmowa === 'rate_limit' || limit !== null ? new Limit(limit ?? 0) : null);
     try {
       for await (const m of query({ prompt, options: {
-        cwd: this.folder, model: r.model, ...(this.zapasowy() && zapasowy(r.model) && { fallbackModel: zapasowy(r.model) }), effort: r.effort, systemPrompt: `${r.prompt}\n\n${mowa(rola, rola === 'planista' ? this.jezykAplikacji() : this.jezyk ?? this.jezykAplikacji())}${this.oUzytkowniku(rola)}${this.oUmiejetnosciach(rola)}${this.oZespole(rola)}\n\nProject folder: ${this.folder}`, resume: this.sesje[rola],
+        cwd: this.folder, model: r.model, ...(this.zapasowy() && zapasowy(r.model) && { fallbackModel: zapasowy(r.model) }), effort: r.effort, systemPrompt: `${r.prompt}\n\n${mowa(rola, rola === 'planista' ? this.jezykAplikacji() : this.jezyk ?? this.jezykAplikacji())}${this.oUzytkowniku(rola)}${this.oProjekcie(rola)}${this.oUmiejetnosciach(rola)}${this.oZespole(rola)}\n\nProject folder: ${this.folder}`, resume: this.sesje[rola],
         // Izolacja: żadnych ustawień, wtyczek, skilli ani połączeń z prywatnej konfiguracji użytkownika.
         settingSources: [], strictMcpConfig: true, skills: [],
-        tools: r.narzedzia, mcpServers: { zespol: serwer }, permissionMode: 'default', canUseTool: (n, i) => this.zgoda(rola, n, i),
+        tools: this.narzedziaRoli(rola), mcpServers: { zespol: serwer }, permissionMode: 'default', canUseTool: (n, i) => this.zgoda(rola, n, i),
         pathToClaudeCodeExecutable: this.claude(), abortController: ac, includePartialMessages: true, maxTurns: 150,
         stderr: d => this.log('claude:', d.trim()),
       } })) {
@@ -368,6 +392,7 @@ export class Zespol {
           for (const b of m.message.content) {
             if (b.type === 'text' && b.text.trim() && rola === 'planista' && !w.zadanie && !w.wynik) this.wpis({ t: 'wiad', kto: rola, tekst: b.text.trim() });
             if (b.type === 'text' && b.text.trim() && rola !== 'planista' && krok.bezposrednio) w.tekst = b.text.trim();
+            if (b.type === 'tool_use' && ['Read', 'PowerShell'].includes(b.name)) w.zajrzal = true;
             if (b.type === 'tool_use') { const o = opis(b.name, b.input, id => this.umiejetnosci?.opis(id)); if (o) { otwarte.set(b.id, o); robi(o); } }
           }
         } else if (m.type === 'user' && Array.isArray(m.message.content)) {
@@ -394,7 +419,7 @@ export class Zespol {
   /** Przy pełnym dostępie swobodnie w folderze projektu i w internecie, a o resztę pytamy. Przy „pytaj” pytamy też o każdy zapis, stronę i polecenie. Narzędzia dostaje tylko ten, kto ma je w roli. */
   async zgoda(rola, nazwa, wejscie) {
     if (nazwa.startsWith('mcp__zespol__')) return { behavior: 'allow', updatedInput: wejscie };
-    const cel = wejscie.file_path ?? wejscie.path, pytac = this.opcje().dostep === 'pytaj', nie = message => ({ behavior: 'deny', message }), tak = { behavior: 'allow', updatedInput: wejscie }, ma = this.role()[rola].narzedzia.includes(nazwa);
+    const cel = wejscie.file_path ?? wejscie.path, pytac = this.opcje().dostep === 'pytaj', nie = message => ({ behavior: 'deny', message }), tak = { behavior: 'allow', updatedInput: wejscie }, ma = this.narzedziaRoli(rola).includes(nazwa);
     if (nazwa === 'WebSearch' && ma) return pytac ? await this.zapytajOZgode(rola, nazwa, wejscie.query, wejscie) ?? nie('The user said no. Work with what you already have.') : tak;
     if (nazwa === 'WebFetch' && ma) return !publiczny(wejscie.url) ? nie('Only public web pages can be opened.') : pytac ? await this.zapytajOZgode(rola, nazwa, wejscie.url, wejscie) ?? nie('The user said no. Work with what you already have.') : tak;
     if (nazwa === 'PowerShell' && ma) { const zle = grozne(wejscie.command, this.folder); return !zle && !pytac ? tak : await this.zapytajOZgode(rola, nazwa, wejscie.command, wejscie, { stale: !zle }) ?? nie('The user said no. Find a way that stays inside the project folder and installs, downloads and deletes nothing.'); }
@@ -419,12 +444,20 @@ export class Zespol {
         return tekst(pytania.map((p, i) => `${p.pytanie}\n→ ${odp?.[i] || 'Choose for me'}`).join('\n'));
       }),
       tool('zaproponuj_zespol', 'Pick a ready-made team for the project and show the user a card with it. Waits until the user clicks the start button. Use it once, at the beginning of a new project.', {
-        typ: z.enum(['strona', 'gra', 'inne']).describe('strona: a website; gra: a browser game; inne: everything else'),
+        typ: z.enum(Object.keys(ZESTAWY)).describe('strona: a website or anything that works as a page, such as a calculator, a quiz or a list; gra: a browser game; narzedzie: a small program for the user\'s own computer that works on their files (sort photos, join tables, rename, convert); inne: everything else, such as a training plan, a story, a set of documents or a lesson'),
         nazwa_projektu: z.string().max(40).describe('Short project name, 2–4 words'),
         plan: z.array(z.string()).min(2).max(4).describe('What will be made, in short points the user will understand'),
         dodatkowi: z.array(z.enum(Object.keys(ROLE).filter(k => ROLE[k].dodatkowa))).max(4).default([]).describe(`Extra people, only when this request clearly needs them. Usually the list is empty, because everyone makes the work longer. ${Object.entries(ROLE).filter(([, r]) => r.dodatkowa).map(([k, r]) => `${k}: the ${r.nazwa}, when ${r.kiedy}`).join('; ')}.`),
-      }, async ({ typ, nazwa_projektu, plan, dodatkowi = [] }) => {
+        nowi: z.array(z.object({
+          nazwa: z.string().min(2).max(24).describe('What they are called, in the language of the user. A job, not a first name'), zajecie: z.string().min(5).max(300).describe('What they do in this project, one sentence in the language of the user'),
+          instrukcja: z.string().min(20).max(4000).describe('In English, 80 to 200 words: "You are the …", how an expert in this field works, what a good result looks like here, what to avoid, which file they make'),
+          internet: z.boolean().default(false).describe('Only when they must look up facts'), polecenia: z.boolean().default(false).describe('Only when they must run a program or a script'),
+        })).max(4).default([]).describe('Only for "inne": the people you put together for exactly this project, two to four, in working order. The first one makes the main part, each next one adds their own part to the same files. No checker here, because the Tester always joins at the end. For the other types leave it empty.'),
+      }, async ({ typ, nazwa_projektu, plan, dodatkowi = [], nowi = [] }) => {
         if (this.zestaw) return blad('The team is already chosen. Hand out the task right away.');
+        if (typ === 'inne' && !nowi.length) return blad('For this kind of project put the team together yourself: fill in "nowi" with two to four people who would do it well.');
+        const d = this.dobierz(typ === 'inne' ? nowi : []); if (d.powtorka) return blad('Every person needs a different name, also different from the people already on the team.');
+        if (JSON.stringify(d.zmiany) !== JSON.stringify(this.stan.zmiany ?? {})) this.ustawZmiany(d.zmiany);
         const role = this.role(), etapy = etapyZestawu(typ, dodatkowi, role);
         if (!this.stan.wlasnaNazwa) this.pokaz({ nazwa: nazwa_projektu });
         const sam = this.opcje().startSam ? etapy.filter(e => e.wlaczona).map(e => e.rola) : null;     // użytkownik woli nie klikać „Zaczynamy”
@@ -432,7 +465,7 @@ export class Zespol {
         if (typeof odp === 'string') return tekst(`The user didn't click the start button but wrote: ${odp}\nTake it into account and call "zaproponuj_zespol" again.`);
         const chciane = Array.isArray(odp) ? odp : [];
         this.zestaw = typ; this.etapy = etapy.filter(e => !e.opcja || chciane.includes(e.rola)).map(e => e.rola);
-        this.stan.podglad = typ; this.stan.sklad = ['planista', ...this.etapy];
+        this.stan.podglad = this.wynik(); this.stan.sklad = ['planista', ...this.etapy];
         for (const e of this.etapy) this.zmien(e, 'czeka', ['czekaZadanie']);
         this.pokaz({ ma: 'planista' });
         return tekst(`The user clicked the start button. Team, in working order: ${this.etapy.map(e => (role[e].wlasny ? `${role[e].nazwa} (their job: ${role[e].opis})` : role[e].nazwa)).join(', ')}. Now call "rozdaj_zadanie". ${this.imie(this.etapy[0])} starts.`);
@@ -445,7 +478,7 @@ export class Zespol {
       }, async a => {
         if (!this.zestaw) return blad('Call "zaproponuj_zespol" first.');
         if (krok.final) return blad('The work is finished. Call "oglos_wynik".');
-        const moga = this.etapy.filter(k => this.role()[k].narzedzia.includes('Write')), jest = fs.existsSync(path.join(this.folder, 'index.html')), kto = a.zaczyna?.trim().toLowerCase();
+        const moga = this.etapy.filter(k => this.role()[k].narzedzia.includes('Write')), jest = this.istnieje(), kto = a.zaczyna?.trim().toLowerCase();
         const start = kto && jest ? moga.find(k => [k, this.imie(k), ROLE[k]?.nazwa].some(x => x?.toLowerCase() === kto))  : jest ? this.glowny() : this.etapy[0];
         if (!start) return blad(`"${a.zaczyna}" can't start. Choose one of: ${moga.map(k => this.imie(k)).join(', ')}, or leave "zaczyna" out.`);
         w.zadanie = a; w.start = start; this.jezyk = a.jezyk; return tekst('Handed over. Stop now, write nothing.');
@@ -457,7 +490,7 @@ export class Zespol {
         if (!krok.final) return blad('There is no result to announce yet.');
         w.wynik = a;
         const miniatura = await this.obraz();
-        const { id } = this.wpis({ t: 'final', miniatura, kto: rola, tekst: a.wiadomosc, zrobione: a.zrobione, uwagi: a.do_wiedzy, nastepne: a.nastepne, podglad: this.stan.podglad, pliki: this.plikiZadania() });
+        const { id } = this.wpis({ t: 'final', miniatura, kto: rola, tekst: a.wiadomosc, zrobione: a.zrobione, uwagi: a.do_wiedzy, nastepne: a.nastepne, podglad: this.stan.podglad = this.wynik(), pliki: this.plikiZadania() });
         const wersje = await this.zapiszWersje?.(id).catch(e => void this.log('nie zapisano wersji', e.message)); if (wersje) this.pokaz({ wersje, obecna: id });
         return tekst('Announced. Stop now, write nothing.');
       }),
@@ -468,7 +501,7 @@ export class Zespol {
         sprawdzone: z.array(z.string()).max(8).describe('What you really checked, each item starting with a past-tense verb in the first person, such as "clicked", "filled in"'),
         uwagi: z.array(z.string()).max(6).describe('Problems to fix. Empty list when it works.'),
       }, async a => {
-        if (!w.otwarto) return blad('You have not opened the project in the browser. Check it first.');
+        if (this.web() ? !w.otwarto : !w.otwarto && !w.zajrzal) return blad(this.web() ? 'You have not opened the project in the browser. Check it first.' : 'You have not looked at any file yet. Check the project first.');
         if (a.dziala && !a.sprawdzone.length) return blad('Write what you checked.');
         if (!a.dziala && !a.uwagi.length) return blad('Write what needs fixing.');
         w.werdykt = a; return tekst('Accepted. Stop now, write nothing.');
@@ -480,7 +513,7 @@ export class Zespol {
         uwagi: z.array(z.string()).max(6).describe('Example data to replace and things that do not really work. Empty list if nothing.'),
       }, async a => {
         if (this.role()[rola].przygotowuje) { if (!fs.existsSync(path.join(this.folder, 'notes', 'research.md'))) return blad('Write what you found into notes/research.md first.'); }
-        else if (!fs.existsSync(path.join(this.folder, 'index.html'))) return blad('There is no index.html in the project folder.');
+        else if (this.web() ? !fs.existsSync(path.join(this.folder, 'index.html')) : !maPliki(this.folder)) return blad(this.web() ? 'There is no index.html in the project folder.' : 'There are no files in the project folder yet.');
         w.oddane = a; return tekst('Handed in. Stop now, write nothing.');
       }),
     ];

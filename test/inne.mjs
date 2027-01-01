@@ -1,10 +1,14 @@
-// Projekt spoza zestawów: uczciwe ostrzeżenie na karcie, zespół ogólny i działający wynik.
-export default async ({ js, zrzut, czekaj, napisz, klik, spij }) => {
-  const start = `[...document.querySelectorAll('.karta .guzik')].find(b => b.textContent === 'Zaczynamy')`;
-  await napisz('Potrzebuję kalkulatora, który liczy, ile farby kupić na pokój. Prosto, bez pytań.');
-  await czekaj(`${start} || document.querySelector('.karta form')`, 120000); if (await js(`!!document.querySelector('.karta form')`)) await klik('.karta form button[type=submit]');
-  await czekaj(start, 120000); await spij(500); await zrzut('karta'); console.log('UWAGA NA KARCIE:', await js(`document.querySelector('.karta .uwaga')?.textContent ?? 'brak'`));
-  await js(`${start}.click()`); await czekaj(`document.querySelector('.final') || document.querySelector('.wpisy > li.blad')`, 600000); await spij(800); await zrzut('koniec');
-  console.log('PRZEKAZANIA:', await js(`[...document.querySelectorAll('.przekazanie .kto')].map(x => x.textContent).join(' / ')`)); console.log('WYNIK:', await js(`document.querySelector('.final')?.innerText`));
-  await klik('.final .guzik'); await spij(1500); await zrzut('podglad');
+// Projekt inny niż strona i gra w oknie: karta ułożonego zespołu, wynik w plikach i agent, którego można zachować. Bez Claude, na korzeniu z inne-dane.
+import assert from 'node:assert/strict'; import { ipcMain, nativeTheme } from 'electron';
+export default async ({ w, js, zrzut, spij, klik, czekaj }) => {
+  nativeTheme.themeSource = process.argv.includes('--motyw=light') ? 'light' : 'dark'; w.setContentSize(1360, 860); const otwarte = []; ipcMain.removeHandler('folder'); ipcMain.handle('folder', (_e, id) => { otwarte.push(id); });
+  await js(`window.zespol.ustaw('powitane', true).then(() => 1)`); await js(`localStorage.setItem('panel', JSON.stringify({ panel: true, karta: 'podglad' }))`); await js('location.reload()'); await spij(900); if (await js(`!document.querySelector('.final')`)) { await js(`document.querySelector('.projekt, [data-projekt]')?.click()`); } await czekaj(`document.querySelector('.final')`, 4000); await spij(700);
+  // Wynik to pliki: główny przycisk otwiera folder, a panel nie obiecuje podglądu, którego nie będzie.
+  const T = await js(`[document.querySelector('.final .glowny').innerText.trim(), document.getElementById('podgladPanel').innerText.trim()]`); assert.match(T[0], /^(Otwórz folder|Open folder)$/); assert.match(T[1], /(nie strona|not a page)/); await zrzut('wynik'); await klik('.final .glowny'); await spij(200); assert.deepEqual(otwarte, ['bieganie']); assert.equal(await js(`document.getElementById('podglad')`), null);
+  // Karta zespołu ułożonego do projektu. Pierwszy z ułożonych zostaje zawsze, resztę można odznaczyć.
+  w.webContents.send('zdarzenie', 'wpis', { id: 'k1', t: 'zespol', kto: 'planista', typ: 'inne', plan: ['Plan na 8 tygodni', 'Posiłki', 'Sprawdzenie'], etapy: [{ rola: 'p-trener' }, { rola: 'p-dieta', opcja: true, wlaczona: true }, { rola: 'tester' }], czas: Date.now() }, 'bieganie'); await spij(900); assert(await js(`/specjalnie do tego projektu|just for this project/.test(document.querySelector('.uwaga').innerText)`)); await zrzut('karta');
+  // Agent z projektu: widać instrukcję i można go zachować na stałe, ale tylko raz.
+  await js(`document.querySelector('.czat-a[data-k=p-trener]').click()`); await spij(400); await klik('#edytujAgenta'); await czekaj(`document.getElementById('aZachowaj')`, 3000); await klik('#k-instrukcja'); await czekaj(`document.getElementById('aInstrukcja')`, 3000); assert.match(await js(`document.getElementById('aInstrukcja').value`), /running coach/); await zrzut('agent');
+  await klik('#aZachowaj'); await czekaj(`document.getElementById('aZachowaj').disabled`, 3000); const moi = (await js(`window.zespol.agenciProjektu('bieganie')`)), k = Object.keys(moi).find(x => x.startsWith('w-')); assert.match(moi[k].nazwa, /Trener|Coach/); assert.equal(moi[k].tylkoTu ?? false, false); assert.match((await js(`window.zespol.instrukcja('${k}')`)).tresc, /running coach/); await spij(300); await zrzut('zachowany');
+  w.setContentSize(900, 580); await klik('#zamknijUstawienia'); await spij(400); assert(await js(`document.documentElement.scrollWidth <= innerWidth`)); await zrzut('waskie');
 };

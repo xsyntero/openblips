@@ -1,16 +1,16 @@
 // Agenci po zmianach użytkownika: gotowe role z zestawy.mjs, poprawki do nich i agenci dodani własnoręcznie.
 // W ustawieniach zapisujemy tylko to, co różni się od zaleceń, więc nowa wersja aplikacji może zalecenia ulepszyć.
 // Kolejność, od najważniejszego: zmiana agenta w projekcie, zmiana całego zespołu w projekcie („*”), ustawienia agenta, model dla całego zespołu, tryb pracy.
-import { ROLE, WLASNY, polecenie } from './zestawy.mjs';
+import { ROLE, WLASNY, DOBRANY, polecenie } from './zestawy.mjs';
 import { KOLORY, GLOWY, WYGLAD_ROLI, WYSILKI } from './wyglad.mjs';
 import { GOTOWE } from './umiejetnosci.mjs';
 import { poprawny } from './modele.mjs';
 
 /** Ile limitu może zużywać zespół: rola → [model, wysiłek]. „zalecany" bierze wartości z zestawy.mjs. */
 export const TRYBY = {
-  oszczedny: { planista: ['sonnet', 'low'], budowniczy: ['sonnet', 'medium'], programista: ['sonnet', 'medium'], grafik: ['sonnet', 'low'], tester: ['sonnet', 'low'], badacz: ['sonnet', 'low'], analityk: ['sonnet', 'medium'], dzwiekowiec: ['sonnet', 'low'], redaktor: ['sonnet', 'low'], tlumacz: ['sonnet', 'low'], wlasny: ['sonnet', 'low'] },
+  oszczedny: { planista: ['sonnet', 'low'], budowniczy: ['sonnet', 'medium'], programista: ['sonnet', 'medium'], narzedziowiec: ['sonnet', 'medium'], grafik: ['sonnet', 'low'], tester: ['sonnet', 'low'], badacz: ['sonnet', 'low'], analityk: ['sonnet', 'medium'], dzwiekowiec: ['sonnet', 'low'], redaktor: ['sonnet', 'low'], tlumacz: ['sonnet', 'low'], wlasny: ['sonnet', 'low'] },
   zalecany: null,
-  dokladny: { planista: ['opus', 'medium'], budowniczy: ['opus', 'high'], programista: ['opus', 'high'], grafik: ['opus', 'high'], tester: ['opus', 'medium'], badacz: ['opus', 'medium'], analityk: ['opus', 'high'], dzwiekowiec: ['opus', 'high'], redaktor: ['opus', 'medium'], tlumacz: ['opus', 'high'], wlasny: ['opus', 'high'] },
+  dokladny: { planista: ['opus', 'medium'], budowniczy: ['opus', 'high'], programista: ['opus', 'high'], narzedziowiec: ['opus', 'high'], grafik: ['opus', 'high'], tester: ['opus', 'medium'], badacz: ['opus', 'medium'], analityk: ['opus', 'high'], dzwiekowiec: ['opus', 'high'], redaktor: ['opus', 'medium'], tlumacz: ['opus', 'high'], wlasny: ['opus', 'high'] },
 };
 export const MAKS_WLASNYCH = 6;
 const SIEC = ['WebSearch', 'WebFetch'], POLECENIA = ['PowerShell'];
@@ -44,7 +44,7 @@ export class Agenci {
   }
   /** Model z listy konta. Gdy konto go już nie ma, wraca null, czyli „weź następny”. */
   jest(id) { const l = this.modele(); return id && (!l || l.includes(id)) ? id : null; }
-  zalecane(k) { const baza = ROLE[k] ?? WLASNY, [model, wysilek] = TRYBY[this.u.tryb]?.[ROLE[k] ? k : 'wlasny'] ?? [baza.model, baza.effort]; return { model: this.jest(this.u.modelZespolu) ?? model, wysilek, umiejetnosci: baza.umiejetnosci, instrukcja: ROLE[k]?.instrukcja, siec: baza.narzedzia.includes(SIEC[0]), polecenia: baza.narzedzia.includes(POLECENIA[0]), ...(WYGLAD_ROLI[k] ?? { kolor: 'fiolet', glowa: 'kapsula' }) }; }
+  zalecane(k) { const baza = ROLE[k] ?? (TYLKO_TU.test(k) ? DOBRANY : WLASNY), [model, wysilek] = TRYBY[this.u.tryb]?.[ROLE[k] ? k : 'wlasny'] ?? [baza.model, baza.effort]; return { model: this.jest(this.u.modelZespolu) ?? model, wysilek, umiejetnosci: baza.umiejetnosci, instrukcja: ROLE[k]?.instrukcja, siec: baza.narzedzia.includes(SIEC[0]), polecenia: baza.narzedzia.includes(POLECENIA[0]), ...(WYGLAD_ROLI[k] ?? { kolor: 'fiolet', glowa: 'kapsula' }) }; }
   bezPustych(k, a) { const z = this.zalecane(k); return Object.fromEntries(Object.entries(niepuste(a)).filter(([p, v]) => !ROLE[k] || !takieSame(v, z[p]))); }
 
   /** Zmiany zapisane w projekcie przechodzą przez to samo sito. Klucz „*” to model i wysiłek całego zespołu. */
@@ -57,12 +57,13 @@ export class Agenci {
   /** Pełne role dla silnika, w kolejności pracy. Tester jest zawsze ostatni. Usunięci zostają, bo starsze projekty wciąż ich mają. */
   role(zmiany = {}) {
     const sa = this.skille(), { model, wysilek } = zmiany['*'] ?? {}, rola = k => {
-      const a = { ...this.u.agenci[k], ...(model && { model }), ...(wysilek && { wysilek }), ...zmiany[k] }, z = this.zalecane(k), g = ROLE[k], baza = g ?? WLASNY;
+      const a = { ...this.u.agenci[k], ...(model && { model }), ...(wysilek && { wysilek }), ...zmiany[k] }, z = this.zalecane(k), g = ROLE[k], baza = g ?? (TYLKO_TU.test(k) ? DOBRANY : WLASNY);
       const moze = (pole, lista) => (k !== 'planista' && (a[pole] ?? z[pole]) ? lista : []), narzedzia = k === 'planista' ? baza.narzedzia : [...baza.narzedzia.filter(n => !SIEC.includes(n) && !POLECENIA.includes(n)), ...(this.u.internet === false ? [] : moze('siec', SIEC)), ...moze('polecenia', POLECENIA)];
       return { ...baza, prompt: polecenie(baza, a.instrukcja ?? (g ? g.instrukcja : WLASNY.instrukcja(a.nazwa, a.opis))), narzedzia, nazwa: a.nazwa ?? baza.nazwa, wlasnaNazwa: a.nazwa, model: this.jest(a.model) ?? z.model, effort: a.wysilek ?? z.wysilek, wskazowki: a.wskazowki, umiejetnosci: sa.filter(x => (a.umiejetnosci ?? z.umiejetnosci).includes(x)), wlasny: !g, opis: a.opis, zawsze: a.zawsze === true, usuniety: a.usuniety === true, tylkoTu: TYLKO_TU.test(k) };
     };
-    const { tester: _, ...przed } = ROLE;
-    return Object.fromEntries([...Object.keys(przed), ...Object.keys(this.u.agenci).filter(k => !ROLE[k]), ...Object.keys(zmiany).filter(k => TYLKO_TU.test(k)), 'tester'].map(k => [k, rola(k)]));
+    // Agenci ułożeni do projektu budują go, więc idą zaraz po tych, którzy przygotowują materiały.
+    const gotowi = Object.keys(ROLE).filter(k => k !== 'tester'), ile = gotowi.findIndex(k => k !== 'planista' && !ROLE[k].przygotowuje);
+    return Object.fromEntries([...gotowi.slice(0, ile), ...Object.keys(zmiany).filter(k => TYLKO_TU.test(k)), ...gotowi.slice(ile), ...Object.keys(this.u.agenci).filter(k => !ROLE[k]), 'tester'].map(k => [k, rola(k)]));
   }
   /** To samo dla okna, bez poleceń. */
   dlaOkna(zmiany = {}) {
@@ -70,7 +71,7 @@ export class Agenci {
       return [k, { nazwa: a.nazwa ?? null, opis: a.opis ?? null, kolor: a.kolor ?? z.kolor, glowa: a.glowa ?? z.glowa, model: r.model, wysilek: r.effort, wskazowki: a.wskazowki ?? '', umiejetnosci: r.umiejetnosci, wlasny: r.wlasny, zawsze: r.zawsze, usuniety: r.usuniety, dodatkowa: !!r.dodatkowa, przygotowuje: !!r.przygotowuje, tylkoTu: r.tylkoTu, siec: r.narzedzia.includes(SIEC[0]), polecenia: r.narzedzia.includes(POLECENIA[0]), zmieniony: !r.wlasny && !!this.u.agenci[k], wlasne: Object.keys(this.u.agenci[k] ?? {}), wProjekcie: Object.keys(zmiany[k] ?? {}), zalecany: { model: z.model, umiejetnosci: this.skille().filter(x => z.umiejetnosci.includes(x)) } }]; }));
   }
   /** Instrukcja do pokazania i zmiany oraz zasady, których zmienić nie można. */
-  instrukcja(k, zmiany = {}) { const r = this.role(zmiany)[k]; if (!r) return null; const a = { ...this.u.agenci[k], ...zmiany[k] }, zalecana = ROLE[k]?.instrukcja ?? WLASNY.instrukcja(a.nazwa, a.opis); return { tresc: a.instrukcja ?? zalecana, zalecana, zasady: (ROLE[k] ?? WLASNY).zasady.join('\n\n'), zmieniona: !!a.instrukcja }; }
+  instrukcja(k, zmiany = {}) { const r = this.role(zmiany)[k]; if (!r) return null; const a = { ...this.u.agenci[k], ...zmiany[k] }, zalecana = ROLE[k]?.instrukcja ?? WLASNY.instrukcja(a.nazwa, a.opis); return { tresc: a.instrukcja ?? zalecana, zalecana, zasady: (ROLE[k] ?? (TYLKO_TU.test(k) ? DOBRANY : WLASNY)).zasady.join('\n\n'), zmieniona: !!a.instrukcja }; }
   zmien(k, zmiana) {
     const jest = this.u.agenci[k]; if (!ROLE[k] && (!jest || jest.usuniety)) return false;
     const c = oczysc(zmiana ?? {}, !ROLE[k]); if (!ROLE[k]) for (const p of ['nazwa', 'opis']) if (p in c && !c[p]) delete c[p];     // własny agent musi mieć nazwę i zajęcie

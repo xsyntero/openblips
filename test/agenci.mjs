@@ -31,7 +31,7 @@ a.zmien('budowniczy', { model: 'gpt', kolor: '"};x{', glowa: 5, wysilek: 'ultra'
 assert.equal(a.dlaOkna().budowniczy.zmieniony, true); assert.equal(a.dlaOkna().tester.zmieniony, false); assert(!JSON.stringify(a.dlaOkna()).includes('Technical rules'));
 a.przywroc('budowniczy'); assert.equal(u.agenci.budowniczy, undefined);
 assert.equal(a.dodaj({ nazwa: 'X' }), null); assert.equal(a.dodaj({ opis: 'x' }), null);
-const k = a.dodaj({ nazwa: 'Redaktor', opis: 'Poprawia teksty.', zawsze: true, model: 'haiku' }); assert.match(k, /^w-/); assert.deepEqual(Object.keys(a.role()), ['planista', 'badacz', 'budowniczy', 'programista', 'analityk', 'grafik', 'dzwiekowiec', 'redaktor', 'tlumacz', k, 'tester']);
+const k = a.dodaj({ nazwa: 'Redaktor', opis: 'Poprawia teksty.', zawsze: true, model: 'haiku' }); assert.match(k, /^w-/); assert.deepEqual(Object.keys(a.role()), ['planista', 'badacz', 'budowniczy', 'programista', 'narzedziowiec', 'analityk', 'grafik', 'dzwiekowiec', 'redaktor', 'tlumacz', k, 'tester']);
 assert(a.role()[k].prompt.includes('Poprawia teksty.')); a.zmien(k, { nazwa: ' ', opis: '' }); assert.equal(u.agenci[k].nazwa, 'Redaktor');
 a.tryb('oszczedny'); assert.equal(a.role().budowniczy.model, 'sonnet'); assert.equal(a.role()[k].model, 'sonnet'); a.tryb('dokladny'); assert.deepEqual([a.role().tester.model, a.role().budowniczy.effort], ['opus', 'high']); assert.equal(a.tryb('nie ma'), false); a.tryb('zalecany');
 a.usun(k); assert.equal(a.role()[k].usuniety, true); assert.equal(a.zmien(k, { nazwa: 'Y' }), false); a.cofnij(k); assert.equal(a.role()[k].usuniety, false); assert.equal(a.usun('tester'), false);
