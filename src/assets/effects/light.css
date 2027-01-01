@@ -1,0 +1,7 @@
+/* Cards lit by the cursor. --fx-light is the color of the light, --fx-reach how far it goes. Without a mouse the light rests at the top edge. */
+[data-fx=light]>*{position:relative;isolation:isolate;--x:50%;--y:-10%;--on:.45}
+[data-fx=light]>*::before,[data-fx=light]>*::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:var(--on);transition:opacity .25s cubic-bezier(.2,0,0,1)}
+[data-fx=light]>*::before{z-index:-1;background:radial-gradient(var(--fx-reach,340px) circle at var(--x) var(--y),color-mix(in srgb,var(--fx-light,#fff) 34%,transparent),transparent 70%)}
+/* The edge shines more than the surface, also on a neighbor when the cursor is close to it. */
+[data-fx=light]>*::after{padding:1.5px;background:radial-gradient(calc(var(--fx-reach,340px)*.8) circle at var(--x) var(--y),var(--fx-light,#fff),transparent 70%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+[data-fx=light].fx-lit>*{--on:1}

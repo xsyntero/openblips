@@ -1,0 +1,3 @@
+/* A living gradient behind content. Colors: --fx-1 (main), --fx-2, --fx-3 and --fx-4 (rare highlight). Without WebGL this still picture stays. */
+[data-fx=gradient]{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(80% 90% at 85% 10%,var(--fx-3),transparent 70%),radial-gradient(70% 80% at 10% 100%,var(--fx-4),transparent 65%),linear-gradient(120deg,var(--fx-1),var(--fx-2))}
+[data-fx=gradient]>canvas.fx-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
