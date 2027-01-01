@@ -222,21 +222,21 @@ You need Windows, [Node.js](https://nodejs.org) 22.12 or newer and Claude Code.
 git clone https://github.com/xsyntero/openblips.git
 cd openblips
 npm install --include=optional
-npm run okno
+npm run build
 npm start
 ```
 
-The first start downloads Electron. `npm run okno` builds the window, and `npm run instalator` builds the installer.
+The first start downloads Electron. `npm run build` builds the window, and `npm run dist` builds the installer.
 
 | Folder | What is inside |
 |---|---|
 | [`src/`](src) | The app itself: teams, handoffs, previews, updates, texts in both languages |
-| [`src/zestawy.mjs`](src/zestawy.mjs) | The agents: their instructions, models, tools and ready-made teams |
-| [`okno/`](okno) | The window, in React |
-| [`test/`](test) | Tests. Some run on their own, such as `node test/wersje.mjs`. Others drive the real window, and a few use your Claude limit. |
-| [`narzedzia/`](narzedzia) | Release script and asset collector |
+| [`src/roles.mjs`](src/roles.mjs) | The agents: their instructions, models, tools and ready-made teams |
+| [`renderer/`](renderer) | The window, in React |
+| [`test/`](test) | Tests. Some run on their own, such as `node test/versions.mjs`. Others drive the real window, and a few use your Claude limit. |
+| [`scripts/`](scripts) | Release script and asset collector |
 
-It's an Electron app built on the [Claude Agent SDK](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk), and it runs the Claude Code installed on your computer. Names and comments in the code are in Polish. The agents' instructions are in English.
+It's an Electron app built on the [Claude Agent SDK](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk), and it runs the Claude Code installed on your computer. Files and folders have English names, and the agents' instructions are in English. Comments and names inside the code are still in Polish.
 
 ## Report a problem or suggest something
 

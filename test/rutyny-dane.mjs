@@ -1,5 +1,0 @@
-// Korzeń do testu rutyn: rozmowy z lista-dane, jedna spóźniona rutyna i zwykły folder do otwarcia. node test/rutyny-dane.mjs <korzeń>
-import fs from 'node:fs'; import path from 'node:path'; await import('./lista-dane.mjs');
-const k = process.argv[2], plik = path.join(k, 'rozmowy', 'p0.json'), d = JSON.parse(fs.readFileSync(plik, 'utf8')), t = new Date(Date.now() - 2 * 3600e3);
-d.stan.rutyny = [{ id: 'rabc123', tekst: 'Dopisz na stronie jeden nowy przepis na zupę.', dni: [0, 1, 2, 3, 4, 5, 6], godzina: `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`, wlaczona: true, od: Date.now() - 3 * 864e5, ostatnio: 0 }]; fs.writeFileSync(plik, JSON.stringify(d));
-const f = path.join(k, 'Moja stronka'); fs.mkdirSync(path.join(f, 'zdjecia'), { recursive: true }); fs.writeFileSync(path.join(f, 'index.html'), '<h1>Moja stronka</h1>'); fs.writeFileSync(path.join(f, 'styl.css'), 'body{margin:0}'); fs.writeFileSync(path.join(f, 'zdjecia', 'opis.txt'), 'kot'); fs.writeFileSync(path.join(f, 'klucz.pem'), 'x'); fs.mkdirSync(path.join(k, 'pusty'), { recursive: true });

@@ -8,9 +8,9 @@
 !/NOTICE.md
 !/images/
 !/src/
-!/okno/
+!/renderer/
 !/test/
-!/narzedzia/
+!/scripts/
 !/build/
 !/package.json
 !/package-lock.json
@@ -18,6 +18,6 @@
 !/vite.config.mjs
 !/components.json
 !/jsconfig.json
-!/Uruchom.cmd
-/src/okno/dist/
+!/Start.cmd
+/src/window/dist/
 *.log

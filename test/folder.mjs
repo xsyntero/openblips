@@ -1,6 +1,6 @@
 // Istniejący folder jako projekt: kopia, oryginał nietknięty, bez ukrytych plików i cudzych bibliotek. Bez okna i bez Claude: node test/folder.mjs
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { obejrzyj, skopiuj } from '../src/folder.mjs'; import { Zespol } from '../src/zespol.mjs';
+import { obejrzyj, skopiuj } from '../src/folder.mjs'; import { Zespol } from '../src/team.mjs';
 const t = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-')), z = path.join(t, 'Moja strona'), na = path.join(t, 'projekty', 'moja-strona'), pisz = (p, c = 'x') => { fs.mkdirSync(path.dirname(path.join(z, p)), { recursive: true }); fs.writeFileSync(path.join(z, p), c); };
 for (const p of ['index.html', 'css/styl.css', 'Zdjęcia/łąka.jpg', '.git/config', '.haslo', 'node_modules/a/index.js', 'klucz.pem', 'podfolder/.ukryty/x']) pisz(p); fs.mkdirSync(path.join(z, 'pusty')); fs.mkdirSync(path.join(t, 'obcy')); fs.writeFileSync(path.join(t, 'obcy', 'cudzy.txt'), 'x'); fs.symlinkSync(path.join(t, 'obcy'), path.join(z, 'skrot'), 'junction');
 const o = obejrzyj(z, path.join(t, 'projekty')); assert.deepEqual([o.ok, o.pliki.sort()], [true, ['Zdjęcia/łąka.jpg', 'css/styl.css', 'index.html']]); assert.equal(o.pominiete, 1, 'klucz; reszta pominięta jest pomijana po cichu');
