@@ -7,7 +7,7 @@ export const otherLanguage = lang => lang === 'pl' ? 'en' : 'pl';
 /** The horizontal logo with the proportions from the brand kit: capitals stand on the line where the head ends. */
 export const Logo = () => <span className="flex items-end"><span className="-ml-[3px] mr-[2px] flex-none"><LogoMark size={31} /></span><span className="-mb-[4px] flex-none"><Wordmark h={18} /></span></span>;
 
-const Item = ({ children, ...link }) => <a className="rounded-full px-[14px] py-2 text-ink/85 transition-colors hover:text-ink" {...link}>{children}</a>;
+const Item = ({ children, ...link }) => <a className="flex min-h-11 items-center rounded-full px-[14px] text-ink/85 transition-colors hover:text-ink" {...link}>{children}</a>;
 
 export const Nav = ({ t, lang }) => <header className="relative z-10">
   <a href="#main" className="pill light fixed top-3 left-3 z-20 -translate-y-24 focus:translate-y-0">{t.skip}</a>

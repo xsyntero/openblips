@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
 import { ROLES, colorOf } from '../looks.js';
+import { useMotion } from '../motion.js';
 import { AgentBlip } from './AgentBlip.jsx';
 
 const STEP = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
 /** Everyone in a row. The chosen blip wakes up and the light of the section takes its color and place. */
 export const Team = ({ t }) => {
-  const [chosen, setChosen] = useState('planner'), row = useRef(null);
+  const [chosen, setChosen] = useState('planner'), row = useRef(null), { seen } = useMotion(row);
   const at = ROLES.indexOf(chosen);
   const arrows = event => {
     const to = { Home: 0, End: ROLES.length - 1 }[event.key] ?? (STEP[event.key] && (at + STEP[event.key] + ROLES.length) % ROLES.length);
@@ -20,7 +21,7 @@ export const Team = ({ t }) => {
       <h2>{t.title}</h2>
       <div className="team-row" role="radiogroup" aria-label={t.title} ref={row} onKeyDown={arrows}>
         {ROLES.map(role => <button key={role} type="button" role="radio" aria-checked={role === chosen} tabIndex={role === chosen ? 0 : -1} onClick={() => setChosen(role)}>
-          <AgentBlip role={role} size="100%" mood={role === chosen ? 'waiting' : 'sleeps'} alive={role === chosen} />
+          <AgentBlip role={role} size="100%" mood={role === chosen ? 'waiting' : 'sleeps'} alive={role === chosen && seen} />
           <span className="team-name">{t.roles[role].name}</span>
         </button>)}
       </div>

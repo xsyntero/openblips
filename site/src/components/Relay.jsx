@@ -49,7 +49,7 @@ export const Relay = ({ t, roles, lang }) => {
   return <section id="how" className="relay">
     <div className="relay-pin" ref={pin}>
       <div className="relay-stage">
-        <h2 className="wrap max-w-[1440px]">{t.title}</h2>
+        <h2 className="wrap">{t.title}</h2>
         <ol className="relay-tracks">{CREW.map((role, i) => <li key={role} className="track" data-role={role} data-open={i === active || undefined} style={{ '--a': colorOf(role) }}>
           <Antenna />
           <div className="track-screen" aria-hidden="true">
