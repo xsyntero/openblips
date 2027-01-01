@@ -161,6 +161,62 @@
   .window-project [data-state]{display:block;color:#a9a6ae}
   .window-project [data-state=now]{color:var(--color-ink)}
 }
+
+/* How it works: four agents as tracks. Here they stand open one under another: on phones, with less motion and without JavaScript. */
+.relay{padding-block:clamp(72px,9vw,120px)}
+.relay-tracks{display:grid;gap:96px;width:calc(100% - 24px);max-width:720px;margin:132px auto 0}
+.track{--side:14px;--top:22px;--sink:3px;position:relative;padding:var(--top) var(--side) 0;color:var(--color-dark)}
+/* The body. Its top edge has the head shape of the agent, because the shape says who is who. */
+.track::before{content:"";position:absolute;inset:0;background:var(--a);border-radius:52px 52px 28px 28px}
+.track[data-role=coder]{--top:58px;--sink:7px}.track[data-role=coder]::before{border-radius:min(50%,300px) min(50%,300px) 28px 28px/96px 96px 28px 28px}
+.track[data-role=artist]{--top:80px;--sink:9px}.track[data-role=artist]::before{border-radius:min(50%,300px) min(50%,300px) 28px 28px/140px 140px 28px 28px}
+.track[data-role=tester]{--top:38px}.track[data-role=tester]::before{border-radius:0 0 28px 28px;clip-path:polygon(0 100%,0px 85px,0.4px 78.3px,1.5px 71.9px,3.4px 65.7px,6.1px 59.7px,9.5px 53.9px,36.5px 14.1px,40.6px 9px,45.3px 5.1px,50.6px 2.3px,56.5px 0.6px,63px 0px,calc(100% - 63px) 0px,calc(100% - 56.5px) 0.6px,calc(100% - 50.6px) 2.3px,calc(100% - 45.3px) 5.1px,calc(100% - 40.6px) 9px,calc(100% - 36.5px) 14.1px,calc(100% - 9.5px) 53.9px,calc(100% - 6.1px) 59.7px,calc(100% - 3.4px) 65.7px,calc(100% - 1.5px) 71.9px,calc(100% - 0.4px) 78.3px,calc(100% - 0px) 85px,100% 100%)}
+.track-antenna{position:absolute;left:50%;bottom:calc(100% - var(--sink));width:var(--antenna,60px);aspect-ratio:28/36;transform:translateX(-50%)}
+.track-screen{position:relative;height:clamp(262px,66vw,420px);border-radius:38px;background:var(--color-dark);overflow:hidden}
+.track-work{position:absolute;inset:10px;display:grid;border-radius:29px;font-size:clamp(.76rem,3.3vw,1.3rem)}
+.track-eyes{display:none}
+.track-words{position:relative;padding:16px 10px 22px}
+.track-words h3{width:max-content;font-weight:700;font-size:1.5625rem;line-height:1.2;letter-spacing:-.02em}
+.track-words p{margin-top:4px;font-size:1.125rem;line-height:1.4;font-weight:500;text-wrap:pretty}
+.track button{display:none}
+.relay-fixes{margin-top:clamp(56px,7vw,96px);max-width:34em;font-size:clamp(1.125rem,1rem + .6vw,1.5rem);line-height:1.45;text-wrap:pretty}
+
+/* On a computer the section is four screens tall and its content stays in place. Relay.jsx has the same condition. */
+@media (min-width:900px) and (min-height:560px) and (prefers-reduced-motion:no-preference) and (scripting:enabled){
+  .relay{padding-top:0;scroll-margin-top:-26px}
+  .relay-pin{height:400vh}
+  .relay-stage{position:sticky;top:0;display:flex;flex-direction:column;height:100vh;overflow:clip;padding-top:clamp(36px,8vh,88px);--ease:cubic-bezier(.22,.8,.2,1)}
+  .relay-tracks{flex:1;display:flex;align-items:flex-end;gap:12px;width:100%;max-width:1440px;min-height:0;margin-top:0;padding-inline:24px;--words:clamp(100px,14vh,124px);--heads:clamp(146px,23.4vh,210px);--room:calc(100vh - clamp(36px,8vh,88px) - 3.6rem - var(--heads));--screen:min(500px,42vw,var(--room) - var(--words))}
+  .track{--side:22px;flex:1.15 1 0;min-width:0;--antenna:min(60px,6.6vh);height:calc(var(--room) + var(--top));transition:flex-grow 1s var(--ease)}
+  .track[data-open]{flex-grow:4.6}
+  .track::before{border-bottom-left-radius:0!important;border-bottom-right-radius:0!important}
+  .track-antenna{transition:width .8s var(--ease)}
+  .track[data-open]{--antenna:min(78px,8.6vh)}
+  .track-screen{height:var(--screen);border-radius:46px}
+  .track-work{inset:14px;border-radius:33px;font-size:min(1.3rem,2.5vh);opacity:0;transition:opacity .25s}
+  .track[data-open] .track-work{opacity:1;transition:opacity .5s .35s}
+  /* Only the eyes of the blip, as big as on a head with this screen. */
+  .track-work .sheet-checks{font-size:.72em}
+  .track-eyes{display:block;position:absolute;left:50%;top:50%;width:var(--eyes,275px);height:var(--eyes,275px);transform:translate(-50%,-63.6%);transition:opacity .3s .3s}
+  .track-eyes :is(.blip-body>path,.blip-body>g>path,.blip-wave){display:none}
+  .track[data-open] .track-eyes{opacity:0;transition-delay:0s}
+  .track-words{height:var(--words);padding:16px 12px 0}
+  .track-words h3{position:relative;left:50%;transform:translateX(-50%);transition:left 1s var(--ease),transform 1s var(--ease)}
+  .track[data-open] h3{left:0;transform:none}
+  .track-words p{width:max-content;max-width:min(38em,44vw);opacity:0;transition:opacity .2s}
+  .track[data-open] .track-words p{opacity:1;transition:opacity .4s .5s}
+  .track:not([data-open]) .track-words{overflow:clip}
+  .track button{display:block;position:absolute;inset:0;outline:0}
+  /* The focus ring runs along the dark frame of the screen, where it shows on every color. */
+  .track:has(button:focus-visible) .track-screen{outline:4px solid var(--color-ink);outline-offset:-9px}
+  @media (max-width:1139px){
+    .track{--side:12px;--eyes:190px;--antenna:min(44px,6.6vh)}
+    .track[data-open]{flex-grow:3.5;--antenna:min(62px,8.6vh)}
+    .track-words{padding-inline:3px}
+    .track-words h3{font-size:1.1875rem}
+    .track-words p{max-width:40vw;font-size:1rem}
+  }
+}
 }
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

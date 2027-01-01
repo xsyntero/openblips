@@ -37,10 +37,10 @@ export const COPY = {
     relay: {
       title: 'Each one does their part and passes it on.',
       steps: [
-        'The Planner asks a few questions, makes the plan and hands out tasks.',
-        'The Coder writes the game: rules, controls and levels.',
-        'The Artist looks at the game on screen and improves colors, drawings and animations.',
-        'The Tester opens the game in a real browser and plays it at computer and phone size.',
+        'Asks a few questions, makes the plan and hands out tasks.',
+        'Writes the game: rules, controls and levels.',
+        'Looks at the game on screen and improves colors, drawings and animations.',
+        'Opens the game in a real browser and plays it at computer and phone size.',
       ],
       fixes: 'Problems go back to be fixed before you get the result. If something is still broken after two rounds of fixes, the Planner tells you what doesn’t work.',
     },
@@ -163,10 +163,10 @@ export const COPY = {
     relay: {
       title: 'Każdy robi swoje i przekazuje dalej.',
       steps: [
-        'Planista zadaje kilka pytań, układa plan i rozdaje zadania.',
-        'Programista pisze grę: zasady, sterowanie i poziomy.',
-        'Grafik ogląda grę na ekranie i poprawia kolory, rysunki i animacje.',
-        'Tester otwiera grę w prawdziwej przeglądarce i gra w nią w rozmiarze komputera i telefonu.',
+        'Zadaje kilka pytań, układa plan i rozdaje zadania.',
+        'Pisze grę: zasady, sterowanie i poziomy.',
+        'Ogląda grę na ekranie i poprawia kolory, rysunki i animacje.',
+        'Otwiera grę w prawdziwej przeglądarce i gra w nią w rozmiarze komputera i telefonu.',
       ],
       fixes: 'Usterki wracają do poprawy, zanim dostaniesz wynik. Jeśli po dwóch rundach poprawek coś nadal nie działa, Planista mówi o tym wprost.',
     },
