@@ -15,7 +15,7 @@
   html{color-scheme:dark;background:var(--color-night);scroll-padding-top:24px}
   body{overflow-x:clip;color:var(--color-ink);font:400 1.0625rem/1.5 var(--font-sans);-webkit-font-smoothing:antialiased}
   h1,h2{font-weight:700;letter-spacing:-.045em;line-height:.98;text-wrap:balance}
-  h2{font-size:clamp(2.25rem,1.6rem + 2.7vw,3.5rem);line-height:1.02}
+  h2{font-size:min(clamp(2.25rem,1.6rem + 2.7vw,3.5rem),11vw);line-height:1.02}
   button{cursor:pointer}
   :focus-visible{outline:3px solid var(--color-ink);outline-offset:3px}
   ::selection{background:rgb(255 255 255/.24)}
@@ -23,6 +23,9 @@
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 @utility wrap{width:100%;max-width:1316px;margin-inline:auto;padding-inline:clamp(20px,3.4vw,48px)}
 
+@property --light{syntax:"<color>";inherits:true;initial-value:#d8d3e0}
+/* In a layer, so that the utility classes in the components win over these. */
+@layer components{
 /* Pill buttons. The main one is light with dark text, the second one is see-through. */
 .pill{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:58px;padding:8px 28px;border-radius:999px;font-weight:600;font-size:1.125rem;line-height:1.25;text-align:center;transition:background-color .15s,transform .15s}
 .pill:active{transform:scale(.98)}
@@ -55,5 +58,103 @@
 @keyframes looking{0%,100%{transform:translateX(-7px)}45%,55%{transform:translateX(7px)}}
 @keyframes thinking{0%,100%{transform:translate(4px,-5px)}50%{transform:translate(-4px,-5px)}}
 @keyframes hop{0%,45%,100%{transform:none}15%{transform:translateY(-9px) rotate(-3deg)}30%{transform:scaleY(.95)}}
+
+/* The first screen. The light behind the window has the color of the agent who is working. It is the only strong effect on the page. */
+.hero{position:relative;overflow:clip;--below:clamp(56px,7vw,104px);padding-bottom:var(--below);transition:--light 1.2s ease;--ease:cubic-bezier(.22,.8,.2,1)}
+.hero-words{position:relative;z-index:2;padding-top:14px}
+.hero h1{font-size:min(14.1vw,3.4375rem);letter-spacing:-.05em}
+.hero-lead{margin-top:18px;max-width:40rem;font-size:1.03125rem;line-height:1.4;color:#d4d0da;text-wrap:pretty}
+.hero-buttons{display:flex;flex-wrap:wrap;column-gap:12px;margin-top:20px}
+.hero-terms{margin-top:13px;font-size:.8125rem;line-height:1.45;color:var(--color-quiet)}
+.scene{position:relative;width:calc(100% - 24px);max-width:640px;margin:112px auto 0}
+.scene-light{position:absolute;left:50%;top:-560px;bottom:calc(-1*var(--below));width:max(100vw,1300px);transform:translateX(-50%);pointer-events:none;mask-image:linear-gradient(to top,transparent,#000 300px);
+  background:radial-gradient(330px 210px at 50% 565px,color-mix(in oklab,var(--light) 62%,transparent),transparent 72%)}
+/* The glow around the window lies under the blips, otherwise it would color them. */
+.scene::before{content:"";position:absolute;inset:0;border-radius:26px;box-shadow:0 -18px 90px -30px var(--light)}
+.scene-crew{position:absolute;inset:auto 14px 100%;margin-bottom:-5px;display:flex;justify-content:space-between}
+.scene-crew button{position:relative;width:66px;aspect-ratio:1;border-radius:20px;outline-offset:-2px}
+.scene-crew button>span{width:100%;height:100%;transform:translateY(19%);transition:transform .6s var(--ease)}
+.scene-crew button:hover>span{transform:translateY(9%)}
+.scene-crew button[data-up]>span{transform:none}
+.hero[data-still] .blip *{animation-play-state:paused!important}
+
+/* The window */
+.window{position:relative;padding:8px;border-radius:22px;background:var(--color-night);box-shadow:0 0 0 1px rgb(255 255 255/.13)}
+.window-side,.window-chat{display:none}
+.window-sheet{display:grid;min-height:clamp(200px,64vw,390px);border-radius:15px;overflow:hidden;font-size:clamp(.78rem,3.46vw,1rem)}
+
+/* The sheet: every stage lies in the same place. The plan decides about the height, the rest covers it. */
+.sheet{position:relative;display:grid;min-width:0;border-radius:inherit;overflow:hidden;background:#fff;color:var(--color-dark)}
+/* A dark ground under the dark and the full-size stages, so no white shows at the round corners. */
+.sheet:not([data-stage="1"]){background:var(--color-dark);transition:background-color 0s .4s}
+.sheet-plan{align-self:center;padding:1.3em 8%}
+.sheet-plan p{font-weight:700;font-size:1.35em;line-height:1.2;letter-spacing:-.02em;margin-bottom:.7em;text-wrap:balance}
+.sheet-plan li{position:relative;padding:.3em 0 .3em 1.5em;line-height:1.35}
+.sheet-plan li::before{content:"";position:absolute;left:0;top:.56em;width:.8em;height:.8em;border-radius:.25em;border:2px solid #b9b5c2}
+.sheet-code{position:absolute;inset:0;overflow:hidden;padding:5% 6%;background:var(--color-dark);color:#cfcbd6;font:400 .74em/1.75 ui-monospace,Consolas,monospace;white-space:pre;opacity:0;transition:opacity .4s}
+.sheet-code span{display:block}
+.sheet:not([data-stage="1"]) .sheet-code{opacity:1}
+.sheet[data-stage="2"] .sheet-code span{animation:type .5s steps(24) calc(var(--i)*.13s) backwards}
+@keyframes type{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+/* The picture stands on the bottom edge. In a taller sheet its own sky color goes on above it, and the mask hides the seam. */
+.sheet-game{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;background:#d0e8ea;opacity:0;clip-path:inset(0 100% 0 0);transition:opacity .6s,clip-path 1.3s cubic-bezier(.22,.8,.2,1)}
+.sheet-game img{width:100%;height:auto;mask-image:linear-gradient(transparent,#000 14px)}
+.sheet:is([data-stage="3"],[data-stage="4"]) .sheet-game{opacity:1;clip-path:inset(0)}
+.sheet-checks{position:absolute;left:.7em;top:.7em;right:.7em;display:grid;justify-items:start;gap:.35em;font-size:.84em}
+.sheet-checks li{display:flex;align-items:center;gap:.45em;padding:.32em .9em .32em .55em;border-radius:999px;background:var(--color-dark);color:#fff;font-weight:600;line-height:1.3;opacity:0;transform:scale(.8);transform-origin:0 50%;transition:opacity .35s,transform .35s cubic-bezier(.22,.8,.2,1)}
+.sheet-checks li>span::first-letter{text-transform:uppercase}
+.sheet-checks li>span{display:block}
+.sheet[data-stage="4"] .sheet-checks li{opacity:1;transform:none;transition-delay:calc(var(--i)*.45s)}
+
+@media (min-width:640px){
+  .hero-words{text-align:center}
+  .hero h1{font-size:clamp(3.4375rem,6.53vw,5.875rem);letter-spacing:-.045em}
+  .hero-lead{margin:20px auto 0;font-size:1.15625rem;line-height:1.45}
+  .hero-buttons{justify-content:center;margin-top:24px}
+  /* The light is strongest here, the quiet color would be too weak on it. */
+  .hero-terms{font-size:.875rem;color:var(--color-ink)}
+  .scene{margin-top:118px}
+  .scene-crew{inset-inline:44px;margin-bottom:-7px}
+  .scene-crew button{width:104px}
+  .scene-light{background:radial-gradient(760px 330px at 50% 566px,color-mix(in oklab,var(--light) 62%,transparent),transparent 72%),radial-gradient(1300px 620px at 50% 616px,color-mix(in oklab,var(--light) 26%,transparent),transparent 70%)}
+}
+@media (min-width:900px){
+  .scene{max-width:1220px;width:calc(100% - 2*clamp(20px,3.4vw,110px))}
+  .scene-crew button:nth-child(2){margin:0 auto 0 60px}
+  .scene-crew button:nth-child(3){margin-right:60px}
+  .window{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:10px;border-radius:26px}
+  .window-chat{display:block;container-type:inline-size;min-width:0;border-radius:20px;background:var(--color-surface);box-shadow:inset 0 0 0 1px rgb(255 255 255/.08);overflow:hidden}
+  .window-sheet{min-height:296px;border-radius:20px;font-size:.9375rem}
+  .window-relay{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid rgb(255 255 255/.08)}
+  .window-relay>span{display:flex;align-items:center;gap:5px;padding:3px 8px 3px 4px;border-radius:99px;font-size:.78125rem;color:var(--a);transition:opacity .4s,background-color .4s}
+  .window-relay>span[data-state=waiting]{opacity:.5}
+  .window-relay>span[data-state=now]{background:color-mix(in oklab,var(--a) 22%,transparent)}
+  .window-relay b{font-weight:600}
+  .window-relay>i{flex:1;height:3px;margin:0 3px;border-radius:9px;background:rgb(255 255 255/.14)}
+  .window-relay>i:not([data-state=waiting]){background:linear-gradient(90deg,var(--from),var(--to))}
+  /* A narrow conversation has room for one name only. */
+  @container (max-width:440px){.window-relay>span:not([data-state=now]) b{display:none}}
+  .window-talk{padding:18px}
+  .window-you{width:fit-content;margin-left:auto;padding:10px 16px;border-radius:18px 18px 5px 18px;background:#35323b;font-size:.9375rem}
+  .window-message{grid-area:1/1;display:flex;gap:12px;margin-top:16px;visibility:hidden}
+  .window-message[data-shown]{visibility:visible;animation:arrive .5s var(--ease)}
+  .window-message b{font-size:.90625rem;font-weight:600;color:var(--a)}
+  .window-message p{width:fit-content;margin-top:5px;padding:12px 16px;border-radius:5px 18px 18px 18px;background:var(--color-raised);box-shadow:inset 0 0 0 1px rgb(255 255 255/.07);font-size:.9375rem;line-height:1.45;text-wrap:pretty}
+  @keyframes arrive{from{opacity:0;transform:translateY(10px)}}
+}
+@media (min-width:1180px){
+  .window{grid-template-columns:262px minmax(0,1fr) minmax(0,452px)}
+  .window-side{display:block;padding:6px 4px}
+  .window-new{display:grid;place-items:center;min-height:42px;margin-bottom:10px;border-radius:99px;background:rgb(255 255 255/.06);box-shadow:inset 0 0 0 1px rgb(255 255 255/.12);font-size:.90625rem;font-weight:600}
+  .window-project{padding:14px 8px 10px;border-radius:20px;background:var(--color-surface);box-shadow:inset 0 0 0 1px rgb(255 255 255/.07)}
+  .window-project>p{padding:0 8px;margin-bottom:4px;font-size:.96875rem;font-weight:600}
+  .window-project button{display:flex;align-items:center;gap:10px;width:100%;padding:5px 8px;border-radius:12px;text-align:left;outline-offset:-2px;transition:background-color .15s}
+  .window-project button:hover{background:rgb(255 255 255/.05)}
+  .window-project button>span+span{display:block;font-size:.84375rem;line-height:1.3}
+  .window-project b{display:block;font-size:.875rem;font-weight:600;color:var(--a)}
+  .window-project [data-state]{display:block;color:#a9a6ae}
+  .window-project [data-state=now]{color:var(--color-ink)}
+}
+}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

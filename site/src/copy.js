@@ -1,3 +1,7 @@
+/** Keeps one-letter Polish words (a, i, o, u, w, z) with the next word, so they never end a line. */
+export const glue = text => text.replace(/(?<=(?:^|[\s(„])[aiouwz]) /gi, '\u00a0');
+const glueAll = value => typeof value === 'string' ? glue(value) : Array.isArray(value) ? value.map(glueAll) : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, glueAll(v)]));
+
 // Every text on the site, in both languages. What it says about the app comes from README.md and README.pl.md.
 export const COPY = {
   en: {
@@ -123,7 +127,7 @@ export const COPY = {
     },
   },
 
-  pl: {
+  pl: glueAll({
     meta: {
       title: 'OpenBlips: zespół agentów AI, który buduje strony i gry',
       description: 'Piszesz jedno zdanie. Agenci pytają, planują, budują i testują na Twoim komputerze, a Ty widzisz, jak przekazują sobie pracę. Za darmo do użytku niekomercyjnego, na Windows.',
@@ -244,5 +248,5 @@ export const COPY = {
       license: 'Licencja',
       independent: 'OpenBlips to niezależny projekt. Anthropic go nie tworzy, nie poleca i nie wspiera. Claude jest znakiem towarowym Anthropic.',
     },
-  },
+  }),
 };
