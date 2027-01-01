@@ -6,7 +6,7 @@ import { uzyj, zaloguj, zainstalujClaude, sprawdzClaude, koniecWstepu, strona, z
 import { duza, T } from '../teksty.js';
 import { JEZYKI } from '../../src/jezyki.mjs';
 import { clsx, Imie, SPOKOJ, Twarz, Wybor } from './podstawy.jsx';
-import { Znaczek } from './projekty.jsx';
+import { Napis, Znaczek } from './znak.jsx';
 
 const KOLEJ = ['planista', 'budowniczy', 'grafik', 'tester'], CO_ROBI = { planista: 'obmysla', budowniczy: 'pisze', grafik: 'poprawia', tester: 'ekran' }, KONIEC = KOLEJ.length;
 const Warstwa = ({ widac, children }) => <motion.g initial={false} animate={{ opacity: widac ? 1 : 0 }} transition={{ duration: .5 }}>{children}</motion.g>;
@@ -62,7 +62,7 @@ export function Wstep() {
       : <div className="mx-auto max-w-[460px]"><h2 className={TYTUL}>{ok ? T.polaczone : T.polacz}</h2><p className="mt-2.5 mb-4 text-[15.5px] text-cichy text-pretty">{ok ? T.polaczoneOpis : T.polaczOpis}</p><Polacz />
         {ok && <><ul className="mt-1 grid gap-1 border-t border-linia pt-4 text-left text-[13.5px] text-cichy">{T.warto.map(t => <li key={t} className="flex gap-2.5"><i className="mt-[9px] size-1.5 flex-none rounded-full bg-cichy" />{t}</li>)}</ul><button type="button" id="zaczynajmy" className="guzik glowny mt-7 h-11! px-7!" onClick={koniecWstepu}>{T.zaczynajmy}</button></>}</div>}
   </motion.div></AnimatePresence>
-    <div className="ciagnij fixed top-0 left-0 flex h-13 items-center gap-2.5 px-4"><Znaczek /><b className="text-[15.5px] font-semibold tracking-[-.02em]">OpenBlips</b></div>
+    <div className="ciagnij fixed top-0 left-0 flex h-13 items-center gap-2.5 px-4"><Znaczek /><Napis /></div>
     <div className="trzymaj fixed bottom-5 left-5"><Wybor nazwa="jezykWstep" etykieta={T.jezyk} wartosc={jezyk.jezyk} zmien={zmienJezyk} opcje={Object.entries(JEZYKI).map(([k, x]) => [k, x.nazwaJezyka])} /></div>
     <p className="fixed right-6 bottom-7 text-[13px] text-cichy">{T.krokZ(krok, 2)}</p></Ekran>;
 }

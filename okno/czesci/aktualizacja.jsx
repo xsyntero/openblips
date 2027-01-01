@@ -6,7 +6,7 @@ import { Check, Package, X } from 'lucide-react';
 import { uzyj, ustaw, zaktualizuj, nieCzekaj, pokazaneGotowe, narysowane, otworzAplikacje, strona } from '../dane.js';
 import { T } from '../teksty.js';
 import { Twarz } from './podstawy.jsx';
-import { Znaczek } from './projekty.jsx';
+import { Znaczek } from './znak.jsx';
 
 const KTO = ['planista', 'budowniczy', 'grafik', 'tester'];
 /** faza: trwa, dlugo, recznie (nowa wersja się nie zgłosiła), gotowe */

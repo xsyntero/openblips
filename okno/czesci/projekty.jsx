@@ -7,6 +7,7 @@ import { naListe } from '../kolejnosc.js';
 import { prosto } from '../../src/szukaj.mjs';
 import { czynnosc, duza, kiedy, nazwaStanu, opisProjektu, stanAgenta, wRundzie, T } from '../teksty.js';
 import { clsx, Menu, Okienko, Podpowiedz, Pozycja, Twarz } from './podstawy.jsx';
+import { Napis, Znaczek } from './znak.jsx';
 import { KartaWersji } from './aktualizacja.jsx';
 import { KartaRutyny, Rutyny } from './rutyny.jsx';
 
@@ -65,7 +66,7 @@ export function Projekty() {
   useEffect(() => { if (szukane.length < 2) return setWTresci({}); let zywy = true; const t = setTimeout(() => szukajWRozmowach(q).then(w => { if (zywy) setWTresci(w); }), 150); return () => { zywy = false; clearTimeout(t); }; }, [szukane]);
   const wNazwie = p => prosto(p.nazwa).includes(szukane), lista = szukane ? wszystkie.filter(p => wNazwie(p) || wTresci[p.id]) : wszystkie, jestPole = wszystkie.length >= 5 || q;
   return <aside className="flex min-h-0 flex-col [--spod:var(--tlo)]">
-    <header className="ciagnij flex h-13 flex-none items-center gap-2.5 px-4"><Znaczek /><h1 className="text-[15.5px] font-semibold tracking-[-.02em]">OpenBlips</h1></header>
+    <header className="ciagnij flex h-13 flex-none items-center gap-2.5 px-4"><Znaczek /><h1><Napis /></h1></header>
     <div className="px-3 pt-1 pb-3"><button type="button" id="nowy" className="guzik wyspowy w-full" aria-pressed={pusty} onClick={nowy}><Plus size={17} />{T.nowyProjekt}</button></div>
     {jestPole && <div className="relative mx-3 mb-2 text-cichy"><Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2" /><input id="szukaj" type="text" role="searchbox" autoComplete="off" spellCheck={false} maxLength={80} value={q} placeholder={T.szukaj} aria-label={T.szukajOpis} title="Ctrl + K" className="h-9 w-full rounded-full bg-dotyk pr-9 pl-9 text-[13.5px] text-tekst outline-none placeholder:text-cichy focus-visible:shadow-[inset_0_0_0_1.5px_var(--tekst)]" onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Escape' && q) { e.stopPropagation(); setQ(''); } else if (e.key === 'Enter' && szukane && lista[0]) { e.preventDefault(); setQ(''); otworz(lista[0].id); } }} />{q && <button type="button" id="szukajCzysc" aria-label={T.wyczysc} className="kolko absolute! top-1/2 right-1 size-7! -translate-y-1/2" onClick={() => { setQ(''); document.getElementById('szukaj').focus(); }}><X size={14} /></button>}</div>}
     <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-2" aria-label={T.projekty}>
@@ -84,5 +85,3 @@ export function Projekty() {
     </Okienko>
   </aside>;
 }
-/** Znak aplikacji: jeden blip. Ten sam rysunek co w build/icon.svg. */
-export const Znaczek = ({ size = 28 }) => <svg width={size} height={size} viewBox="5 0 110 110" aria-hidden="true"><path d="M60 44V16" stroke="#d14f25" strokeWidth="7"/><circle cx="60" cy="13" r="10" fill="#ff7a4f"/><g fill="#d14f25" transform="translate(0 7)"><rect x="16" y="36" width="88" height="64" rx="14"/></g><g fill="#ff7a4f"><rect x="16" y="36" width="88" height="64" rx="14"/></g><rect x="26" y="49" width="68" height="40" rx="18" fill="#1b1a1f"/><rect x="38" y="60" width="14" height="17" rx="4" fill="#fff"/><rect x="68" y="60" width="14" height="17" rx="4" fill="#fff"/></svg>;

@@ -12,7 +12,8 @@ import { Agent, Zakres } from './agent.jsx';
 import { ListaModeli, Wiersz } from './model.jsx';
 import { clsx, Imie, POLE, Przelacznik, Twarz, Wybor } from './podstawy.jsx';
 import { Polacz } from './wstep.jsx';
-import { Powiadom, Znaczek } from './projekty.jsx';
+import { Powiadom } from './projekty.jsx';
+import { Napis, Znaczek } from './znak.jsx';
 
 const Iskra = p => <svg width={p.size} height={p.size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6" /></svg>;
 const DZIALY = { ogolne: SlidersHorizontal, wyglad: Palette, zespol: UsersRound, praca: Workflow, claude: Iskra, dane: Database, o: Info };
@@ -72,7 +73,7 @@ function Claude() {
 }
 function OAplikacji() {
   const wersja = uzyj(s => s.wersja), nowa = uzyj(s => s.nowaWersja), czeka = uzyj(s => s.akt === 'czeka'), [stan, setStan] = useState(null), sprawdz = async () => { setStan('trwa'); setStan(await sprawdzAktualizacje()); };
-  return <><div className="flex items-center gap-4 pb-5"><Znaczek size={60} /><div><p className="text-[22px] leading-tight font-semibold tracking-[-.02em]">OpenBlips</p><p className="text-cichy">{T.wersja} {wersja}</p></div></div>
+  return <><div className="flex items-center gap-4 pb-5"><Znaczek size={60} /><div><Napis h={17} /><p className="text-cichy">{T.wersja} {wersja}</p></div></div>
     <Rzad tytul={T.aktualizacje} opis={<span role="status">{czeka ? T.akt.czeka : nowa ? T.akt.jest(nowa) : T.stanAkt[stan] ?? T.aktOpis}</span>}><button type="button" className="lacze" onClick={() => strona('nowosci')}>{T.coNowego}</button>{czeka ? <button type="button" className="guzik" onClick={nieCzekaj}>{T.anuluj}</button> : nowa ? <button type="button" id="zaktualizujUst" className="guzik glowny" onClick={e => zaktualizuj(odPrzycisku(e))}>{T.akt.zrob}</button> : <button type="button" id="sprawdzAkt" className="guzik" disabled={stan === 'trwa'} onClick={sprawdz}>{stan === 'trwa' ? T.sprawdzam : T.sprawdzAkt}</button>}</Rzad>
     <Rzad tytul={T.wprowadzenie} opis={T.wprowadzenieOpis}><button type="button" id="pokazWstep" className="guzik" onClick={() => ustaw({ dzial: null, wstep: true })}>{T.pokaz}</button></Rzad>
     <Rzad tytul={T.kod} opis={T.kodOpis}><button type="button" className="guzik" onClick={() => strona('github')}>{T.github}</button></Rzad></>;

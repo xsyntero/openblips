@@ -90,7 +90,6 @@
 @keyframes wjazd{from{opacity:0;transform:translateY(8px)}}
 /* Blipy: antenka nadaje, gdy agent pracuje albo czeka na Ciebie */
 .blip{display:block;overflow:visible}
-.blip-cien{fill:color-mix(in oklab,var(--a) 76%,black);stroke:color-mix(in oklab,var(--a) 76%,black)}
 .blip-fala{fill:none;stroke:var(--a);stroke-width:3;opacity:0;transform-box:fill-box;transform-origin:center}
 .blip-cialo,.blip-oczy{transform-box:fill-box;transform-origin:50% 100%}.blip-oczy{transform-origin:center}
 .blip[data-mina=pisze] .blip-oczy{transform:translateY(4px)}.blip[data-mina=mysli] .blip-oczy{transform:translate(4px,-5px)}
