@@ -14,6 +14,8 @@ import { wskaz, przerwijWskazywanie } from './wskaz.mjs';
 import { zapiszZdjecia } from './zdjecia.mjs';
 import { zapiszPliki } from './zalaczniki.mjs';
 import { fragment } from './szukaj.mjs';
+import { obejrzyj, skopiuj } from './folder.mjs';
+import { doZrobienia } from './rutyny.mjs';
 import { zapiszZip } from './zip.mjs';
 import { Agenci, TRYBY } from './agenci.mjs';
 import { Umiejetnosci } from './umiejetnosci.mjs';
@@ -126,7 +128,7 @@ function zainstalujClaude() { dziennik('instalacja Claude Code'); wOknie(T().ins
 /** Wiersz listy projektów. */
 function wiersz(id) {
   const { stan, zmieniono } = projekty.get(id).zespol, kto = Object.keys(stan.agenci).find(k => ['pracuje', 'pyta'].includes(stan.agenci[k].stan));
-  return { id, nazwa: stan.nazwa || stan.tytul, faza: stan.faza, kto: stan.faza === 'praca' ? kto ?? 'planista' : null, pyta: stan.faza === 'praca' && stan.agenci[kto]?.stan === 'pyta', sklad: stan.sklad, gotowy: stan.sklad.length > 1 && stan.sklad.every(k => stan.zrobione.includes(k)), przypiety: stan.przypiety === true, zmieniono };
+  return { id, nazwa: stan.nazwa || stan.tytul, faza: stan.faza, kto: stan.faza === 'praca' ? kto ?? 'planista' : null, pyta: stan.faza === 'praca' && stan.agenci[kto]?.stan === 'pyta', sklad: stan.sklad, gotowy: stan.sklad.length > 1 && stan.sklad.every(k => stan.zrobione.includes(k)), przypiety: stan.przypiety === true, rutyny: stan.rutyny ?? [], zmieniono };
 }
 /** Powiadomienie Windows, gdy zespół skończył albo o coś pyta, a okno jest schowane. */
 function powiadom(id) {
@@ -231,6 +233,26 @@ function nowyProjekt(prosba, zmiany) {
   return id;
 }
 
+/** Istniejący folder jako nowy projekt. Pracujemy na kopii, a jej pierwszy stan jest od razu wersją, do której można wrócić. */
+async function otworzFolder() {
+  const { canceled, filePaths } = await dialog.showOpenDialog(okno, { title: T().otworzIstniejacy, properties: ['openDirectory'] }); if (canceled || !filePaths[0]) return null;
+  const o = obejrzyj(filePaths[0], PROJEKTY); if (!o.ok) return { powod: o.powod };
+  const nazwa = path.basename(filePaths[0]).slice(0, 60), id = nowyProjekt(nazwa), { zespol } = projekty.get(id);
+  try { await skopiuj(filePaths[0], zespol.folder, o.pliki); } catch (e) { dziennik('nie skopiowano folderu', id, e.message); await usunProjekt(id); return { powod: 'blad' }; }
+  zespol.zastane(nazwa, o.pliki, o.pominiete); try { await wersje.zapisz(id, 'w0', zespol.folder); zespol.pokaz({ wersje: wersje.lista(id), obecna: 'w0' }); } catch (e) { dziennik('nie zapisano wersji', id, e.message); }
+  return { id };
+}
+/* ── rutyny ── */
+let spoznione = '[]';
+/** Rutyna o czasie rusza sama, o ile zespół nie stoi i na nic nie czeka. Każda inna pyta: „Uruchomić teraz?”. */
+function sprawdzRutyny() {
+  if (zamykanie || !claude || aktualizuje) return; const teraz = Date.now(), lista = [];
+  for (const [id, p] of projekty) for (const { r, termin, spozniona } of doZrobienia(p.zespol.stan.rutyny, teraz)) {
+    const { pyta, faza, nazwa } = wiersz(id), wolny = ['wolne', 'praca'].includes(faza) && !pyta;
+    if (!spozniona) { if (wolny) { dziennik('rutyna', id, r.id); p.zespol.uruchomRutyne(r.id, termin); } } else lista.push({ projekt: id, id: r.id, nazwa, tekst: r.tekst, termin });
+  }
+  const s = JSON.stringify(lista); if (s !== spoznione && okno && !okno.isDestroyed()) { spoznione = s; okno.webContents.send('zdarzenie', 'spoznione', lista, null); }
+}
 /** Zapamiętane miejsce okna, o ile ten monitor nadal jest podłączony. */
 function naEkranie(b) { if (!b || ![b.x, b.y, b.width, b.height].every(Number.isInteger)) return null; const e = screen.getDisplayMatching(b).workArea; return b.x < e.x + e.width - 80 && b.x + b.width > e.x + 80 && b.y >= e.y - 20 && b.y < e.y + e.height - 80 ? b : null; }
 let pokazane = false;
@@ -264,6 +286,7 @@ app.on('second-instance', () => { if (okno?.isMinimized()) okno.restore(); okno?
 app.whenReady().then(() => {
   for (const d of magazyn.wczytaj()) try { dodajProjekt(d.id, '', d); } catch (e) { projekty.delete(d.id); dziennik('nie odtworzono', d.id, e.message); }
   for (const id of projekty.keys()) planujWznowienie(id);
+  setTimeout(sprawdzRutyny, 3000).unref(); setInterval(sprawdzRutyny, 20000).unref();
   obsluz(session.defaultSession);
   session.defaultSession.setPermissionRequestHandler((_w, _p, ok) => ok(false));
   okno = new BrowserWindow({
@@ -354,6 +377,11 @@ app.whenReady().then(() => {
     odpowiedz: (id, w, odp) => z(id)?.zespol.odpowiedz(String(w), odp) ?? false,
     stop: id => { z(id)?.zespol.stop(); },
     wznow: id => { z(id)?.zespol.wznow(); },
+    otworzFolder, spoznione: () => JSON.parse(spoznione),
+    ustawRutyne: (id, r) => !!z(id)?.zespol.ustawRutyne(r) && (sprawdzRutyny(), true),
+    usunRutyne: (id, r) => { z(id)?.zespol.usunRutyne(String(r)); sprawdzRutyny(); },
+    uruchomRutyne: (id, r, t) => { z(id)?.zespol.uruchomRutyne(String(r), Number(t) || Date.now()); sprawdzRutyny(); },
+    pominRutyne: (id, r, t) => { z(id)?.zespol.pominRutyne(String(r), Number(t) || Date.now()); sprawdzRutyny(); },
     przypnij: (id, tak) => { z(id)?.zespol.pokaz({ przypiety: tak === true }); },
     szukaj: q => Object.fromEntries([...projekty].map(([id, p]) => [id, fragment(p.zespol.wpisy, String(q).slice(0, 80))]).filter(([, f]) => f)),
     nazwij: (id, n) => { n = String(n).replace(/\s+/g, ' ').trim().slice(0, 60); if (n) z(id)?.zespol.nazwij(n); },

@@ -1,13 +1,14 @@
 // Lewa kolumna: projekty, a pod otwartym projektem jego zespół i rozmowy z agentami.
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Archive, Check, Ellipsis, FileArchive, FileText, FolderOpen, PencilLine, Pin, PinOff, Plus, Search, Settings, X } from 'lucide-react';
+import { Archive, CalendarClock, Check, Ellipsis, FileArchive, FileText, FolderOpen, PencilLine, Pin, PinOff, Plus, Search, Settings, X } from 'lucide-react';
 import { uzyj, ustaw, otworz, nowy, usun, pliki, nazwij, przypnij, szukajWRozmowach, przywroc, zip, zapiszRozmowe, otworzUstawienia, otworzCzat } from '../dane.js';
 import { naListe } from '../kolejnosc.js';
 import { prosto } from '../../src/szukaj.mjs';
 import { czynnosc, duza, kiedy, nazwaStanu, opisProjektu, stanAgenta, wRundzie, T } from '../teksty.js';
 import { clsx, Menu, Okienko, Podpowiedz, Pozycja, Twarz } from './podstawy.jsx';
 import { KartaWersji } from './aktualizacja.jsx';
+import { KartaRutyny, Rutyny } from './rutyny.jsx';
 
 function Zmiana({ p }) {
   const r = useRef(), koniec = useRef(false); useEffect(() => { r.current.focus(); r.current.select(); }, []);
@@ -43,14 +44,14 @@ function Wiersz({ p, znalezione }) {
   const t = opisProjektu(p, role), sklad = p.sklad ?? ['planista'];
   return <motion.li layout="position" className={clsx('group relative', aktywny && 'wyspa mb-1.5 rounded-[18px] px-2 pt-3.5 pb-2 [--spod:var(--okno)]')} onContextMenu={e => { e.preventDefault(); setMenu(true); }}>
     <button type="button" className={clsx('wiersz-p block w-full text-left transition-colors', aktywny ? 'rounded-xl px-2' : 'rounded-[18px] px-4 py-2.5 hover:bg-okno')} data-id={p.id} aria-current={aktywny || undefined} aria-label={nowe ? `${p.nazwa}, ${t}, ${T.nowe}` : undefined} title={p.nazwa} onClick={() => otworz(p.id)}>
-      <span className="flex items-baseline gap-2"><b className={clsx('min-w-0 flex-1 truncate', aktywny ? 'text-[16px] font-semibold' : 'font-medium')}>{p.nazwa}</b>{p.przypiety && <Pin size={12} role="img" aria-label={T.przypiety} className="przypiety flex-none self-center text-cichy group-hover:invisible group-has-[.wiecej[data-state=open]]:invisible" />}<time className="text-xs text-cichy group-hover:invisible group-has-[.wiecej[data-state=open]]:invisible">{kiedy(p.zmieniono)}</time></span>
+      <span className="flex items-baseline gap-2"><b className={clsx('min-w-0 flex-1 truncate', aktywny ? 'text-[16px] font-semibold' : 'font-medium')}>{p.nazwa}</b>{p.rutyny?.some(r => r.wlaczona) && <CalendarClock size={12} role="img" aria-label={T.maRutyny} className="maRutyny flex-none self-center text-cichy group-hover:invisible group-has-[.wiecej[data-state=open]]:invisible" />}{p.przypiety && <Pin size={12} role="img" aria-label={T.przypiety} className="przypiety flex-none self-center text-cichy group-hover:invisible group-has-[.wiecej[data-state=open]]:invisible" />}<time className="text-xs text-cichy group-hover:invisible group-has-[.wiecej[data-state=open]]:invisible">{kiedy(p.zmieniono)}</time></span>
       {znalezione ? <small className="znalezione mt-1 line-clamp-2 text-[13px] leading-snug text-cichy">{znalezione}</small> : <span className="mt-1 flex items-center gap-2"><small className={clsx('min-w-0 flex-1 truncate text-[13px]', p.pyta ? 'font-semibold text-tekst' : p.kto ? `ag-${p.kto} text-at` : 'text-cichy')}>{t}</small>
         {nowe && <i className="size-2 rounded-full bg-tekst" />}
         {!(aktywny && sklad.length > 1) && <span className="flex">{sklad.map((k, i) => <Twarz key={k} k={k} size={18} stan={p.kto === k ? (p.pyta ? 'pyta' : 'pracuje') : 'czeka'} className={clsx(i && '-ml-1', p.faza === 'praca' && p.kto !== k && 'opacity-40')} />)}</span>}</span>}
     </button>
     <Menu open={menu} onOpenChange={setMenu} onCloseAutoFocus={e => { if (zmiana.current) { e.preventDefault(); zmiana.current = false; ustaw({ edytowany: p.id }); } }}
       trigger={<button type="button" className={clsx('wiecej kolko absolute! right-2.5 size-7! opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100', aktywny ? 'top-3' : 'top-1.5')} aria-label={T.opcje(p.nazwa)}><Ellipsis size={17} /></button>}>
-      <Pozycja id="mNazwa" Znak={PencilLine} onSelect={() => { zmiana.current = true; }}>{T.zmienNazwe}</Pozycja><Pozycja id="mPrzypnij" Znak={p.przypiety ? PinOff : Pin} onSelect={() => przypnij(p.id)}>{p.przypiety ? T.odepnij : T.przypnij}</Pozycja><Pozycja id="mPliki" Znak={FolderOpen} onSelect={() => pliki(p.id)}>{T.pokazPliki}</Pozycja><Pozycja id="mZip" Znak={FileArchive} onSelect={() => zip(p.id)}>{T.zapiszZip}</Pozycja><Pozycja id="mRozmowa" Znak={FileText} onSelect={() => zapiszRozmowe(p.id)}>{T.zapiszRozmowe}</Pozycja><Pozycja id="mUsun" Znak={Archive} onSelect={() => usun(p.id)}>{T.usunProjekt}</Pozycja>
+      <Pozycja id="mNazwa" Znak={PencilLine} onSelect={() => { zmiana.current = true; }}>{T.zmienNazwe}</Pozycja><Pozycja id="mPrzypnij" Znak={p.przypiety ? PinOff : Pin} onSelect={() => przypnij(p.id)}>{p.przypiety ? T.odepnij : T.przypnij}</Pozycja><Pozycja id="mRutyny" Znak={CalendarClock} onSelect={() => ustaw({ rutynyProjektu: p.id })}>{T.rutyny}</Pozycja><Pozycja id="mPliki" Znak={FolderOpen} onSelect={() => pliki(p.id)}>{T.pokazPliki}</Pozycja><Pozycja id="mZip" Znak={FileArchive} onSelect={() => zip(p.id)}>{T.zapiszZip}</Pozycja><Pozycja id="mRozmowa" Znak={FileText} onSelect={() => zapiszRozmowe(p.id)}>{T.zapiszRozmowe}</Pozycja><Pozycja id="mUsun" Znak={Archive} onSelect={() => usun(p.id)}>{T.usunProjekt}</Pozycja>
     </Menu>
     {aktywny && <Rozmowy nazwa={p.nazwa} />}
   </motion.li>;
@@ -71,11 +72,13 @@ export function Projekty() {
       {lista.length ? <ul id="projekty" className="grid grid-cols-[minmax(0,1fr)] gap-0.5">{lista.map(p => <Wiersz key={p.id} p={p} znalezione={szukane && !wNazwie(p) ? wTresci[p.id] : null} />)}</ul> : <p id="brakProjektow" role="status" className="px-3 py-2 text-cichy">{szukane ? T.nieZnaleziono : T.brakProjektow}</p>}
     </nav>
     <Powiadom />
+    <KartaRutyny />
     <KartaWersji />
     <footer className="flex-none border-t border-linia p-2">
       {archiwum.length > 0 && <button type="button" id="pokazArchiwum" className={STOPKA} onClick={() => ustaw({ archiwumOtwarte: true })}><Archive size={16} />{T.archiwum}<span className="ml-auto text-[13px] tabular-nums">{archiwum.length}</span></button>}
       <button type="button" id="pokazUstawienia" className={STOPKA} title="Ctrl + ," onClick={() => otworzUstawienia('ogolne')}><Settings size={16} />{T.ustawienia}</button>
     </footer>
+    <Rutyny />
     <Okienko id="archiwum" open={otwarte} onOpenChange={o => ustaw({ archiwumOtwarte: o })} tytul={T.usuniete} opis={T.usunieteOpis}>
       <ul id="archiwumLista" className="mt-4 -mr-3 min-h-0 overflow-y-auto pr-3">{archiwum.map(p => <li key={p.archiwum} className="flex items-center gap-4 border-t border-linia py-2.5"><span className="min-w-0 flex-1"><b className="block truncate font-medium">{p.nazwa}</b><small className="text-[13px] text-cichy">{T.usuniety(kiedy(p.usunieto))}</small></span><button type="button" className="guzik maly" aria-label={T.przywrocCo(p.nazwa)} onClick={() => przywroc(p.archiwum)}>{T.przywroc}</button></li>)}</ul>
     </Okienko>

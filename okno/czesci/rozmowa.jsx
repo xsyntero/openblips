@@ -1,7 +1,7 @@
 // Środek: rozmowa zespołu albo rozmowa z jednym agentem.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowRight, ArrowUp, Check, ChevronRight, CircleAlert, Clock, Files, FolderLock, FolderOpen, Gamepad2, History, FileText, MousePointerClick, PanelsTopLeft, Paperclip, PencilLine, Play, ShieldQuestion, Shuffle, Square, SquareCheckBig, X } from 'lucide-react';
-import { uzyj, napisz, odpowiedz, podglad, stopWznow, zaloguj, fokus, dodajZdjecia, usunZdjecie, wrocDoWersji, otworzCzat, pokazKarte, otworzUstawienia, zapomnij, pokazPlik, pliki as otworzFolder } from '../dane.js';
+import { ArrowDown, CalendarClock, FolderInput, ArrowRight, ArrowUp, Check, ChevronRight, CircleAlert, Clock, Files, FolderLock, FolderOpen, Gamepad2, History, FileText, MousePointerClick, PanelsTopLeft, Paperclip, PencilLine, Play, ShieldQuestion, Shuffle, Square, SquareCheckBig, X } from 'lucide-react';
+import { uzyj, napisz, odpowiedz, podglad, stopWznow, zaloguj, fokus, dodajZdjecia, usunZdjecie, wrocDoWersji, otworzCzat, pokazKarte, otworzUstawienia, zapomnij, pokazPlik, otworzIstniejacy, pliki as otworzFolder } from '../dane.js';
 import { czynnosc, dlugo, duza, ktoTo, godzina, chwila, stanAgenta, termin, wRundzie, T } from '../teksty.js';
 import { clsx, Czas, Imie, JakPlik, PIGULKA, Podpowiedz, Twarz, ZnakKroku } from './podstawy.jsx';
 import { Czat } from './zespol.jsx';
@@ -110,9 +110,11 @@ function Final({ w, kroki }) {
 /** Ślad w rozmowie zespołu po wiadomości napisanej wprost do agenta. */
 const Prywatnie = ({ w }) => <span className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1"><Twarz k={w.kto} size={18} /><span>{T.napisano(ktoTo(w.kto))}</span><span className="max-w-[38ch] truncate text-tekst">{T.cytat(w.tekst)}</span><button type="button" className="lacze" onClick={() => otworzCzat(w.kto)}>{T.otworzRozmowe}</button></span>;
 /** Wiadomość użytkownika: wskazane miejsce, zdjęcia i tekst. Leży na pełnym tle, więc cichszy tekst to przygaszony kolor dymka, a nie --cichy. */
-const Moja = ({ w }) => <>{w.cel !== undefined && <span className="mb-1 flex items-center gap-1.5 text-[13px] opacity-80"><MousePointerClick size={14} className="flex-none" />{T.wskazane(w.cel)}</span>}
+const Moja = ({ w }) => <>{w.rutyna && <span className="rutyna mb-1 flex items-center gap-1.5 text-[13px] opacity-80"><CalendarClock size={14} className="flex-none" />{T.zRutyny}</span>}{w.cel !== undefined && <span className="mb-1 flex items-center gap-1.5 text-[13px] opacity-80"><MousePointerClick size={14} className="flex-none" />{T.wskazane(w.cel)}</span>}
   {w.zdjecia?.length > 0 && <span className={clsx('flex flex-wrap justify-end gap-1.5', w.tekst && 'mb-2')}>{w.zdjecia.map(z => (z.mini ? <img key={z.plik} src={z.mini} alt={T.zdjecie} title={z.plik} className="size-24 rounded-xl object-cover" /> : <span key={z.plik} className="text-[13px] opacity-80">{z.plik}</span>))}</span>}
   {w.zalaczone?.length > 0 && <span className={clsx('zalaczone flex flex-wrap justify-end gap-1.5', w.tekst && 'mb-2')}>{w.zalaczone.map(z => <button key={z.plik} type="button" title={T.pokazWFolderze(z.plik.split('/').pop())} className="flex max-w-full items-center gap-2 rounded-xl bg-[color-mix(in_srgb,var(--na-pelnym)_10%,transparent)] px-3 py-1.5 text-left text-[13px] hover:underline" onClick={() => pokazPlik(z.plik)}><FileText size={15} className="flex-none" /><span className="truncate">{z.plik.split('/').pop()}</span></button>)}</span>}{w.tekst}</>;
+/** Początek projektu z istniejącego folderu. Do tego stanu można wrócić. */
+function Zastane({ w }) { const powrot = uzyj(s => s.stan.faza !== 'praca' && !!s.stan.wersje?.includes(w.id) && s.stan.obecna !== w.id); return <>{T.skopiowano(w.ile, w.nazwa)}{w.pominiete > 0 && ` ${T.bezKluczy(w.pominiete)}`}{powrot && <button type="button" className="wersja lacze ml-2" onClick={() => wrocDoWersji(w.id)}>{T.wrocDoWersji}</button>}</>; }
 /** Agent zapisał sobie coś na stałe. Od razu widać co, i jednym kliknięciem można to cofnąć. */
 function Notatka({ w }) {
   const n = uzyj(s => s.agenci[w.dla]?.notatki?.find(x => x.id === w.nid || x.tekst === w.tekst));
@@ -131,6 +133,7 @@ const RYSUJ = {
   ja: w => ['odemnie max-w-[82%] justify-self-end whitespace-pre-line czytaj rounded-[22px_22px_8px_22px] bg-pelny px-[18px] py-2.5 font-medium text-na-pelnym selection:bg-[color-mix(in_srgb,var(--na-pelnym)_22%,transparent)]', <Moja w={w} />],
   wersja: w => ['wtracie justify-self-center text-center text-[13px] text-cichy', <Powrot w={w} />],
   info: w => { const x = T.info[w.kod]; return ['wtracie justify-self-center text-center text-[13px] text-cichy text-balance', typeof x === 'function' ? x(ktoTo(w.kto)) : x ?? w.tekst]; },
+  folder: w => ['wtracie folder justify-self-center text-center text-[13px] text-cichy text-balance', <Zastane w={w} />],
   notatka: w => ['wtracie notatka justify-self-center text-center text-[13px] text-cichy', <Notatka w={w} />],
   prywatnie: w => ['wtracie prywatnie justify-self-center text-center text-[13px] text-cichy', <Prywatnie w={w} />],
   wiad: (w, kroki) => [RZAD, <Wiadomosc w={w} kroki={kroki} />],
@@ -152,7 +155,8 @@ const Powitanie = () => { const role = uzyj(s => s.role), lista = Object.keys(ro
 const RODZAJE = [PanelsTopLeft, Gamepad2, SquareCheckBig];
 function Pomysly() {
   const [od, setOd] = useState(0);
-  return <div id="pomysly" className="mb-auto flex flex-wrap justify-center gap-2 px-7 pb-10">{RODZAJE.map((Z, i) => { const t = T.pomysly[od + i]; return <button key={t} type="button" className="pomysl guzik wjazd" onClick={() => wstaw(t)}><Z size={16} className="text-cichy" />{t}</button>; })}<Podpowiedz t={T.innePomysly}><button type="button" id="innePomysly" className="kolko size-[38px]!" aria-label={T.innePomysly} onClick={() => setOd((od + 3) % T.pomysly.length)}><Shuffle size={17} /></button></Podpowiedz></div>;
+  return <div id="pomysly" className="mb-auto flex flex-wrap justify-center gap-2 px-7 pb-10">{RODZAJE.map((Z, i) => { const t = T.pomysly[od + i]; return <button key={t} type="button" className="pomysl guzik wjazd" onClick={() => wstaw(t)}><Z size={16} className="text-cichy" />{t}</button>; })}<Podpowiedz t={T.innePomysly}><button type="button" id="innePomysly" className="kolko size-[38px]!" aria-label={T.innePomysly} onClick={() => setOd((od + 3) % T.pomysly.length)}><Shuffle size={17} /></button></Podpowiedz>
+    <Podpowiedz t={T.otworzIstniejacyOpis}><button type="button" id="otworzIstniejacy" className="guzik" onClick={otworzIstniejacy}><FolderInput size={16} className="text-cichy" />{T.otworzIstniejacy}</button></Podpowiedz></div>;
 }
 
 /** Które wpisy należą do której rozmowy. Rozmowa z agentem to jego część pracy zespołu i to, co napisano mu wprost. */

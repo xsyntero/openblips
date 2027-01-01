@@ -9,7 +9,7 @@ import { poKolei } from './kolejnosc.js';
 const api = window.zespol, sluchacze = new Set(), szkice = new Map(), usuwane = new Set();
 /** Panel po prawej pamięta, czy był otwarty, którą zakładkę pokazywał i jak był szeroki. */
 const PANEL = (() => { try { const d = JSON.parse(localStorage.getItem('panel')) ?? {}; return { panel: d.panel === true, karta: ['podglad', 'postep', 'pliki'].includes(d.karta) ? d.karta : 'postep', szerPanelu: Number.isFinite(d.szerPanelu) ? d.szerPanelu : 440 }; } catch { return { panel: false, karta: 'postep', szerPanelu: 440 }; } })();
-let s = { gotowe: false, role: {}, agenci: {}, agenciP: {}, modele: [], skille: [], jezyk: null, wersja: '', folder: '', ustawienia: {}, dzial: null, agent: null, zakres: 'wszedzie', wstep: false, claude: { ok: true }, sprawdza: false, projekty: {}, aktywny: null, wpisy: [], stan: null, mysli: null, nieczytane: {}, archiwum: [], archiwumOtwarte: false, toast: null, podglad: null, czat: null, ...PANEL, edytowany: null, swieze: null, nowaWersja: null, akt: null, aktNa: null, aktSkad: null, aktPozniej: false, zaktualizowano: null, zdjecia: [] };
+let s = { gotowe: false, role: {}, agenci: {}, agenciP: {}, modele: [], skille: [], jezyk: null, wersja: '', folder: '', ustawienia: {}, dzial: null, agent: null, zakres: 'wszedzie', wstep: false, claude: { ok: true }, sprawdza: false, projekty: {}, aktywny: null, wpisy: [], stan: null, mysli: null, nieczytane: {}, archiwum: [], archiwumOtwarte: false, toast: null, rutynyProjektu: null, spoznione: [], podglad: null, czat: null, ...PANEL, edytowany: null, swieze: null, nowaWersja: null, akt: null, aktNa: null, aktSkad: null, aktPozniej: false, zaktualizowano: null, zdjecia: [] };
 const ustaw = z => { s = { ...s, ...(typeof z === 'function' ? z(s) : z) }; sluchacze.forEach(f => f()); };
 const sub = f => { sluchacze.add(f); return () => sluchacze.delete(f); };
 export const uzyj = f => useSyncExternalStore(sub, () => f(s));
@@ -137,6 +137,12 @@ export async function startMostu() { const d = await api.most(); s = { ...s, ust
 let zegar;
 export function powiadom(tekst, cofnij) { clearTimeout(zegar); ustaw({ toast: { tekst, cofnij } }); zegar = setTimeout(() => ustaw({ toast: null }), 15000); }
 export async function podglad() { const adres = await api.podglad(s.aktywny); if (adres) ustaw({ podglad: adres }); else powiadom(T.brakPlikow); }
+/** Kopia folderu użytkownika jako nowy projekt. */
+export async function otworzIstniejacy() { const r = await api.otworzFolder(); if (!r) return; if (!r.id) return powiadom(T.folderNie[r.powod] ?? T.folderNie.blad); ustaw({ toast: null }); await otworz(r.id); }
+export const ustawRutyne = (id, r) => api.ustawRutyne(id, r);
+export async function usunRutyne(id, r) { await api.usunRutyne(id, r.id); powiadom(T.rutynaUsunieta, async () => { ustaw({ toast: null }); await api.ustawRutyne(id, { ...r, id: undefined }); }); }
+export async function uruchomRutyne({ projekt, id, termin }) { await api.uruchomRutyne(projekt, id, termin); if (projekt !== s.aktywny) await otworz(projekt); }
+export const pominRutyne = ({ projekt, id, termin }) => api.pominRutyne(projekt, id, termin);
 /** Przypięty projekt jest zawsze na górze listy. */
 export function przypnij(id) { const p = s.projekty[id]; if (!p) return; ustaw({ projekty: { ...s.projekty, [id]: { ...p, przypiety: !p.przypiety } } }); api.przypnij(id, !p.przypiety); }
 /** Projekty, w których rozmowie jest szukane słowo: id → kawałek tej rozmowy. */
@@ -163,6 +169,7 @@ api.sluchaj((typ, d, id) => {
     ustaw({ projekty: { ...s.projekty, [id]: d }, ...(nowe && { nieczytane: { ...s.nieczytane, [id]: true } }) });
     if (s.akt === 'czeka' && !pracuje()) setTimeout(() => { if (s.akt === 'czeka' && !pracuje()) { ustaw({ akt: null }); zaktualizuj(); } }, TEST ? 0 : 2500); return;
   }
+  if (typ === 'spoznione') return ustaw({ spoznione: d });
   if (typ === 'aktualizacja') return ustaw({ nowaWersja: d, aktPozniej: d === s.nowaWersja && s.aktPozniej });
   if (typ === 'most') return ustaw({ akt: d });
   if (typ === 'modele') return ustaw({ modele: d, role: zlozRole(s.agenciP, d) });
@@ -178,9 +185,9 @@ function przyjmijJezyk(jezyk, z = {}) { ustawJezyk(jezyk); const agenci = z.agen
 /** Zmiana języka rysuje okno od nowa, więc niewysłany tekst trzeba przenieść. */
 export async function zmienJezyk(wybor) { const t = pole()?.value, j = await api.jezyk(wybor); przyjmijJezyk(j); requestAnimationFrame(() => { if (pole() && t) pole().value = t; }); }
 export async function start() {
-  const r = await api.start(), projekty = Object.fromEntries(r.projekty.map(p => [p.id, p]));
+  const [r, spoznione] = await Promise.all([api.start(), api.spoznione()]), projekty = Object.fromEntries(r.projekty.map(p => [p.id, p]));
   s = { ...s, ustawienia: r.ustawienia, skille: r.skille }; ruch(); ustawZegar(r.ustawienia.zegar); przyjmijJezyk(r.jezyk, { modele: r.modele, agenci: r.agenci });
-  ustaw({ gotowe: true, nowaWersja: r.nowaWersja, folder: r.folder, wersja: r.wersja, claude: r.claude, wstep: !r.ustawienia.powitane && !r.projekty.length, projekty, ...(r.powrot?.swieze && r.powrot.udana && { akt: 'gotowe', aktNa: r.wersja }) });
+  ustaw({ gotowe: true, spoznione, nowaWersja: r.nowaWersja, folder: r.folder, wersja: r.wersja, claude: r.claude, wstep: !r.ustawienia.powitane && !r.projekty.length, projekty, ...(r.powrot?.swieze && r.powrot.udana && { akt: 'gotowe', aktNa: r.wersja }) });
   for (const d of r.powrot?.szkice ?? []) szkice.set(d.id, { tekst: d.tekst, zdjecia: d.zdjecia.map((z, i) => ({ ...z, id: `p${i}` })) });
   const p = r.powrot, ost = p?.swieze ? s.projekty[p.aktywny] ?? (p.z && p.aktywny === null ? null : poKolei(s.projekty)[0]) : poKolei(s.projekty)[0]; if (ost) await otworz(ost.id); else nowy(); odswiezArchiwum();
   // Szkic wraca do pola dopiero wtedy, gdy pole już jest na ekranie.
