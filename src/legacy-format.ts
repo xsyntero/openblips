@@ -1,8 +1,10 @@
 // Data saved by versions up to 0.7.1 has Polish field names and codes. This module turns it into today's format while it is being read.
 // The Polish words below are data, not leftovers: without them the app could not open older projects. New files are always saved in today's format.
 import fs from 'node:fs';
+import type { Unchecked } from './shared/common.ts';
+import type { SavedConversation } from './shared/conversation.ts';
 
-const table = words => Object.fromEntries(words.trim().split(/\s*;\s*/).map(pair => pair.split(' ')));
+const table = (words: string): Record<string, string> => Object.fromEntries(words.trim().split(/\s*;\s*/).map(pair => pair.split(' ')));
 
 const FIELDS = table(`wersja version; zapisano savedAt; dopisek preface; zmieniono changedAt; stan state; zestaw teamType; etapy stages; zadanie task; uwagi remarks; krok step; kolejka queue; sesje sessions; jezyk language; zmienione changedFiles; wpisy entries;
   faza phase; nazwa name; wlasnaNazwa customName; tytul title; sklad lineup; agenci agents; ma holder; zrobione finished; poprawka isFix; podglad preview; wersje versions; obecna currentVersion; zmiany changes; rutyny routines; czat chat; kluczApi apiKey; przypiety pinned;
@@ -21,7 +23,7 @@ const STEPS_WITH_AGENT = ['oddalZadanie', 'oddalPrace', 'odeslal'];
 
 const TEAM_TYPES = table('strona page; gra game; narzedzie tool; inne other');
 /** Old field → codes it could hold. */
-const CODES = {
+const CODES: Record<string, Record<string, string>> = {
   t: table('ja user; wiad message; pytania questions; zespol team; zgoda permission; kroki steps; przekazanie handover; blad error; wersja version; notatka note; prywatnie private'),
   faza: table('praca work; wolne idle; blad error'),
   stan: table('pracuje working; pyta asks; skończył finished; zatrzymany stopped; czeka waiting'),
@@ -35,22 +37,24 @@ const CODES = {
 /** Tool names that agents read in a saved task, so an interrupted piece of work can go on. */
 const TOOLS = table('zapytaj ask_user; zaproponuj_zespol propose_team; rozdaj_zadanie assign_task; oglos_wynik announce_result; oddaj hand_in; werdykt verdict; odpowiedz answer; otworz open; czytelnosc readability; zrzut screenshot');
 
-const own = (words, k) => (Object.hasOwn(words, k) ? words[k] : k), isPlain = v => Object.prototype.toString.call(v) === '[object Object]';
+const own = (words: Record<string, string>, k: unknown) => (Object.hasOwn(words, k as string) ? words[k as string]! : k as string), isPlain = (v: unknown): v is Unchecked => Object.prototype.toString.call(v) === '[object Object]';
 const KEYED_BY_AGENT = new Set(['sesje', 'agenci', 'zmiany', 'pamiec']), NAMES_AGENT = new Set(['kto', 'od', 'do', 'dla', 'ma', 'sklad', 'etapy', 'start', 'rola', 'czat', 'arg']);
 
-const step = x => (Array.isArray(x) ? [own(STEPS, x[0]), ...x.slice(1).map(a => (STEPS_WITH_AGENT.includes(x[0]) ? own(AGENTS, a) : a))] : x);
+const step = (x: unknown) => (Array.isArray(x) ? [own(STEPS, x[0]), ...x.slice(1).map(a => (STEPS_WITH_AGENT.includes(x[0]) ? own(AGENTS, a) : a))] : x);
 /** `field` is the old name of the field that holds `v`. */
-function convert(v, field = '') {
+function convert(v: Unchecked, field?: string): Unchecked;
+function convert(v: unknown, field?: string): unknown;
+function convert(v: unknown, field = ''): unknown {
   if (field === 'teraz') return step(v);
-  if (typeof v === 'string') return NAMES_AGENT.has(field) ? own(AGENTS, v) : Object.hasOwn(CODES, field) ? own(CODES[field], v) : field === 'prompt' ? v.replace(/"([a-z_]+)"/g, (_, w) => `"${own(TOOLS, w)}"`) : v;
+  if (typeof v === 'string') return NAMES_AGENT.has(field) ? own(AGENTS, v) : Object.hasOwn(CODES, field) ? own(CODES[field]!, v) : field === 'prompt' ? v.replace(/"([a-z_]+)"/g, (_, w) => `"${own(TOOLS, w)}"`) : v;
   if (Array.isArray(v)) return field === 'lista' ? v.map(step) : v.map(x => (isPlain(x) ? convert(x) : typeof x === 'string' && NAMES_AGENT.has(field) ? own(AGENTS, x) : x));
   if (!isPlain(v)) return v;
   if (KEYED_BY_AGENT.has(field)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [own(AGENTS, k), convert(x)]));
-  if (field === 'zmienione') return Object.fromEntries(Object.entries(v).map(([file, how]) => [file, own(CODES.jak, how)]));
+  if (field === 'zmienione') return Object.fromEntries(Object.entries(v).map(([file, how]) => [file, own(CODES.jak!, how)]));
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [own(FIELDS, k), convert(x, k)]));
 }
 /** What the user answered: the people chosen for the team, or a permission for the whole task. Answers to questions are plain text. */
-function entry(w) {
+function entry(w: Unchecked) {
   const n = convert(w);
   if (w.t === 'zespol' && Array.isArray(w.odp)) n.answer = w.odp.map(k => own(AGENTS, k));
   if (w.t === 'wersja') { n.versionDate = w.z; delete n.z; }
@@ -58,28 +62,30 @@ function entry(w) {
   return n;
 }
 /** A message waiting in the queue: `t` is the text of the user here, not a code. */
-const queued = x => (isPlain(x) ? { chat: own(AGENTS, x.czat), t: x.t, summary: x.skrot } : x);
+const queued = (x: unknown) => (isPlain(x) ? { chat: own(AGENTS, x.czat), t: x.t, summary: x.skrot } : x);
 
+/** A saved conversation before it is checked: today's fields and the Polish ones from versions up to 0.7.1. */
+interface ConversationFile { version?: unknown; entries?: unknown; state?: { agents?: unknown; finished?: unknown }; queue?: unknown; wersja?: unknown; wpisy?: unknown; stan?: { agenci?: unknown; zrobione?: unknown }; kolejka?: unknown }
 export const FORMAT = 2;
 /** A conversation in today's format, or null when this is not one. */
-export function readConversation(d) {
-  if (d?.version === FORMAT) return Array.isArray(d.entries) && d.state?.agents ? d : null;
+export function readConversation(d: ConversationFile | null): SavedConversation | null {
+  if (d?.version === FORMAT) return Array.isArray(d.entries) && d.state?.agents ? d as SavedConversation : null;
   if (d?.wersja !== 1 || !Array.isArray(d.wpisy) || !d.stan?.agenci) return null;
-  const n = { ...convert(d), version: FORMAT, entries: d.wpisy.map(entry) };
-  if (Array.isArray(d.stan.zrobione)) n.state.finished = d.stan.zrobione.map(k => own(AGENTS, k));
+  const n: ConversationFile = { ...convert(d) as Unchecked, version: FORMAT, entries: d.wpisy.map(entry) };
+  if (Array.isArray(d.stan.zrobione)) n.state!.finished = d.stan.zrobione.map(k => own(AGENTS, k));
   if (Array.isArray(d.kolejka)) n.queue = d.kolejka.map(queued);
-  return n;
+  return n as SavedConversation;
 }
 /** Name of a project in the archive. Only these two fields matter there, so damaged entries can still be listed. */
-export const readTitle = d => { const s = d.state ?? convert(d.stan); return s.name || s.title; };
+export const readTitle = (d: { state?: unknown; stan?: unknown }) => { const s = (d.state ?? convert(d.stan)) as { name?: string; title: string }; return s.name || s.title; };
 /** Settings, without checking the values: the app does that itself. */
-export const readSettings = d => (isOldSettings(d) ? convert(d) : d);
-export const isOldSettings = d => isPlain(d) && Object.keys(d).some(k => ['wyglad', 'jezyk', 'powitane', 'agenci', 'tryb', 'dostep'].includes(k));
-export const readBackup = d => (d?.openblips === 1 && isPlain(d.ustawienia) ? { openblips: FORMAT, version: d.wersja, when: d.kiedy, settings: convert(d.ustawienia), team: isPlain(d.zespol) ? convert(d.zespol) : undefined, skills: Array.isArray(d.skille) ? d.skille.map(s => ({ id: s?.id, files: s?.pliki })) : undefined } : d);
+export const readSettings = (d: unknown) => (isOldSettings(d) ? convert(d) : d);
+export const isOldSettings = (d: unknown): d is Unchecked => isPlain(d) && Object.keys(d).some(k => ['wyglad', 'jezyk', 'powitane', 'agenci', 'tryb', 'dostep'].includes(k));
+export const readBackup = (d: Unchecked | null): unknown => (d?.openblips === 1 && isPlain(d.ustawienia) ? { openblips: FORMAT, version: d.wersja, when: d.kiedy, settings: convert(d.ustawienia), team: isPlain(d.zespol) ? convert(d.zespol) : undefined, skills: Array.isArray(d.skille) ? d.skille.map((s: { id?: unknown; pliki?: unknown } | null) => ({ id: s?.id, files: s?.pliki })) : undefined } : d);
 /** Where the user was before the update, written by the previous version. */
-export const readHandover = d => { if (!isPlain(d) || !('kiedy' in d)) return d; const { z, ...rest } = d; return { fromVersion: z, ...convert(rest) }; };
-export const readModels = d => ({ when: d.when ?? d.kiedy, answer: d.answer ?? d.odp });
-export const readSkillInfo = d => ({ folder: d.folder, addedAt: d.addedAt ?? d.dodano, ...(isPlain(d.source) && { source: { ...d.source, repo: String(d.source.repo ?? '').slice(0, 140) } }) });
+export const readHandover = (d: unknown): unknown => { if (!isPlain(d) || !('kiedy' in d)) return d; const { z, ...rest } = d; return { fromVersion: z, ...convert(rest) }; };
+export const readModels = (d: Unchecked) => ({ when: d.when ?? d.kiedy, answer: d.answer ?? d.odp });
+export const readSkillInfo = (d: Unchecked) => ({ folder: d.folder, addedAt: d.addedAt ?? d.dodano, ...(isPlain(d.source) && { source: { ...d.source, repo: String(d.source.repo ?? '').slice(0, 140) } }) });
 
 /** Keeps the original next to the new file, in case someone goes back to an older version of the app. Never overwrites an earlier copy. */
-export function keepOriginal(file, copy) { try { fs.copyFileSync(file, copy, fs.constants.COPYFILE_EXCL); } catch (e) { if (e.code !== 'EEXIST') throw e; } }
+export function keepOriginal(file: string, copy: string) { try { fs.copyFileSync(file, copy, fs.constants.COPYFILE_EXCL); } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e; } }
