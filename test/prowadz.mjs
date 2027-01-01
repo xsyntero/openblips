@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 if (!process.argv.some(a => a.startsWith('--korzen='))) { console.log('Podaj --korzen=, żeby testy nie trafiły do prawdziwej listy projektów.'); process.exit(1); }
 if (!process.argv.some(a => a.startsWith('--jezyk='))) process.argv.push('--jezyk=pl');     // scenariusze szukają polskich napisów
+// Tło okna od pierwszej chwili, żeby test aktualizacji widział je także przed własnym startem.
+const tla = [], ustawTlo = BrowserWindow.prototype.setBackgroundColor; BrowserWindow.prototype.setBackgroundColor = function (k) { tla.push(k); return ustawTlo.call(this, k); }; app.on('browser-window-created', (_e, o) => process.nextTick(() => tla.push(o.getBackgroundColor().toLowerCase())));
 await import('../src/main.mjs');
 const [scen, gdzie] = process.argv.slice(process.argv.findIndex(a => a === '--ukryte' || a === '--widoczne') + 1);
 fs.mkdirSync(gdzie, { recursive: true });
@@ -22,7 +24,7 @@ app.whenReady().then(async () => {
     await spij(300); w = BrowserWindow.getAllWindows().find(x => x.isVisible() || x.getTitle() !== '') ?? BrowserWindow.getAllWindows()[0];
     w.webContents.on('console-message', e => { if (e.level === 'error') console.log('BŁĄD OKNA', e.message.slice(0, 600)); });
     await czekaj(`document.querySelector('.wpisy > li, .pusto, #przeszkoda:not([hidden])')`, 30000); await spij(500);
-    await (await import(`./${scen}.mjs`)).default({ w, js, zrzut, czekaj, napisz, klik, faza, spij, menu });
+    await (await import(`./${scen}.mjs`)).default({ w, js, zrzut, czekaj, napisz, klik, faza, spij, menu, tla });
     console.log('KONIEC OK', Math.round((Date.now() - t0) / 1000), 's');
   } catch (e) { console.log('KONIEC BŁĄD', e.stack); }
   app.exit(0);

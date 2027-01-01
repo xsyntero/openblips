@@ -60,7 +60,7 @@ export async function zmienUstawienie(k, v) { ustaw({ ustawienia: { ...s.ustawie
 const TEST = new URLSearchParams(location.search).has('spokoj');
 /** Bez animacji: w testach zawsze, u użytkownika według ustawienia. */
 function ruch() { const bez = TEST || s.ustawienia.animacje === false; MotionGlobalConfig.skipAnimations = bez; document.documentElement.classList.toggle('spokoj', bez); }
-const NIEZNANY = { get nazwa() { return T.dawnyAgent; }, komu: null, opis: '', umie: [], kolor: 'piasek', glowa: 'kapsula', wlasny: true, usuniety: true, model: '' };
+const NIEZNANY = { get nazwa() { return T.dawnyAgent; }, get komu() { return T.dawnemuAgentowi; }, opis: '', umie: [], kolor: 'piasek', glowa: 'kapsula', wlasny: true, usuniety: true, model: '' };
 /** Łączy słownik ze zmianami użytkownika. Kolory trafiają do arkusza jako klasy .ag-…, a projekt z nieznanym agentem i tak się rysuje. */
 function zlozRole(agenci, modele = s.modele) {
   const role = Object.fromEntries(Object.entries(agenci).map(([k, a]) => { const t = T.role[k] ?? { umie: [] }; return [k, { ...t, ...a, nazwa: a.nazwa ?? t.nazwa, komu: a.nazwa ? null : t.komu, opis: a.opis ?? t.opis, modelId: a.model, model: modele[a.model] }]; }));

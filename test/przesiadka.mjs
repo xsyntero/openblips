@@ -1,9 +1,13 @@
-// Aktualizacja w oknie: karta, „Później”, czekanie na zespół, zasłona i powrót. Bez instalatora. Dane: node test/lista-dane.mjs <korzeń>
+// Aktualizacja w oknie: karta, „Później”, czekanie na zespół, zasłona i powrót. Bez instalatora. Dane: node test/lista-dane.mjs <korzeń>. Drugi przebieg na tym samym korzeniu: z --updated. Nieudana aktualizacja: oba przebiegi z --nieudana
 import fs from 'node:fs'; import path from 'node:path'; import assert from 'node:assert/strict'; import v8 from 'node:v8'; import { app, ipcMain, nativeTheme } from 'electron';
-export default async ({ w, js, zrzut, spij, klik, czekaj }) => {
+export default async ({ w, js, zrzut, spij, klik, czekaj, tla }) => {
   const k = process.argv.find(a => a.startsWith('--korzen=')).slice(9), zdarzenie = (...a) => w.webContents.send('zdarzenie', ...a), jest = s => js(`!!document.querySelector(${JSON.stringify(s)})`), prosby = []; let odp = 'praca';
   w.setContentSize(1360, 860); nativeTheme.themeSource = 'dark'; ipcMain.removeHandler('aktualizuj'); ipcMain.handle('aktualizuj', (_e, d) => { prosby.push(d); return odp; });
+  // Tło okna: przy udanym powrocie takie jak zasłona, a potem (przy nieudanym od razu) takie jak aplikacja. Inaczej przed pierwszym obrazem miga inny kolor.
+  const TLA = [['#1c1b1e', '#111013'], ['#ffffff', '#efedf3']], zaslony = tla.filter(k => TLA.some(([z]) => z === k));
+  if (process.argv.includes('--nieudana') && process.argv.includes('--updated')) { console.log('tła', tla); assert(tla.length); assert.deepEqual(zaslony, []); assert(!await jest('#zaslona')); assert.match(await js(`document.getElementById('powiadom')?.innerText ?? ''`), /./, 'brak komunikatu o nieudanej aktualizacji'); return; }
   if (process.argv.includes('--updated')) {     // drugi przebieg: start zaraz po aktualizacji
+    console.log('tła', tla); assert(TLA.some(([z]) => z === tla[0]), `okno startuje z tłem ${tla[0]}`); assert(TLA.some(([, a]) => a === w.getBackgroundColor().toLowerCase()), 'tło aplikacji nie wróciło');
     assert(await jest('#zaslona')); await zrzut('gotowe'); await czekaj(`!document.querySelector('#zaslona')`, 6000); assert(await jest('#zaktualizowano')); await spij(300); await zrzut('po-powrocie'); const z = JSON.parse(await js(`JSON.stringify([document.getElementById('pole').value, document.querySelector('.wiersz-p[aria-current]')?.dataset.id])`)); console.log('wróciło', z); assert.equal(z[0], 'niewysłany tekst'); assert.equal(z[1], fs.readFileSync(path.join(k, 'aktywny.txt'), 'utf8')); assert(!fs.existsSync(path.join(k, 'po-aktualizacji.bin'))); await klik('#zaktualizowano button', 1); await spij(100); assert(!await jest('#zaktualizowano')); return;
   }
   assert(!await jest('#aktualizacja')); await js(`[...document.querySelectorAll('.wiersz-p')].at(-1).click()`); await spij(500); const ids = JSON.parse(await js(`JSON.stringify([...document.querySelectorAll('.wiersz-p')].map(x => x.dataset.id))`)), id = ids.at(-1);
@@ -13,5 +17,5 @@ export default async ({ w, js, zrzut, spij, klik, czekaj }) => {
   const wiersz = f => ({ id: ids[0], nazwa: 'Projekt w pracy', faza: f, kto: f === 'praca' ? 'budowniczy' : null, sklad: ['planista', 'budowniczy'], gotowy: f !== 'praca', zmieniono: Date.now() }); zdarzenie('projekt', wiersz('praca'), ids[0]); await spij(300);
   await klik('#zaktualizuj'); await spij(300); assert.equal(prosby.length, 0); assert(await jest('#nieCzekaj')); await zrzut('czeka'); await klik('#nieCzekaj'); await spij(200); assert(await jest('#zaktualizuj')); await klik('#zaktualizuj'); await js(`document.getElementById('pole').value = 'niewysłany tekst'; 0`); odp = 'trwa'; zdarzenie('projekt', wiersz('wolne'), ids[0]); await czekaj(`document.querySelector('#zaslona')`, 3000); await spij(400); await zrzut('zaslona');
   assert.equal(prosby.length, 1); assert.equal(prosby[0].aktywny, id); assert.deepEqual(prosby[0].szkice, [{ id, tekst: 'niewysłany tekst', zdjecia: [] }]); console.log('OK karta, czekanie, zasłona');
-  fs.writeFileSync(path.join(k, 'aktywny.txt'), id); fs.writeFileSync(path.join(k, 'po-aktualizacji.bin'), v8.serialize({ z: '0.0.1', na: app.getVersion(), kiedy: Date.now(), aktywny: id, szkice: prosby[0].szkice }));
+  fs.writeFileSync(path.join(k, 'aktywny.txt'), id); fs.writeFileSync(path.join(k, 'po-aktualizacji.bin'), v8.serialize({ z: process.argv.includes('--nieudana') ? app.getVersion() : '0.0.1', na: app.getVersion(), kiedy: Date.now(), aktywny: id, szkice: prosby[0].szkice }));
 };

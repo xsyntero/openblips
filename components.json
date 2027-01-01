@@ -1,0 +1,25 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "new-york",
+  "rsc": false,
+  "tsx": false,
+  "tailwind": {
+    "config": "",
+    "css": "okno/styl.css",
+    "baseColor": "neutral",
+    "cssVariables": true,
+    "prefix": ""
+  },
+  "iconLibrary": "lucide",
+  "aliases": {
+    "components": "@/ui",
+    "ui": "@/ui",
+    "lib": "@/ui",
+    "utils": "@/ui/utils",
+    "hooks": "@/ui/hooks"
+  },
+  "registries": {
+    "@watermelon": "https://registry.watermelon.sh/r/{name}.json",
+    "@prompt-kit": "https://www.prompt-kit.com/c/{name}.json"
+  }
+}

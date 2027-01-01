@@ -16,6 +16,8 @@
 !/package-lock.json
 !/electron-builder.json
 !/vite.config.mjs
+!/components.json
+!/jsconfig.json
 !/Uruchom.cmd
 /src/okno/dist/
 *.log

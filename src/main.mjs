@@ -44,7 +44,7 @@ function obsluz(s) {
   });
 }
 
-const TLO = () => (nativeTheme.shouldUseDarkColors ? '#1c1b1e' : '#ffffff'), BELKA = () => ({ color: TLO(), symbolColor: nativeTheme.shouldUseDarkColors ? '#a9a6ae' : '#66626d', height: Math.round(52 * ustawienia.rozmiar) });
+const TLO = () => (nativeTheme.shouldUseDarkColors ? '#111013' : '#efedf3'), EKRAN = () => (nativeTheme.shouldUseDarkColors ? '#1c1b1e' : '#ffffff'), BELKA = () => ({ color: '#00000000', symbolColor: nativeTheme.shouldUseDarkColors ? '#a9a6ae' : '#1b1a1f', height: Math.round(52 * ustawienia.rozmiar) });
 let okno, claude = null, zamykanie = false, zainstaluj = null, nowaWersja = null;
 const dziennik = (...t) => { const l = `${new Date().toISOString().slice(11, 19)} ${t.join(' ')}`; console.log(l); fs.promises.appendFile(path.join(KORZEN, 'dziennik.log'), `${l}\n`).catch(() => {}); };
 fs.mkdirSync(PROJEKTY, { recursive: true });
@@ -68,6 +68,8 @@ const agenci = new Agenci(ustawienia, zapiszUstawienia);
 const przesiadka = new Przesiadka({ korzen: KORZEN, most: osobno ? path.join(KORZEN, 'most') : path.join(app.getPath('temp'), `${app.getName()}-update`), log: dziennik });
 /** Skąd wracamy po aktualizacji. `--updated` dopisuje instalator, także gdy poprzednia wersja nie umiała jeszcze niczego zapamiętać. */
 const powrot = przesiadka.odbierz(app.getVersion()) ?? (process.argv.includes('--updated') ? { z: null, swieze: true, udana: true } : null), poAktualizacji = !!powrot?.swieze;
+/** Tło okna. Po udanej aktualizacji okno otwiera się pod zasłoną, więc dopóki się nie pokaże, ma jej kolor. Inaczej przed pierwszym obrazem mignęłoby inne. */
+let podZaslona = poAktualizacji && !!powrot.udana; const TLO_OKNA = () => (podZaslona ? EKRAN() : TLO());
 if (powrot) dziennik('po aktualizacji', `${powrot.z ?? '?'} → ${app.getVersion()}`);
 nativeTheme.themeSource = { jasny: 'light', ciemny: 'dark' }[ustawienia.wyglad] ?? 'system';
 /** Jedno ustawienie z okna. Motyw i rozmiar działają od razu. */
@@ -206,7 +208,7 @@ let pokazane = false;
 function pokaz() {
   if (pokazane || !poAktualizacji || !okno || okno.isDestroyed()) return; pokazane = true;
   if (!UKRYTE) { powieksz(); if (powrot.pelny) okno.setFullScreen(true); else if (powrot.maks) okno.maximize(); okno.setOpacity(0); okno.show(); setTimeout(() => { if (okno && !okno.isDestroyed()) okno.setOpacity(1); }, 250); }     // przezroczyste do pierwszego obrazu, inaczej mignęłoby puste
-  setTimeout(() => { przesiadka.jestem(); if (!UKRYTE) setTimeout(() => { if (okno && !okno.isDestroyed()) okno.focus(); }, 400); }, 450); setTimeout(() => przesiadka.sprzatnij().catch(e => dziennik('nie sprzątnięto po aktualizacji', e.message)), 8000);
+  setTimeout(() => { przesiadka.jestem(); podZaslona = false; if (okno && !okno.isDestroyed()) okno.setBackgroundColor(TLO_OKNA()); if (!UKRYTE) setTimeout(() => { if (okno && !okno.isDestroyed()) okno.focus(); }, 400); }, 450); setTimeout(() => przesiadka.sprzatnij().catch(e => dziennik('nie sprzątnięto po aktualizacji', e.message)), 8000);
 }
 const pracujace = () => [...projekty.keys()].map(wiersz).filter(p => p.faza === 'praca');
 let aktualizuje = false, oddany = false;
@@ -218,7 +220,7 @@ async function aktualizuj(d) {
   const maks = okno.isMaximized(), pelny = okno.isFullScreen(), miejsce = okno.getNormalBounds(), szkice = Array.isArray(d?.szkice) ? d.szkice : [], aktywny = d?.aktywny ?? null;
   try {
     przesiadka.zapamietaj({ z: app.getVersion(), na: nowaWersja, miejsce, maks, pelny, aktywny, szkice });
-    const zastepcze = !UKRYTE && await przesiadka.otworz({ miejsce, maks, pelny, rozmiar: ustawienia.rozmiar, motyw: nativeTheme.themeSource, tlo: TLO(), belka: BELKA(), dziennik: path.join(KORZEN, 'dziennik.log'), dlaOkna: { na: nowaWersja, jezyk: oJezyku(), modele: MODELE, agenci: agenci.dlaOkna(), ustawienia: { animacje: ustawienia.animacje } } });
+    const zastepcze = !UKRYTE && await przesiadka.otworz({ miejsce, maks, pelny, rozmiar: ustawienia.rozmiar, motyw: nativeTheme.themeSource, tlo: EKRAN(), belka: BELKA(), dziennik: path.join(KORZEN, 'dziennik.log'), dlaOkna: { na: nowaWersja, jezyk: oJezyku(), modele: MODELE, agenci: agenci.dlaOkna(), ustawienia: { animacje: ustawienia.animacje } } });
     if (pracujace().length || !okno || okno.isDestroyed()) { if (zastepcze) przesiadka.zamknij(); przesiadka.zapomnij(); return 'praca'; }
     zainstaluj.teraz = true; okno.close(); if (okno && !zamykanie) { zainstaluj.teraz = false; przesiadka.zamknij(); przesiadka.zapomnij(); return 'praca'; }
     return 'trwa';
@@ -234,7 +236,7 @@ app.whenReady().then(() => {
   obsluz(session.defaultSession);
   session.defaultSession.setPermissionRequestHandler((_w, _p, ok) => ok(false));
   okno = new BrowserWindow({
-    width: 1360, height: 860, ...(poAktualizacji && naEkranie(powrot.miejsce)), minWidth: 900, minHeight: 580, show: !UKRYTE && !poAktualizacji, title: 'OpenBlips', backgroundColor: TLO(),
+    width: 1360, height: 860, ...(poAktualizacji && naEkranie(powrot.miejsce)), minWidth: 900, minHeight: 580, show: !UKRYTE && !poAktualizacji, title: 'OpenBlips', backgroundColor: TLO_OKNA(),
     titleBarStyle: 'hidden', titleBarOverlay: BELKA(),
     webPreferences: { preload: path.join(TU, 'okno', 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: !UKRYTE },
   });
@@ -251,7 +253,7 @@ app.whenReady().then(() => {
     magazyn.wszystko(); zamykanie = true;
     for (const { zespol, przegladarka } of projekty.values()) { zespol.stop(); przegladarka.zamknij(); }
   });
-  nativeTheme.on('updated', () => { if (okno && !okno.isDestroyed()) { okno.setTitleBarOverlay(BELKA()); okno.setBackgroundColor(TLO()); } });
+  nativeTheme.on('updated', () => { if (okno && !okno.isDestroyed()) { okno.setTitleBarOverlay(BELKA()); okno.setBackgroundColor(TLO_OKNA()); } });
   okno.on('closed', () => { okno = null; if (!zainstaluj?.teraz) return app.quit();
     zainstaluj(); setTimeout(() => { dziennik('instalator nie ruszył, otwieram aplikację z powrotem'); app.relaunch(); app.exit(0); }, 15000);     // gdy się uda, tego programu już wtedy nie ma
   });

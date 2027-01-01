@@ -15,23 +15,33 @@
   --cichy:light-dark(#66626d,#a9a6ae);
   --pelny:light-dark(#1d1c21,#f2f0f4);
   --na-pelnym:light-dark(#ffffff,#1a191c);
-  --moj:light-dark(#e9e7ee,#34323a);
   --dobrze:light-dark(#1b7a50,#5fd39c);
   --zle:light-dark(#c23b22,#ff8a6b);
   --blask:light-dark(rgb(255 255 255/.9),rgb(255 255 255/.12));
+  --tlo:light-dark(#efedf3,#111013);
+  --cien:light-dark(rgb(40 30 70/.22),rgb(0 0 0/.6));
+  --moc:10%;--moc-karty:9%;--moc-poswiaty:12%;
+  --odstep:10px;
 }
+@media (prefers-color-scheme:dark){:root{--moc:15%}}
+@media (max-width:760px),(max-height:560px){:root{--odstep:6px}}
 /* Kolory agentów dopisuje dane.js. To jest zapas dla agenta, którego nie ma już w ustawieniach. */
 [class^="ag-"],[class*=" ag-"]{--a:#d9b38c;--at:light-dark(#7c5528,#e0c09f)}
 
 @theme inline{
   --font-sans:"Onest Variable","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
-  --color-okno:var(--okno);--color-bok:var(--bok);--color-uniesione:var(--uniesione);--color-najwyzej:var(--najwyzej);--color-dotyk:var(--dotyk);
+  --color-tlo:var(--tlo);--color-okno:var(--okno);--color-bok:var(--bok);--color-uniesione:var(--uniesione);--color-najwyzej:var(--najwyzej);--color-dotyk:var(--dotyk);
   --color-linia:var(--linia);--color-linia-mocna:var(--linia-mocna);--color-tekst:var(--tekst);--color-cichy:var(--cichy);--color-pelny:var(--pelny);--color-na-pelnym:var(--na-pelnym);
-  --color-moj:var(--moj);--color-dobrze:var(--dobrze);--color-zle:var(--zle);--color-a:var(--a);--color-at:var(--at);
+  --color-dobrze:var(--dobrze);--color-zle:var(--zle);--color-a:var(--a);--color-at:var(--at);
+  /* Most do shadcn: komponenty wzięte z shadcn, Watermelon i prompt-kit (okno/ui) szukają tych nazw, a dostają nasze kolory. */
+  --color-background:var(--okno);--color-foreground:var(--tekst);--color-card:var(--uniesione);--color-card-foreground:var(--tekst);--color-popover:var(--najwyzej);--color-popover-foreground:var(--tekst);
+  --color-primary:var(--pelny);--color-primary-foreground:var(--na-pelnym);--color-secondary:var(--dotyk);--color-secondary-foreground:var(--tekst);--color-muted:var(--dotyk);--color-muted-foreground:var(--cichy);
+  --color-accent:var(--dotyk);--color-accent-foreground:var(--tekst);--color-destructive:var(--zle);--color-destructive-foreground:var(--na-pelnym);--color-border:var(--linia);--color-input:var(--linia-mocna);--color-ring:var(--tekst);
+  --color-sidebar:var(--bok);--color-sidebar-foreground:var(--tekst);--color-sidebar-primary:var(--pelny);--color-sidebar-primary-foreground:var(--na-pelnym);--color-sidebar-accent:var(--dotyk);--color-sidebar-accent-foreground:var(--tekst);--color-sidebar-border:var(--linia);--color-sidebar-ring:var(--tekst);
 }
 @layer base{
   html,body,#korzen{height:100%}
-  body{overflow:hidden;background:var(--okno);color:var(--tekst);font:400 14.5px/1.55 var(--font-sans);font-feature-settings:"ss01";-webkit-font-smoothing:antialiased;user-select:none}
+  body{overflow:hidden;background:var(--tlo);color:var(--tekst);font:400 14.5px/1.55 var(--font-sans);font-feature-settings:"ss01";-webkit-font-smoothing:antialiased;user-select:none}
   button{cursor:pointer}
   button:disabled{cursor:default}
   :focus-visible{outline:2px solid var(--tekst);outline-offset:2px}
@@ -43,11 +53,24 @@
 @utility ciagnij{-webkit-app-region:drag}
 @utility trzymaj{-webkit-app-region:no-drag}
 @utility czytaj{user-select:text;text-wrap:pretty;overflow-wrap:anywhere}
+/* Wyspa: powierzchnia nad tłem okna. Promień nadaje ten, kto jej używa. */
+@utility wyspa{background:var(--okno);box-shadow:inset 0 1px 0 var(--blask),0 0 0 1px var(--linia),0 18px 40px -24px var(--cien)}
+/* Barwa agenta pod imię: tylko na wyspie albo dymku (--okno, --uniesione). Wprost na --tlo imię traci kontrast. */
+@utility tlo-agenta{background:color-mix(in srgb,var(--a) var(--moc),transparent)}
+@utility karta-pracy{--spod:color-mix(in srgb,var(--a) var(--moc-karty),var(--uniesione));background:var(--spod);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a) 38%,transparent)}
+/* Odcinek paska sztafety. --a to kolor agenta przed nim, --b następnego (daje go okalający element). */
+.odcinek{height:3px;border-radius:3px;background:var(--linia-mocna)}
+.odcinek.pelny{background:linear-gradient(90deg,var(--a),var(--b))}
+@custom-variant niskie (@media (max-height:560px));
 
 /* Przyciski: pełny i cichy. Cienka jasna krawędź u góry daje im grubość. */
 .guzik{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:38px;padding:0 17px;border-radius:999px;font-weight:550;white-space:nowrap;background:var(--dotyk);box-shadow:inset 0 1px 0 var(--blask),inset 0 0 0 1px var(--linia);transition:background .15s,transform .15s,opacity .15s}
 .guzik:hover{background:color-mix(in srgb,var(--tekst) 11%,transparent)}
 .guzik:active{transform:scale(.97)}
+/* Na tle okna, nie na wyspie: w jasnym motywie przycisk jest biały jak wyspa, w ciemnym zwykły. */
+.guzik.wyspowy{background:light-dark(var(--okno),var(--dotyk))}
+.guzik.wyspowy:hover{background:light-dark(color-mix(in srgb,var(--tekst) 5%,var(--okno)),color-mix(in srgb,var(--tekst) 11%,transparent));box-shadow:inset 0 1px 0 var(--blask),inset 0 0 0 1px light-dark(var(--linia-mocna),var(--linia))}
+.guzik.wyspowy:active{background:light-dark(color-mix(in srgb,var(--tekst) 11%,var(--okno)),color-mix(in srgb,var(--tekst) 11%,transparent))}
 .guzik.glowny{background:var(--pelny);color:var(--na-pelnym);box-shadow:none}
 .guzik.glowny:hover{background:color-mix(in srgb,var(--pelny) 88%,var(--okno))}
 .guzik:disabled{opacity:.5;transform:none}
@@ -94,6 +117,8 @@
 summary::-webkit-details-marker{display:none}
 summary{list-style:none;cursor:pointer}
 textarea#pole{field-sizing:content}
+/* Suwak rozmowy kończy się nad pływającym polem pisania, zamiast chować się pod nim. Wysokość pola zapisuje rozmowa.jsx. */
+#lista::-webkit-scrollbar-track{margin-bottom:var(--pole)}
 
 /* Aktualizacja: paczka idzie z rąk do rąk. Opóźnienie ujemne od zegara komputera zgrywa ruch między programami. Jeden obieg to 6 skoków po 0,8 s. */
 .akt-scena{padding-top:44px}
