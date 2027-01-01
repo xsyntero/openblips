@@ -3,21 +3,27 @@ import { tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import fs from 'node:fs';
 import path from 'node:path';
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 
 const Z = path.join(import.meta.dirname, 'assets'), FONTS = path.join(Z, 'fonts');
-export const FONT_LIST = JSON.parse(fs.readFileSync(path.join(FONTS, 'index.json'), 'utf8'));
-let icons;
+/** A font: its name, what it is good for, its weights and the letters in each of the two files. */
+interface Font { name: string; description: string; weights: string; latin: string; ext: string }
+/** A drawing: the inside of the <svg> and the words it can be found by. */
+type Icon = [name: string, drawing: [middle: string, tags: string]];
+interface Effect { big?: boolean; fits: string; use: string }
+export const FONT_LIST: Record<string, Font> = JSON.parse(fs.readFileSync(path.join(FONTS, 'index.json'), 'utf8'));
+let icons: Icon[] | undefined;
 /** Searches by English words: the whole name first, then a part of the name, and keywords last. */
-export function findIcons(word, count = 4) {
+export function findIcons(word: string, count = 4) {
   icons ??= Object.entries(JSON.parse(fs.readFileSync(path.join(Z, 'icons.json'), 'utf8')));
   const c = word.toLowerCase().trim().split(/[\s_-]+/).filter(Boolean); if (!c.length) return [];
-  const points = ([n, [, tags]]) => { const parts = n.split('-'), t = tags.split(' '); let p = n === c.join('-') ? 100 : 0; for (const s of c) p += parts.includes(s) ? 20 - parts.length : t.includes(s) ? 6 : -30; return p; };
-  return icons.map(i => [points(i), i]).filter(([p]) => p > 0).sort((a, b) => b[0] - a[0] || a[1][0].length - b[1][0].length).slice(0, count).map(([, [n, [middle]]]) => ({ name: n, middle }));
+  const points = ([n, [, tags]]: Icon) => { const parts = n.split('-'), t = tags.split(' '); let p = n === c.join('-') ? 100 : 0; for (const s of c) p += parts.includes(s) ? 20 - parts.length : t.includes(s) ? 6 : -30; return p; };
+  return icons.map((i): [number, Icon] => [points(i), i]).filter(([p]) => p > 0).sort((a, b) => b[0] - a[0] || a[1][0].length - b[1][0].length).slice(0, count).map(([, [n, [middle]]]) => ({ name: n, middle }));
 }
 /** Copies a font into the project and returns how to use it. */
-export function addFont(folder, slug) {
-  const c = FONT_LIST[slug], target = path.join(folder, 'fonts'); fs.mkdirSync(target, { recursive: true });
-  for (const [z, dest = z] of [[`${slug}-latin.woff2`], [`${slug}-latin-ext.woff2`], [`${slug}-LICENSE.txt`]]) fs.writeFileSync(path.join(target, dest), fs.readFileSync(path.join(FONTS, z)));
+export function addFont(folder: string, slug: string) {
+  const c = FONT_LIST[slug]!, target = path.join(folder, 'fonts'); fs.mkdirSync(target, { recursive: true });
+  for (const [z, dest = z] of [[`${slug}-latin.woff2`], [`${slug}-latin-ext.woff2`], [`${slug}-LICENSE.txt`]] as [string, string?][]) fs.writeFileSync(path.join(target, dest), fs.readFileSync(path.join(FONTS, z)));
   fs.writeFileSync(path.join(target, `${slug}.css`), [['latin-ext', c.ext], ['latin', c.latin]].map(([p, z]) => `@font-face{font-family:"${c.name}";font-style:normal;font-weight:${c.weights};font-display:swap;src:url("${slug}-${p}.woff2") format("woff2");unicode-range:${z}}\n`).join(''));
   return `The "${c.name}" font is in the project folder. Add to <head>: <link rel="stylesheet" href="fonts/${slug}.css">\nIn CSS: font-family:"${c.name}", <fallback>; weights from ${c.weights.replace(' ', ' to ')}. There is no italic.`;
 }
@@ -26,7 +32,7 @@ const SHADER = `- The element is only the frame of the picture, so give it a siz
 const PHOTO = 'An <img> from the project needs a copy the effect can read on a page opened from the disk: call this tool with photo: "photos/name.webp" and add the script it names before the effect\'s script. A drawing in an inline <svg> needs nothing.';
 const COLORS = 'Colors come from CSS variables on the element: --fx-surface (cards), --fx-ink (text), --fx-accent and --fx-on-accent (the chosen one and the button). Set all four from the project\'s palette. The font comes from the page. It lives in a shadow root, so the page\'s other CSS doesn\'t reach inside.';
 /** Ready-made elements from free libraries: when one fits, and how to use it. `big`: it rules the whole screen, so a page carries one. Built from effects/ by npm run build. */
-export const EFFECTS = {
+export const EFFECTS: Record<string, Effect> = {
   metal: { big: true, fits: 'any shape (a sign, a letter, a symbol of the trade) cast in moving liquid metal. Jewelry, tattoo, music, cars, tools, night life.',
     use: `<div data-fx="metal"><svg viewBox="0 0 800 1000">one bold shape</svg></div>
 - Draw the shape for this subject: one or two solid pieces with curves and points, filled, no thin lines. Letters have to be paths, not <text>.
@@ -76,30 +82,30 @@ ${SHADER}` },
     use: `<div data-fx="player" data-title="Episode 12: the lighthouse keeper"><audio src="sounds/episode.mp3" controls></audio></div>
 - The wave is a drawing, not the real shape of the recording. ${COLORS}` },
 };
-const PICTURES = { '.jpg': 'jpeg', '.jpeg': 'jpeg', '.png': 'png', '.webp': 'webp', '.avif': 'avif', '.gif': 'gif', '.svg': 'svg+xml' };
+const PICTURES: Record<string, string> = { '.jpg': 'jpeg', '.jpeg': 'jpeg', '.png': 'png', '.webp': 'webp', '.avif': 'avif', '.gif': 'gif', '.svg': 'svg+xml' };
 /** Writes a copy of a photo as a script: a page opened from the disk may show its photos, but not read them. */
-function photoCopy(folder, photo) {
-  const clean = photo.replaceAll('\\', '/').replace(/^(\.\/)+/, ''), kind = PICTURES[path.extname(clean).toLowerCase()]; let file;
+function photoCopy(folder: string, photo: string) {
+  const clean = photo.replaceAll('\\', '/').replace(/^(\.\/)+/, ''), kind = PICTURES[path.extname(clean).toLowerCase()]; let file: string;
   try { file = fs.realpathSync(path.join(folder, clean)); } catch { throw new Error(`There is no "${clean}" in the project folder.`); }
   if (path.relative(fs.realpathSync(folder), file).split(path.sep)[0] === '..' || path.isAbsolute(path.relative(fs.realpathSync(folder), file))) throw new Error('The photo has to be inside the project folder.');
   if (!kind) throw new Error(`"${clean}" isn't a picture the effect can use (${Object.keys(PICTURES).join(', ')}).`);
   if (fs.statSync(file).size > 8e6) throw new Error(`"${clean}" is over 8 MB. Use a smaller one.`);
-  const slug = clean.replace(/\.[^.]+$/, '').replace(/^photos\//, '').toLowerCase().replaceAll('ł', 'l').normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'copy', key = `[${JSON.stringify(clean)}]`; let script, i = 1;
+  const slug = clean.replace(/\.[^.]+$/, '').replace(/^photos\//, '').toLowerCase().replaceAll('ł', 'l').normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'copy', key = `[${JSON.stringify(clean)}]`; let script: string, i = 1;
   // Another photo with a similar name keeps its own copy.
   do script = `effects/photo-${slug}${i > 1 ? `-${i}` : ''}.js`; while (i++ < 99 && fs.existsSync(path.join(folder, script)) && !fs.readFileSync(path.join(folder, script), 'utf8').slice(0, 1500).includes(key));
   fs.writeFileSync(path.join(folder, script), `// A copy of ${clean} for the effect. Made by the "effect" tool: call it again after changing the photo.\n(window.fxPhotos ??= {})${key} = "data:image/${kind};base64,${fs.readFileSync(file, 'base64')}";\n`);
   return `The copy of ${clean} is ready. Add to <head>, before the effect's script: <script src="${script}" defer></script>. Don't open or edit that file, it is long.`;
 }
 /** Copies an effect into the project and returns how to use it. */
-export function addEffect(folder, name, photo) {
-  const target = path.join(folder, 'effects'), big = EFFECTS[name].big; fs.mkdirSync(target, { recursive: true }); const copy = photo && photoCopy(folder, photo);
-  const others = big ? Object.keys(EFFECTS).filter(n => EFFECTS[n].big && n !== name && fs.existsSync(path.join(target, `${n}.js`))) : [];
+export function addEffect(folder: string, name: string, photo?: string) {
+  const target = path.join(folder, 'effects'), big = EFFECTS[name]!.big; fs.mkdirSync(target, { recursive: true }); const copy = photo && photoCopy(folder, photo);
+  const others = big ? Object.keys(EFFECTS).filter(n => EFFECTS[n]!.big && n !== name && fs.existsSync(path.join(target, `${n}.js`))) : [];
   for (const f of [`${name}.js`, 'LICENSES.txt']) fs.writeFileSync(path.join(target, f), fs.readFileSync(path.join(Z, 'effects', f)));
-  return [`"${name}" is in the project folder. Add to <head>: <script src="effects/${name}.js" defer></script>. It brings its own styles. Don't open or edit it, and leave effects/LICENSES.txt beside it.`, copy, EFFECTS[name].use, `- Without the script the visitor sees what you put in the HTML, so that has to make sense by itself. Less motion, keyboard and stopping out of sight are already handled.${big ? ' Don\'t add a second big movement to the page.' : ''}`,
+  return [`"${name}" is in the project folder. Add to <head>: <script src="effects/${name}.js" defer></script>. It brings its own styles. Don't open or edit it, and leave effects/LICENSES.txt beside it.`, copy, EFFECTS[name]!.use, `- Without the script the visitor sees what you put in the HTML, so that has to make sense by itself. Less motion, keyboard and stopping out of sight are already handled.${big ? ' Don\'t add a second big movement to the page.' : ''}`,
     others.length && `\nThe project already has: ${others.join(', ')}. One page carries one big effect, so keep the one that says more about the subject and take out the script of the other.`].filter(Boolean).join('\n');
 }
-const text = t => ({ content: [{ type: 'text', text: t }] }), list = big => Object.entries(EFFECTS).filter(([, e]) => !!e.big === big).map(([n, e]) => `${n}: ${e.fits}`).join('\n');
-export const toolbox = folder => [
+const text = (t: string): CallToolResult => ({ content: [{ type: 'text', text: t }] }), list = (big: boolean) => Object.entries(EFFECTS).filter(([, e]) => !!e.big === big).map(([n, e]) => `${n}: ${e.fits}`).join('\n');
+export const toolbox = (folder: string) => [
   tool('icons', 'Find ready-made SVG icons in one style (2 px stroke, 24 by 24, color taken from the text). Use them instead of emoji and instead of drawing ordinary icons from scratch.', {
     search: z.array(z.string().max(40)).min(1).max(8).describe('What each icon should show, in English, one or two words, for example "phone", "map pin"'),
   }, async ({ search }) => text(`Put each result inside: <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">…</svg>\n\n${search.map(s => { const w = findIcons(s); return `${s}:\n${w.length ? w.map(i => `- ${i.name}: ${i.middle}`).join('\n') : '- nothing matches, try another English word'}`; }).join('\n\n')}`)),
@@ -108,5 +114,5 @@ export const toolbox = folder => [
   }, async ({ name }) => text(addFont(folder, name))),
   tool('effect', `Ready-made elements of pages from free libraries (Paper Shaders, Magic UI, Watermelon UI), better made than what you would build by hand in the same time. Look through the list before you plan the first screen of a page for people. Pictures that fill a screen, at most one on a page, and only one that says something about this very subject:\n${list(true)}\nParts for content, when the page has that content anyway:\n${list(false)}\nNot for tools, forms, dashboards or games. When nothing here fits the subject, do without.`, {
     name: z.enum(Object.keys(EFFECTS)), photo: z.string().max(300).optional().describe('For water, glass and print on a photo: its path in the project, for example photos/lake.webp'),
-  }, async ({ name, photo }) => { try { return text(addEffect(folder, name, photo)); } catch (e) { return { ...text(e.message), isError: true }; } }),
+  }, async ({ name, photo }) => { try { return text(addEffect(folder, name, photo)); } catch (e) { return { ...text((e as Error).message), isError: true }; } }),
 ];
