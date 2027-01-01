@@ -66,7 +66,7 @@ export class Zespol {
   /* ── zapis i odczyt ── */
   zapis() {
     const { wpisy, nr, sesje, kolejka, zestaw, etapy, zadanie, uwagi, krok, stan, zmieniono, jezyk, dopisek, zmienione } = this;
-    return { wersja: 1, dopisek, zmieniono, stan, zestaw, etapy, zadanie, uwagi, krok, kolejka, sesje, nr, jezyk, zmienione, wpisy };
+    return { wersja: 1, zapisano: Date.now(), dopisek, zmieniono, stan, zestaw, etapy, zadanie, uwagi, krok, kolejka, sesje, nr, jezyk, zmienione, wpisy };
   }
   /** Wczytuje rozmowę. Praca przerwana zamknięciem aplikacji wraca jako zatrzymana i czeka na „Wznów". */
   odtworz(d) {
@@ -74,8 +74,8 @@ export class Zespol {
     Object.assign(this.stan, d.stan);
     for (const w of this.wpisy) { if (w.t === 'kroki' && w.trwa) Object.assign(w, { trwa: false, teraz: '' }); if (['pytania', 'zespol', 'zgoda'].includes(w.t) && w.odp === undefined) w.przerwane = true; }
     if (this.stan.faza !== 'praca') return this;
-    // Czas od zamknięcia aplikacji nie jest czasem pracy.
-    for (const a of Object.values(this.stan.agenci)) if (a.stan === 'pracuje' || a.stan === 'pyta') Object.assign(a, { stan: 'zatrzymany', teraz: ['zatrzymany'], od: null });
+    // Do czasu agenta wchodzi to, co przepracował do ostatniego zapisu. Czas z zamkniętą aplikacją nie jest czasem pracy. Zapisy z 0.7.0 i starsze nie mają `zapisano`.
+    for (const a of Object.values(this.stan.agenci)) if (a.stan === 'pracuje' || a.stan === 'pyta') Object.assign(a, { stan: 'zatrzymany', teraz: ['zatrzymany'], od: null, czas: (a.czas ?? 0) + (a.od ? Math.max(0, (d.zapisano ?? d.zmieniono ?? 0) - a.od) : 0) });
     this.stan.faza = this.krok ? 'stop' : 'wolne';
     this.wpisy.push({ id: `w${++this.nr}`, t: 'info', czas: Date.now(), kod: 'zamknieta' });
     return this;

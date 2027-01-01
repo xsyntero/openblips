@@ -13,5 +13,11 @@ const o = nowy().odtworz(d[0]); assert.equal(o.stan.faza, 'stop'); assert.equal(
 assert.deepEqual([o.krok.prompt, o.sesje.planista, o.kolejka[0], o.stan.tytul], ['P', 's1', 'dopisek', 'Łódź i żółw']); assert.equal(o.zmieniono, a.zmieniono);
 const id = o.wpis({ t: 'info', tekst: 'z' }).id; assert.equal(o.wpisy.filter(x => x.id === id).length, 1);
 a.pokaz({ faza: 'wolne' }); a.krok = null; assert.equal(nowy().odtworz(structuredClone(a.zapis())).stan.faza, 'wolne');
+// Praca przerwana zamknięciem: przepracowany odcinek zostaje w czasie agenta, a godzina z zamkniętą aplikacją się nie liczy.
+const H = 3600e3, k = nowy(); k.ustaw('planista', 'pracuje', ['pisze']); Object.assign(k.stan.agenci.planista, { czas: 60e3, od: Date.now() - 120e3 }); k.pokaz({ faza: 'praca' }); k.krok = { rola: 'planista', prompt: 'P' };
+const przerwany = zmien => { const d = structuredClone(k.zapis()); d.zapisano -= H; d.stan.agenci.planista.od -= H; zmien?.(d); return nowy().odtworz(d); }, okolo = (ms, cel) => assert(Math.abs(ms - cel) < 1500, `czas pracy ${ms} ms zamiast ${cel} ms`);
+const r = przerwany(); okolo(r.stan.agenci.planista.czas, 180e3); r.ustaw('planista', 'pracuje', ['pisze']); okolo(r.czasPracy('planista'), 180e3);
+okolo(przerwany(d => { delete d.zapisano; d.zmieniono = d.stan.agenci.planista.od + 90e3; }).stan.agenci.planista.czas, 150e3);     // zapis z 0.7.0 nie ma `zapisano`, więc liczy się ostatni wpis
+okolo(przerwany(d => { d.zapisano = d.stan.agenci.planista.od - 5e3; }).stan.agenci.planista.czas, 60e3);     // cofnięty zegar nie odejmuje czasu
 m.zapisz('p2', () => a.zapis()); m.wszystko(); assert(m.jest('p2')); assert(!fs.readdirSync(b).some(x => x.endsWith('.nowy')));
 console.log('OK magazyn');
