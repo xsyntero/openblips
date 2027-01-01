@@ -5,6 +5,7 @@ import { T, ustawJezyk, ustawImiona, ustawZegar } from './teksty.js';
 import { KOLORY } from '../src/wyglad.mjs';
 import { nazwaModelu } from '../src/nazwy.mjs';
 import { przygotuj } from './zdjecia.js';
+import { poKolei } from './kolejnosc.js';
 const api = window.zespol, sluchacze = new Set(), szkice = new Map(), usuwane = new Set();
 /** Panel po prawej pamięta, czy był otwarty, którą zakładkę pokazywał i jak był szeroki. */
 const PANEL = (() => { try { const d = JSON.parse(localStorage.getItem('panel')) ?? {}; return { panel: d.panel === true, karta: ['podglad', 'postep', 'pliki'].includes(d.karta) ? d.karta : 'postep', szerPanelu: Number.isFinite(d.szerPanelu) ? d.szerPanelu : 440 }; } catch { return { panel: false, karta: 'postep', szerPanelu: 440 }; } })();
@@ -35,12 +36,12 @@ export async function otworz(id) {
 export function nowy() { proba++; przelacz(null, { wpisy: [], stan: NOWY(), ...widok(s.agenci) }); odswiezAgentowProjektu(); }
 let tworzy = false;
 export async function napisz(t, cel) {
-  const zdjecia = cel ? [] : s.zdjecia, d = { zdjecia: zdjecia.map(({ nazwa, dane, szer, wys, mini }) => ({ nazwa, dane, szer, wys, mini })), cel, czat: s.czat };
+  const zdjecia = cel ? [] : s.zdjecia, d = { zdjecia: zdjecia.filter(z => z.mini).map(({ nazwa, dane, szer, wys, mini }) => ({ nazwa, dane, szer, wys, mini })), pliki: zdjecia.filter(z => !z.mini).map(({ nazwa, dane }) => ({ nazwa, dane })), cel, czat: s.czat };
   if (s.aktywny) { if (!cel) ustaw({ zdjecia: [] }); return void api.napisz(s.aktywny, t, d); }
   if (tworzy) return; tworzy = true; ustaw({ zdjecia: [] });
   try { const id = await api.utworz(t, zmianyNowego); zmianyNowego = {}; await otworz(id); szkice.delete(null); api.napisz(id, t, d); } catch { if (pole()) pole().value = t; ustaw({ zdjecia }); } finally { tworzy = false; }
 }
-/** Zdjęcia do następnej wiadomości. Pliki, których nie da się otworzyć, zgłasza po nazwie. */
+/** Zdjęcia i pliki do następnej wiadomości. Pliki, których nie da się otworzyć, zgłasza po nazwie. */
 export async function dodajZdjecia(pliki) {
   const gdzie = s.aktywny; let zly = null;
   for (const p of pliki) {
@@ -136,7 +137,10 @@ export async function startMostu() { const d = await api.most(); s = { ...s, ust
 let zegar;
 export function powiadom(tekst, cofnij) { clearTimeout(zegar); ustaw({ toast: { tekst, cofnij } }); zegar = setTimeout(() => ustaw({ toast: null }), 15000); }
 export async function podglad() { const adres = await api.podglad(s.aktywny); if (adres) ustaw({ podglad: adres }); else powiadom(T.brakPlikow); }
-export const poKolei = p => Object.values(p).sort((a, b) => b.zmieniono - a.zmieniono);
+/** Przypięty projekt jest zawsze na górze listy. */
+export function przypnij(id) { const p = s.projekty[id]; if (!p) return; ustaw({ projekty: { ...s.projekty, [id]: { ...p, przypiety: !p.przypiety } } }); api.przypnij(id, !p.przypiety); }
+/** Projekty, w których rozmowie jest szukane słowo: id → kawałek tej rozmowy. */
+export const szukajWRozmowach = q => api.szukaj(q);
 export async function usun(id) {
   const p = s.projekty[id]; if (!p) return; const byl = id === s.aktywny;
   usuwane.add(id); ustaw({ projekty: bez(s.projekty, id), nieczytane: bez(s.nieczytane, id) });

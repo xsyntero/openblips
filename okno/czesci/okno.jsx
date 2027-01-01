@@ -39,7 +39,7 @@ export function Okno() {
   const skroty = useRef(); useEffect(() => { const f = e => skroty.current?.(e); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
   if (!gotowe) return <div className="ciagnij h-full" />;
   const obok = szeroko && panel, a = czat && wRundzie(stan, czat);
-  skroty.current = e => { if (!e.ctrlKey || e.altKey || e.shiftKey || wstep || przeszkoda || adres || uzyjAkt()) return; const co = { n: () => { ustaw({ dzial: null, agent: null }); nowyProjekt(); }, ',': () => otworzUstawienia(), b: () => dzial || ustawPanel({ panel: !panel }) }[e.key.toLowerCase()]; if (co) { e.preventDefault(); co(); } };
+  skroty.current = e => { if (!e.ctrlKey || e.altKey || e.shiftKey || wstep || przeszkoda || adres || uzyjAkt()) return; const co = { n: () => { ustaw({ dzial: null, agent: null }); nowyProjekt(); }, ',': () => otworzUstawienia(), k: () => document.getElementById('szukaj')?.focus(), b: () => dzial || ustawPanel({ panel: !panel }) }[e.key.toLowerCase()]; if (co) { e.preventDefault(); co(); } };
   return <Podpowiedzi><div id="okno" className="grid h-full gap-(--odstep) p-(--odstep)" style={{ gridTemplateColumns: `clamp(232px,21.25vw,306px) minmax(0,1fr) ${obok ? `clamp(320px, ${szer}px, calc(100vw - ${POZA_PANELEM}px))` : '60px'}` }}>
     <div className="ciagnij fixed inset-x-0 top-0 h-(--odstep)" />
     <Projekty />

@@ -12,6 +12,8 @@ import { Archiwum } from './archiwum.mjs';
 import { Wersje } from './wersje.mjs';
 import { wskaz, przerwijWskazywanie } from './wskaz.mjs';
 import { zapiszZdjecia } from './zdjecia.mjs';
+import { zapiszPliki } from './zalaczniki.mjs';
+import { fragment } from './szukaj.mjs';
 import { zapiszZip } from './zip.mjs';
 import { Agenci, TRYBY } from './agenci.mjs';
 import { Umiejetnosci } from './umiejetnosci.mjs';
@@ -124,7 +126,7 @@ function zainstalujClaude() { dziennik('instalacja Claude Code'); wOknie(T().ins
 /** Wiersz listy projektów. */
 function wiersz(id) {
   const { stan, zmieniono } = projekty.get(id).zespol, kto = Object.keys(stan.agenci).find(k => ['pracuje', 'pyta'].includes(stan.agenci[k].stan));
-  return { id, nazwa: stan.nazwa || stan.tytul, faza: stan.faza, kto: stan.faza === 'praca' ? kto ?? 'planista' : null, pyta: stan.faza === 'praca' && stan.agenci[kto]?.stan === 'pyta', sklad: stan.sklad, gotowy: stan.sklad.length > 1 && stan.sklad.every(k => stan.zrobione.includes(k)), zmieniono };
+  return { id, nazwa: stan.nazwa || stan.tytul, faza: stan.faza, kto: stan.faza === 'praca' ? kto ?? 'planista' : null, pyta: stan.faza === 'praca' && stan.agenci[kto]?.stan === 'pyta', sklad: stan.sklad, gotowy: stan.sklad.length > 1 && stan.sklad.every(k => stan.zrobione.includes(k)), przypiety: stan.przypiety === true, zmieniono };
 }
 /** Powiadomienie Windows, gdy zespół skończył albo o coś pyta, a okno jest schowane. */
 function powiadom(id) {
@@ -343,8 +345,8 @@ app.whenReady().then(() => {
     utworz: (t, zmiany) => nowyProjekt(tresc(t) || T().nowyProjekt, zmiany),
     otworz: id => { const p = z(id); return p ? { stan: p.zespol.stan, wpisy: p.zespol.wpisy, mysli: p.zespol.mysli, agenci: agenciProjektu(String(id)) } : null; },
     napisz: async (id, t, d) => {
-      if (z(id)) await zapiszStary(String(id)); const p = z(id); if (!p) return; const zdjecia = zapiszZdjecia(p.zespol.folder, d?.zdjecia), cel = typeof d?.cel?.opis === 'string' ? { nazwa: String(d.cel.nazwa).slice(0, 40), opis: d.cel.opis.slice(0, 500) } : null;
-      if (tresc(t) || zdjecia.length) p.zespol.napisz(tresc(t), { zdjecia, cel, czat: typeof d?.czat === 'string' ? d.czat.slice(0, 40) : null });
+      if (z(id)) await zapiszStary(String(id)); const p = z(id); if (!p) return; const zdjecia = zapiszZdjecia(p.zespol.folder, d?.zdjecia), pliki = zapiszPliki(p.zespol.folder, d?.pliki), cel = typeof d?.cel?.opis === 'string' ? { nazwa: String(d.cel.nazwa).slice(0, 40), opis: d.cel.opis.slice(0, 500) } : null;
+      if (tresc(t) || zdjecia.length || pliki.length) p.zespol.napisz(tresc(t), { zdjecia, pliki, cel, czat: typeof d?.czat === 'string' ? d.czat.slice(0, 40) : null });
     },
     wskaz: id => (z(id) ? wskaz(okno, z(id).adres) : null), nieWskazuj: id => { if (z(id)) przerwijWskazywanie(okno, z(id).adres); },
     wersja: (id, nr) => wrocDoWersji(String(id), String(nr)),
@@ -352,6 +354,8 @@ app.whenReady().then(() => {
     odpowiedz: (id, w, odp) => z(id)?.zespol.odpowiedz(String(w), odp) ?? false,
     stop: id => { z(id)?.zespol.stop(); },
     wznow: id => { z(id)?.zespol.wznow(); },
+    przypnij: (id, tak) => { z(id)?.zespol.pokaz({ przypiety: tak === true }); },
+    szukaj: q => Object.fromEntries([...projekty].map(([id, p]) => [id, fragment(p.zespol.wpisy, String(q).slice(0, 80))]).filter(([, f]) => f)),
     nazwij: (id, n) => { n = String(n).replace(/\s+/g, ' ').trim().slice(0, 60); if (n) z(id)?.zespol.nazwij(n); },
     usun: id => usunProjekt(String(id)),
     cofnij: n => cofnijUsuniecie(String(n)),

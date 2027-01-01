@@ -1,8 +1,10 @@
 // Lewa kolumna: projekty, a pod otwartym projektem jego zespół i rozmowy z agentami.
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Archive, Check, Ellipsis, FileArchive, FileText, FolderOpen, PencilLine, Plus, Settings } from 'lucide-react';
-import { uzyj, ustaw, otworz, nowy, usun, pliki, nazwij, przywroc, poKolei, zip, zapiszRozmowe, otworzUstawienia, otworzCzat } from '../dane.js';
+import { Archive, Check, Ellipsis, FileArchive, FileText, FolderOpen, PencilLine, Pin, PinOff, Plus, Search, Settings, X } from 'lucide-react';
+import { uzyj, ustaw, otworz, nowy, usun, pliki, nazwij, przypnij, szukajWRozmowach, przywroc, zip, zapiszRozmowe, otworzUstawienia, otworzCzat } from '../dane.js';
+import { naListe } from '../kolejnosc.js';
+import { prosto } from '../../src/szukaj.mjs';
 import { czynnosc, duza, kiedy, nazwaStanu, opisProjektu, stanAgenta, wRundzie, T } from '../teksty.js';
 import { clsx, Menu, Okienko, Podpowiedz, Pozycja, Twarz } from './podstawy.jsx';
 import { KartaWersji } from './aktualizacja.jsx';
@@ -35,20 +37,20 @@ function Rozmowy({ nazwa }) {
     </li>; })}
   </ul>;
 }
-function Wiersz({ p }) {
+function Wiersz({ p, znalezione }) {
   const role = uzyj(s => s.role), aktywny = uzyj(s => s.aktywny === p.id), nowe = uzyj(s => !!s.nieczytane[p.id]), edycja = uzyj(s => s.edytowany === p.id), [menu, setMenu] = useState(false), zmiana = useRef(false);
   if (edycja) return <li><Zmiana p={p} /></li>;
   const t = opisProjektu(p, role), sklad = p.sklad ?? ['planista'];
   return <motion.li layout="position" className={clsx('group relative', aktywny && 'wyspa mb-1.5 rounded-[18px] px-2 pt-3.5 pb-2 [--spod:var(--okno)]')} onContextMenu={e => { e.preventDefault(); setMenu(true); }}>
     <button type="button" className={clsx('wiersz-p block w-full text-left transition-colors', aktywny ? 'rounded-xl px-2' : 'rounded-[18px] px-4 py-2.5 hover:bg-okno')} data-id={p.id} aria-current={aktywny || undefined} aria-label={nowe ? `${p.nazwa}, ${t}, ${T.nowe}` : undefined} title={p.nazwa} onClick={() => otworz(p.id)}>
-      <span className="flex items-baseline gap-2"><b className={clsx('min-w-0 flex-1 truncate', aktywny ? 'text-[16px] font-semibold' : 'font-medium')}>{p.nazwa}</b><time className="text-xs text-cichy group-hover:invisible group-has-[.wiecej[data-state=open]]:invisible">{kiedy(p.zmieniono)}</time></span>
-      <span className="mt-1 flex items-center gap-2"><small className={clsx('min-w-0 flex-1 truncate text-[13px]', p.pyta ? 'font-semibold text-tekst' : p.kto ? `ag-${p.kto} text-at` : 'text-cichy')}>{t}</small>
+      <span className="flex items-baseline gap-2"><b className={clsx('min-w-0 flex-1 truncate', aktywny ? 'text-[16px] font-semibold' : 'font-medium')}>{p.nazwa}</b>{p.przypiety && <Pin size={12} role="img" aria-label={T.przypiety} className="przypiety flex-none self-center text-cichy group-hover:invisible group-has-[.wiecej[data-state=open]]:invisible" />}<time className="text-xs text-cichy group-hover:invisible group-has-[.wiecej[data-state=open]]:invisible">{kiedy(p.zmieniono)}</time></span>
+      {znalezione ? <small className="znalezione mt-1 line-clamp-2 text-[13px] leading-snug text-cichy">{znalezione}</small> : <span className="mt-1 flex items-center gap-2"><small className={clsx('min-w-0 flex-1 truncate text-[13px]', p.pyta ? 'font-semibold text-tekst' : p.kto ? `ag-${p.kto} text-at` : 'text-cichy')}>{t}</small>
         {nowe && <i className="size-2 rounded-full bg-tekst" />}
-        {!(aktywny && sklad.length > 1) && <span className="flex">{sklad.map((k, i) => <Twarz key={k} k={k} size={18} stan={p.kto === k ? (p.pyta ? 'pyta' : 'pracuje') : 'czeka'} className={clsx(i && '-ml-1', p.faza === 'praca' && p.kto !== k && 'opacity-40')} />)}</span>}</span>
+        {!(aktywny && sklad.length > 1) && <span className="flex">{sklad.map((k, i) => <Twarz key={k} k={k} size={18} stan={p.kto === k ? (p.pyta ? 'pyta' : 'pracuje') : 'czeka'} className={clsx(i && '-ml-1', p.faza === 'praca' && p.kto !== k && 'opacity-40')} />)}</span>}</span>}
     </button>
     <Menu open={menu} onOpenChange={setMenu} onCloseAutoFocus={e => { if (zmiana.current) { e.preventDefault(); zmiana.current = false; ustaw({ edytowany: p.id }); } }}
       trigger={<button type="button" className={clsx('wiecej kolko absolute! right-2.5 size-7! opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100', aktywny ? 'top-3' : 'top-1.5')} aria-label={T.opcje(p.nazwa)}><Ellipsis size={17} /></button>}>
-      <Pozycja id="mNazwa" Znak={PencilLine} onSelect={() => { zmiana.current = true; }}>{T.zmienNazwe}</Pozycja><Pozycja id="mPliki" Znak={FolderOpen} onSelect={() => pliki(p.id)}>{T.pokazPliki}</Pozycja><Pozycja id="mZip" Znak={FileArchive} onSelect={() => zip(p.id)}>{T.zapiszZip}</Pozycja><Pozycja id="mRozmowa" Znak={FileText} onSelect={() => zapiszRozmowe(p.id)}>{T.zapiszRozmowe}</Pozycja><Pozycja id="mUsun" Znak={Archive} onSelect={() => usun(p.id)}>{T.usunProjekt}</Pozycja>
+      <Pozycja id="mNazwa" Znak={PencilLine} onSelect={() => { zmiana.current = true; }}>{T.zmienNazwe}</Pozycja><Pozycja id="mPrzypnij" Znak={p.przypiety ? PinOff : Pin} onSelect={() => przypnij(p.id)}>{p.przypiety ? T.odepnij : T.przypnij}</Pozycja><Pozycja id="mPliki" Znak={FolderOpen} onSelect={() => pliki(p.id)}>{T.pokazPliki}</Pozycja><Pozycja id="mZip" Znak={FileArchive} onSelect={() => zip(p.id)}>{T.zapiszZip}</Pozycja><Pozycja id="mRozmowa" Znak={FileText} onSelect={() => zapiszRozmowe(p.id)}>{T.zapiszRozmowe}</Pozycja><Pozycja id="mUsun" Znak={Archive} onSelect={() => usun(p.id)}>{T.usunProjekt}</Pozycja>
     </Menu>
     {aktywny && <Rozmowy nazwa={p.nazwa} />}
   </motion.li>;
@@ -57,12 +59,16 @@ const STOPKA = 'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-cichy
 /** Krótki komunikat nad stopką lewej kolumny. Ten sam widać w ustawieniach. */
 export const Powiadom = () => { const toast = uzyj(s => s.toast); return <AnimatePresence>{toast && <motion.div key={toast.tekst} id="powiadom" role="status" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} className="mx-2 mb-2 flex items-center gap-3 rounded-2xl bg-pelny px-4 py-3 text-[13.5px] leading-snug text-na-pelnym"><span className="min-w-0 flex-1 czytaj">{toast.tekst}</span>{toast.cofnij && <button type="button" id="cofnij" className="flex-none font-semibold underline underline-offset-4" onClick={toast.cofnij}>{T.cofnij}</button>}</motion.div>}</AnimatePresence>; };
 export function Projekty() {
-  const lista = poKolei(uzyj(s => s.projekty)), archiwum = uzyj(s => s.archiwum), otwarte = uzyj(s => s.archiwumOtwarte), pusty = uzyj(s => s.aktywny === null);
+  const wszystkie = naListe(uzyj(s => s.projekty)), [q, setQ] = useState(''), [wTresci, setWTresci] = useState({}), szukane = prosto(q.trim()), archiwum = uzyj(s => s.archiwum), otwarte = uzyj(s => s.archiwumOtwarte), pusty = uzyj(s => s.aktywny === null);
+  // Nazwy przeszukuje okno od razu, a rozmowy główny proces, chwilę po ostatniej literze.
+  useEffect(() => { if (szukane.length < 2) return setWTresci({}); let zywy = true; const t = setTimeout(() => szukajWRozmowach(q).then(w => { if (zywy) setWTresci(w); }), 150); return () => { zywy = false; clearTimeout(t); }; }, [szukane]);
+  const wNazwie = p => prosto(p.nazwa).includes(szukane), lista = szukane ? wszystkie.filter(p => wNazwie(p) || wTresci[p.id]) : wszystkie, jestPole = wszystkie.length >= 5 || q;
   return <aside className="flex min-h-0 flex-col [--spod:var(--tlo)]">
     <header className="ciagnij flex h-13 flex-none items-center gap-2.5 px-4"><Znaczek /><h1 className="text-[15.5px] font-semibold tracking-[-.02em]">OpenBlips</h1></header>
     <div className="px-3 pt-1 pb-3"><button type="button" id="nowy" className="guzik wyspowy w-full" aria-pressed={pusty} onClick={nowy}><Plus size={17} />{T.nowyProjekt}</button></div>
+    {jestPole && <div className="relative mx-3 mb-2 text-cichy"><Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2" /><input id="szukaj" type="text" role="searchbox" autoComplete="off" spellCheck={false} maxLength={80} value={q} placeholder={T.szukaj} aria-label={T.szukajOpis} title="Ctrl + K" className="h-9 w-full rounded-full bg-dotyk pr-9 pl-9 text-[13.5px] text-tekst outline-none placeholder:text-cichy focus-visible:shadow-[inset_0_0_0_1.5px_var(--tekst)]" onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Escape' && q) { e.stopPropagation(); setQ(''); } else if (e.key === 'Enter' && szukane && lista[0]) { e.preventDefault(); setQ(''); otworz(lista[0].id); } }} />{q && <button type="button" id="szukajCzysc" aria-label={T.wyczysc} className="kolko absolute! top-1/2 right-1 size-7! -translate-y-1/2" onClick={() => { setQ(''); document.getElementById('szukaj').focus(); }}><X size={14} /></button>}</div>}
     <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-2" aria-label={T.projekty}>
-      {lista.length ? <ul id="projekty" className="grid grid-cols-[minmax(0,1fr)] gap-0.5">{lista.map(p => <Wiersz key={p.id} p={p} />)}</ul> : <p className="px-3 py-2 text-cichy">{T.brakProjektow}</p>}
+      {lista.length ? <ul id="projekty" className="grid grid-cols-[minmax(0,1fr)] gap-0.5">{lista.map(p => <Wiersz key={p.id} p={p} znalezione={szukane && !wNazwie(p) ? wTresci[p.id] : null} />)}</ul> : <p id="brakProjektow" role="status" className="px-3 py-2 text-cichy">{szukane ? T.nieZnaleziono : T.brakProjektow}</p>}
     </nav>
     <Powiadom />
     <KartaWersji />

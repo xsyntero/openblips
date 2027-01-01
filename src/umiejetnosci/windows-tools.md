@@ -32,5 +32,5 @@ How it talks:
 - A longer job shows progress every few seconds.
 
 Try it:
-- Add a switch such as `-Test` that runs on the example data without questions and without waiting for a key. Run that, then look at the files it made.
+- Add a switch such as `-Test` that runs on the example data without questions and without waiting for a key. Run that, then look at the files it made. Run it with `powershell -NoProfile -ExecutionPolicy Bypass -File .\tool.ps1 -Test` or `cmd /c "Launcher.cmd"`, one short command at a time. Long commands that open files through .NET, start consoles with other options or delete things make the app stop and ask the user.
 - Try an empty folder, a file name with spaces and Polish letters, and running it twice in a row.
