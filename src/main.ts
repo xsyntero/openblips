@@ -304,7 +304,7 @@ app.whenReady().then(() => {
   win = new BrowserWindow({
     width: 1360, height: 860, ...(afterUpdate && onScreen(restored.bounds)), minWidth: 900, minHeight: 580, show: !HIDDEN && !afterUpdate, title: 'OpenBlips', backgroundColor: WINDOW_BACKDROP(),
     titleBarStyle: 'hidden', titleBarOverlay: TITLE_BAR(),
-    webPreferences: { preload: path.join(HERE, 'window', 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: !HIDDEN },
+    webPreferences: { preload: path.join(HERE, 'window', 'dist', 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: !HIDDEN },
   });
   if (afterUpdate && onScreen(restored.bounds)) setBoundsExactly(win, restored.bounds);
   win.webContents.on('did-finish-load', zoom); if (afterUpdate) setTimeout(show, 10000); else setTimeout(() => updateHandover.cleanUp().catch(() => {}), 20000).unref();

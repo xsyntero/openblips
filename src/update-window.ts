@@ -12,7 +12,7 @@ nativeTheme.themeSource = data.theme;
 const LONG = 60_000, VERY_LONG = 180_000, END = 15 * 60_000;
 
 app.whenReady().then(() => {
-  const w = new BrowserWindow({ ...data.bounds, minWidth: 900, minHeight: 580, show: false, title: 'OpenBlips', backgroundColor: data.background, titleBarStyle: 'hidden', titleBarOverlay: data.titleBar, webPreferences: { preload: path.join(HERE, 'window', 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  const w = new BrowserWindow({ ...data.bounds, minWidth: 900, minHeight: 580, show: false, title: 'OpenBlips', backgroundColor: data.background, titleBarStyle: 'hidden', titleBarOverlay: data.titleBar, webPreferences: { preload: path.join(HERE, 'window', 'dist', 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false } });
   setBoundsExactly(w, data.bounds); w.setOpacity(0);     // transparent until the first frame, otherwise an empty window would flash for a moment
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); w.webContents.on('will-navigate', e => e.preventDefault()); w.webContents.on('did-finish-load', () => w.webContents.setZoomFactor(data.size));
   const state = f => { if (!w.isDestroyed()) w.webContents.send('event', 'updateWindow', f, null); }, start = Date.now();

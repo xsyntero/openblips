@@ -9,7 +9,9 @@
     "start": "electron .",
     "dist": "npm run build && electron-builder --win --publish never",
     "release": "node scripts/release.ts",
-    "build": "node effects/build.ts && vite build"
+    "build": "node effects/build.ts && vite build && vite build --config vite.preload.config.ts",
+    "types": "tsc -b",
+    "test": "node test/all.ts"
   },
   "devDependencies": {
     "@fontsource-variable/onest": "6.0.2",
