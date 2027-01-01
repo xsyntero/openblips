@@ -192,7 +192,7 @@ function Typing({ last, chat }) {
   const where = s.chat ?? null;     // the conversation in which work is going on
   if (chat === null ? where !== null : chat === 'planner' ? k !== 'planner' || where !== null : where !== chat && k !== chat) return chat === null ? <li className="in-separate-chat flex flex-wrap items-center justify-center gap-x-2 text-[13px] text-quiet"><Face k={k} state="working" now={['thinking']} size={20} /><span><AgentName k={k} />{T.inSeparateChat}</span><button type="button" className="link" onClick={() => openChat(where)}>{T.openConversation}</button></li> : null;
   if (last?.t === 'final' || (last?.t === 'steps' && last.running)) return null;
-  return <li className={`typing ag-${k} ${ROW} items-center`}><Face k={k} state="working" now={['thinking']} size={44} /><Working k={k} what={k === 'planner' ? T.writes : T.isWorkingLabel} /></li>;
+  return <li className={`typing ag-${k} ${ROW} items-center`}><Face k={k} state="working" now={[k === 'planner' ? 'writes' : 'thinking']} size={44} /><Working k={k} what={k === 'planner' ? T.writes : T.isWorkingLabel} /></li>;
 }
 /** Who gets the message: the whole team or one agent (`k`). It is a label, not a button. In a low window it disappears and the placeholder of the field says it instead. */
 function AgentChip({ k }) {
