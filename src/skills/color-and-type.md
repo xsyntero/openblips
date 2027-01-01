@@ -18,7 +18,8 @@ Colors:
 - Check text at 4.5:1, also on colored areas and on buttons under the mouse.
 
 Type:
-- One font with character for headings and one calm font for reading, or one family in two very different weights. They differ clearly or not at all.
+- Choose the heading font by the voice of the subject, not by habit: narrow and loud like a poster, wide and confident, soft and round, an elegant serif, a technical grotesque. Compare three from the list. The first one that comes to mind is the one every project gets, Bricolage Grotesque most of all.
+- Next to it one calm font for reading, or one family in two very different weights. They differ clearly or not at all.
 - Four or five sizes with real distance between them. The biggest is big enough to be a picture: clamp() up to 6rem or more for a short headline. Headings have line-height of 1 to 1.15, text has 1.5 to 1.65.
 - Use the typographic signs of the language: quotation marks, dashes, non-breaking spaces after one-letter words in Polish.
 - Numbers in tables and counters get font-variant-numeric: tabular-nums.
