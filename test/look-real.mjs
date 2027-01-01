@@ -1,9 +1,10 @@
-// A real run with Claude that builds one page and photographs it, to compare the look before and after a change of the design skills. Run on an empty root with --case=bakery|invoices|trainer. On a root that already has the page it only takes the pictures.
+// A real run with Claude that builds one page and photographs it, to compare the look before and after a change of the design skills. Run on an empty root with --case=bakery|invoices|trainer|boats. On a root that already has the page it only takes the pictures.
 import fs from 'node:fs'; import path from 'node:path'; import assert from 'node:assert/strict'; import { BrowserWindow, nativeImage, nativeTheme } from 'electron'; import { pathToFileURL } from 'node:url';
 const CASES = {
   bakery: 'Strona małej piekarni na zakwasie „Ziarno” w Gdyni. Ma zachęcić, żeby przyjść rano po chleb. Bez pytań.',
   invoices: 'Strona aplikacji do faktur „Rachmistrz” dla jednoosobowych firm. Ma zachęcić do wypróbowania. Bez pytań.',
   trainer: 'Strona trenerki Magdy, która uczy dorosłych pływać od zera na basenie w Lublinie. Ma zachęcić do umówienia pierwszej lekcji. Bez pytań.',
+  boats: 'Strona wypożyczalni łódek wiosłowych „Wiosło” nad jeziorem w Ostródzie. Ma od pierwszej chwili robić wrażenie i zachęcić, żeby przyjechać i popłynąć. Bez pytań.',
 };
 export default async ({ w, js, screenshot, waitFor, sendMessage, sleep }) => {
   nativeTheme.themeSource = 'light'; const arg = n => process.argv.find(a => a.startsWith(`--${n}=`))?.slice(n.length + 3), root = arg('root'), where = process.argv[process.argv.indexOf('--hidden') + 2], t0 = Date.now(); assert(CASES[arg('case')], 'Pass --case=');
