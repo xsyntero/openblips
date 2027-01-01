@@ -21,3 +21,8 @@
 !/Start.cmd
 /src/window/dist/
 *.log
+!/site/
+/site/node_modules/
+/site/dist/
+/site/dist-ssr/
+/site/.shots/

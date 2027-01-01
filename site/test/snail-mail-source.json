@@ -1,0 +1,434 @@
+{
+  "wpisy": [
+    {
+      "t": "ja",
+      "tekst": "A small game where a snail delivers mail before the rain starts"
+    },
+    {
+      "t": "wiad",
+      "kto": "planista",
+      "tekst": "What a lovely idea, a snail racing the clouds with a bag of letters!"
+    },
+    {
+      "t": "pytania",
+      "kto": "planista",
+      "pytania": [
+        {
+          "pytanie": "What should the game feel like?",
+          "odpowiedzi": [
+            "Calm and cozy",
+            "Funny and silly",
+            "Tense race against the clock"
+          ]
+        },
+        {
+          "pytanie": "Who will play it?",
+          "odpowiedzi": [
+            "Small children",
+            "Older kids and adults",
+            "The whole family"
+          ]
+        },
+        {
+          "pytanie": "What should be the main challenge?",
+          "odpowiedzi": [
+            "Finding the best route",
+            "Dodging obstacles",
+            "Matching letters to the right houses"
+          ]
+        }
+      ],
+      "odp": [
+        "Calm and cozy",
+        null,
+        null
+      ]
+    },
+    {
+      "t": "zespol",
+      "kto": "planista",
+      "typ": "gra",
+      "plan": [
+        "A cozy garden where you guide a snail with a bag of letters",
+        "Little houses waiting for their mail, and you choose the best route",
+        "A sky that slowly darkens until the rain begins",
+        "Three short levels for the whole family, with a gentle ending even if the rain wins"
+      ],
+      "etapy": [
+        {
+          "rola": "programista"
+        },
+        {
+          "rola": "grafik",
+          "opcja": true,
+          "wlaczona": true
+        },
+        {
+          "rola": "tester",
+          "opcja": true,
+          "wlaczona": true
+        }
+      ],
+      "odp": [
+        "grafik",
+        "tester"
+      ]
+    },
+    {
+      "t": "przekazanie",
+      "od": "planista",
+      "do": "programista",
+      "tytul": "Snail Mail: a cozy delivery game",
+      "skrot": "A cozy garden game: guide the snail to every waiting house before the rain. Three short levels, playable by keyboard, mouse or touch.",
+      "opis": "The user asked for: \"A small game where a snail delivers mail before the rain starts.\" They can't code. They chose a calm and cozy mood and left the audience and the main challenge to us. We decided: it is for the whole family, and the challenge is finding the best route.\n\nThe game: it runs in a browser and opens without installing anything or needing the internet. We look down on a garden. The player guides a snail with a mailbag to little houses. Reaching a house that is waiting for mail delivers its letter automatically. All letters must arrive before the rain starts.\n\nControls: arrow keys or W, A, S, D on a computer; on a phone or with a mouse, press and hold where the snail should go. The snail is slow but responds at once and never gets stuck.\n\nRoute: stones, flower beds and puddles block the way. Smooth garden paths make the snail a little faster, tall grass a little slower. There are no enemies and no way to get hurt.\n\nRain: instead of a stressful countdown, the sky gradually darkens and a small cloud moves along a bar towards a raindrop. Time should be generous: a sensible route wins with some to spare, while a lot of wandering loses.\n\nLevels: three short ones, about a minute each or less. Level 1 has 2 houses and few obstacles, level 2 has 3 houses, level 3 has 4 houses and a more winding garden. Every house must be reachable.\n\nScreens and text (in English):\nStart: title \"Snail Mail\", the line \"Deliver every letter before the rain starts.\", a short explanation of the controls, and a \"Start\" button.\nDuring play: letters left, level number, the cloud bar, a sound on/off button and a restart button.\nLevel won: \"All delivered, and still dry!\" and a \"Next garden\" button.\nRain came first: light rain falls, the snail tucks into its shell, \"Here comes the rain. The snail is snug in its shell.\" and a \"Try again\" button that restarts the same level.\nAfter level 3: \"Every letter is home. Time for a nap.\" and a \"Play again\" button.\n\nLook: soft, warm garden colors, rounded shapes, a friendly snail with a visible mailbag, cozy cottages. A house waiting for mail has a clear envelope sign; after delivery its window lights up. Text must be large and easy to read. Draw everything ourselves, with no images from the internet.\n\nSound: soft, short sounds for a delivery and a win, quiet rain at the end. The game must work fully with sound off.\n\nScope: only these three levels. No accounts, scoreboards, shop or extra modes.",
+      "punkty": [
+        "The start screen shows the title Snail Mail, the controls and a Start button that opens level 1",
+        "The snail moves with the arrow keys, with W, A, S, D, and by pressing and holding with a mouse or finger",
+        "Reaching a waiting house removes its envelope, lights its window and lowers the number of letters left",
+        "Stones, flower beds and puddles stop the snail, but it can always move away and reach every house",
+        "The sky darkens and the cloud moves along the bar; when it reaches the end, rain falls and Try again restarts the same level",
+        "All three levels can be won with a sensible route, and the final message appears after the third",
+        "The sound button turns all sounds off and on, and the restart button restarts the level",
+        "Everything fits and is readable on both a computer screen and a phone screen"
+      ],
+      "poprawka": false
+    },
+    {
+      "t": "kroki",
+      "kto": "programista",
+      "lista": [
+        [
+          "przeglada"
+        ],
+        [
+          "czcionka",
+          "Baloo 2"
+        ],
+        [
+          "czcionka",
+          "Nunito"
+        ],
+        [
+          "ikony"
+        ],
+        [
+          "zapisuje",
+          "index.html"
+        ],
+        [
+          "zapisuje",
+          "style.css"
+        ],
+        [
+          "zapisuje",
+          "game.js"
+        ]
+      ],
+      "teraz": "",
+      "trwa": false
+    },
+    {
+      "t": "przekazanie",
+      "od": "programista",
+      "do": "grafik",
+      "tytul": "Snail Mail: all three gardens are ready to play",
+      "opis": "The whole game is built: the start screen, three gardens, the darkening sky with its cloud bar, the rain, the sounds and every message from the plan. The cloud only starts moving when the snail does, so players can plan their route first. I couldn't open the game myself, so please play all three gardens on a computer and a phone, checking how the timing feels and how the snail slides around stones and flower beds.",
+      "punkty": [],
+      "poprawka": false
+    },
+    {
+      "t": "kroki",
+      "kto": "grafik",
+      "lista": [
+        [
+          "otwieraKomp"
+        ],
+        [
+          "przeglada"
+        ],
+        [
+          "czyta",
+          "game.js"
+        ],
+        [
+          "czyta",
+          "style.css"
+        ],
+        [
+          "czyta",
+          "index.html"
+        ],
+        [
+          "klika",
+          "Start"
+        ],
+        [
+          "klawisze"
+        ],
+        [
+          "klika",
+          "#panelBtn"
+        ],
+        [
+          "klawisze"
+        ],
+        [
+          "otwieraTel"
+        ],
+        [
+          "klika",
+          "Start"
+        ],
+        [
+          "poprawia",
+          "game.js"
+        ],
+        [
+          "poprawia",
+          "style.css"
+        ],
+        [
+          "otwieraTel"
+        ],
+        [
+          "otwieraKomp"
+        ],
+        [
+          "klika",
+          "Start"
+        ],
+        [
+          "klawisze"
+        ],
+        [
+          "klika",
+          "#panelBtn"
+        ],
+        [
+          "poprawia",
+          "game.js"
+        ],
+        [
+          "otwieraKomp"
+        ],
+        [
+          "klika",
+          "Start"
+        ],
+        [
+          "klawisze"
+        ],
+        [
+          "klika",
+          "#panelBtn"
+        ],
+        [
+          "klawisze"
+        ],
+        [
+          "klika",
+          "#panelBtn"
+        ],
+        [
+          "klawisze"
+        ],
+        [
+          "otwieraTel"
+        ],
+        [
+          "klika",
+          "Start"
+        ],
+        [
+          "trzyma",
+          "canvas"
+        ],
+        [
+          "klawisze"
+        ],
+        [
+          "czytelnosc"
+        ],
+        [
+          "poprawia",
+          "game.js"
+        ],
+        [
+          "otwieraKomp"
+        ],
+        [
+          "klika",
+          "Start"
+        ]
+      ],
+      "teraz": "",
+      "trwa": false
+    },
+    {
+      "t": "przekazanie",
+      "od": "grafik",
+      "do": "tester",
+      "tytul": "Snail Mail has its final look, and all three gardens can be won",
+      "opis": "I gave the start screen a proper scene, made the puddles and stones look real, and turned the result messages into striped airmail envelopes. As the rain gets closer, cloud shadows now drift over the garden and the little cloud turns gray. I won all three gardens on a computer using the arrow keys, and how the game plays is unchanged.",
+      "punkty": [
+        "The start screen shows the title Snail Mail, the controls and a Start button that opens level 1",
+        "The snail moves with the arrow keys, with W, A, S, D, and by pressing and holding with a mouse or finger",
+        "Reaching a waiting house removes its envelope, lights its window and lowers the number of letters left",
+        "Stones, flower beds and puddles stop the snail, but it can always move away and reach every house",
+        "The sky darkens and the cloud moves along the bar; when it reaches the end, rain falls and Try again restarts the same level",
+        "All three levels can be won with a sensible route, and the final message appears after the third",
+        "The sound button turns all sounds off and on, and the restart button restarts the level",
+        "Everything fits and is readable on both a computer screen and a phone screen"
+      ],
+      "poprawka": false
+    },
+    {
+      "t": "kroki",
+      "kto": "tester",
+      "lista": [
+        [
+          "otwieraKomp"
+        ],
+        [
+          "przeglada"
+        ],
+        [
+          "czyta",
+          "game.js"
+        ],
+        [
+          "czytelnosc"
+        ],
+        [
+          "klika",
+          "Start"
+        ],
+        [
+          "klawisze"
+        ],
+        [
+          "klika",
+          "Next garden"
+        ],
+        [
+          "klawisze"
+        ],
+        [
+          "klika",
+          "Try again"
+        ],
+        [
+          "klawisze"
+        ],
+        [
+          "klika",
+          "#restartBtn"
+        ],
+        [
+          "klawisze"
+        ],
+        [
+          "klika",
+          "Next garden"
+        ],
+        [
+          "klawisze"
+        ],
+        [
+          "klika",
+          "#restartBtn"
+        ]
+      ],
+      "teraz": "",
+      "trwa": false
+    },
+    {
+      "t": "info",
+      "kod": "zamknieta"
+    },
+    {
+      "t": "kroki",
+      "kto": "tester",
+      "lista": [
+        [
+          "otwieraKomp"
+        ],
+        [
+          "klika",
+          "Start"
+        ],
+        [
+          "klawisze"
+        ],
+        [
+          "klika",
+          "Next garden"
+        ],
+        [
+          "klawisze"
+        ],
+        [
+          "klika",
+          "Next garden"
+        ],
+        [
+          "klawisze"
+        ],
+        [
+          "otwieraTel"
+        ],
+        [
+          "czytelnosc"
+        ],
+        [
+          "klika",
+          "Start"
+        ],
+        [
+          "trzyma",
+          "canvas"
+        ],
+        [
+          "klika",
+          "#soundBtn"
+        ]
+      ],
+      "teraz": "",
+      "trwa": false
+    },
+    {
+      "t": "wiad",
+      "kto": "tester",
+      "tekst": "Snail Mail works: all three gardens can be won on a computer, the final message appears, and it fits and reads well on a phone screen too.",
+      "punkty": [
+        "played all three gardens to the final message using the arrow keys",
+        "moved the snail with the W, S and D keys and saw houses light up as letters arrived",
+        "wandered until the rain came, then pressed Try again and got the same garden afresh",
+        "pressed the restart button partway through and saw the garden start over",
+        "held a finger on the phone-width screen and delivered a letter",
+        "pressed the sound button and saw it switch to off, though I could not listen to the sound",
+        "looked at the start screen and the game at computer and phone widths and ran the readability check on the start screens"
+      ],
+      "ok": true
+    },
+    {
+      "t": "final",
+      "kto": "planista",
+      "tekst": "Snail Mail is ready to play: all three gardens can be won, right through to the final message. If anything feels off, such as too little time in garden 2, just write to me and we'll change it.",
+      "zrobione": [
+        "Three gardens with 2, 3 and 4 houses waiting for letters",
+        "Steering with the keyboard, or by pressing and holding",
+        "Houses light up when their letter arrives",
+        "When the rain comes first, Try again starts the same garden afresh",
+        "Buttons for sound and for restarting the garden"
+      ],
+      "uwagi": [
+        "Garden 2 is the tightest: a slightly clumsy route left only 3 seconds to spare, which may feel less calm than you wanted.",
+        "Nobody has listened to the sounds yet, so please check that they are soft and pleasant.",
+        "At phone size, only part of garden 1 was played. Gardens 2 and 3 haven't been tried there.",
+        "We didn't test closely how the snail slides around stones and flower beds. Tell me if it ever gets stuck."
+      ],
+      "podglad": "gra"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "openblips-site",
+  "private": true,
+  "description": "The OpenBlips website: two static pages, English and Polish",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && vite build --ssr src/entry-server.jsx --outDir dist-ssr && node scripts/prerender.mjs",
+    "preview": "vite preview",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@fontsource-variable/onest": "6.0.2",
+    "@tailwindcss/vite": "4.3.5",
+    "@vitejs/plugin-react": "6.4.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.6"
+  },
+  "license": "SEE LICENSE IN ../LICENSE.md"
+}
