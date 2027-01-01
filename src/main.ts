@@ -225,7 +225,7 @@ async function zip(id) {
 /** Project files for the "Files" tab: relative paths, without hidden ones, 500 at most. */
 function projectFiles(folder) {
   const w = [], walk = (where, count) => { let list; try { list = fs.readdirSync(path.join(folder, where), { withFileTypes: true }); } catch { return; }
-    for (const e of list.sort((a, b) => a.isDirectory() - b.isDirectory() || a.name.localeCompare(b.name))) { if (w.length >= 500 || e.name.startsWith('.') || e.isSymbolicLink()) continue; const s = where ? `${where}/${e.name}` : e.name;
+    for (const e of list.sort((a, b) => +a.isDirectory() - +b.isDirectory() || a.name.localeCompare(b.name))) { if (w.length >= 500 || e.name.startsWith('.') || e.isSymbolicLink()) continue; const s = where ? `${where}/${e.name}` : e.name;
       if (e.isDirectory()) { if (count < 6) walk(s, count + 1); } else try { const st = fs.statSync(path.join(folder, s)); w.push({ path: s, size: st.size, changedAt: st.mtimeMs }); } catch {} } };
   walk('', 0); return w;
 }

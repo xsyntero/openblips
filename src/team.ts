@@ -131,7 +131,7 @@ export class Team {
   }
   /** Who is on the team. The user may have changed names and added their own agents, while the prompts know only the usual roles. */
   teamRules(role) {
-    const roles = this.roles(), renamed = Object.entries(roles).filter(([k, r]) => !r.custom && r.customName).map(([k, r]) => `the ${ROLES[k].name} is called "${r.name}"`);
+    const roles = this.roles(), renamed = Object.entries(roles).filter(([, r]) => !r.custom && r.customName).map(([k, r]) => `the ${ROLES[k].name} is called "${r.name}"`);
     const people = role === 'planner' && this.stages.length ? `\n\nPeople on this project's team, in working order: ${this.stages.map(k => (roles[k]?.custom ? `${roles[k].name} (their job: ${roles[k].description})` : this.agentName(k))).join(', ')}.` : '';
     const present = this.stages.length ? ['planner', ...this.stages] : Object.keys(roles), others = present.filter(k => k !== role && this.wishes(k) && (this.stages.includes(k) || !roles[k].deleted)).map(k => `<instructions for="${roles[k].name}">\n${this.wishes(k)}\n</instructions>`);
     const impact = 'Lasting instructions are the wishes of the user, just like the request itself. General words in a request, such as "nothing more" or "keep it simple", don\'t cancel them. Only a message in which the user clearly asks for the opposite does.';
