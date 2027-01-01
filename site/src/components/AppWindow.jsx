@@ -42,5 +42,5 @@ export const AppWindow = ({ t, roles, lang, step, select, pause }) => <div class
   </div>
 
   <div className="window-sheet" aria-hidden="true"><Sheet stage={Math.min(step + 1, 4)} lang={lang} /></div>
-  {pause && <button type="button" className="window-pause" aria-pressed={pause.stopped} aria-label={pause.stopped ? t.resume : t.pause} onClick={pause.toggle}><PauseIcon stopped={pause.stopped} /></button>}
+  {pause && <button type="button" className="window-pause" aria-label={pause.stopped ? t.resume : t.pause} onClick={pause.toggle}><PauseIcon stopped={pause.stopped} /></button>}
 </div>;

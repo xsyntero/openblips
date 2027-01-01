@@ -87,6 +87,7 @@ export const COPY = {
       leavesTitle: 'What leaves it',
       leaves: [
         'To Anthropic: your messages, attachments and project files, through Claude Code, under your own account.',
+        'To the internet: agents who need it, such as the Researcher, can search and read pages. You can turn this off for everyone.',
         'To GitHub: a check for new versions of the app, and the download.',
         'To us: nothing. OpenBlips has no account, no server and no analytics of its own.',
       ],
@@ -213,6 +214,7 @@ export const COPY = {
       leavesTitle: 'Co z niego wychodzi',
       leaves: [
         'Do Anthropic: Twoje wiadomości, załączniki i pliki projektu, przez Claude Code, z Twojego konta.',
+        'Do internetu: szukają w nim tylko agenci, którzy tego potrzebują, na przykład Badacz. Możesz to wyłączyć dla wszystkich.',
         'Do GitHuba: pytanie o nową wersję aplikacji i jej pobranie.',
         'Do nas: nic. OpenBlips nie ma własnych kont, serwera ani statystyk.',
       ],
