@@ -1,7 +1,7 @@
 // A real run with Claude in the light mode: a renamed Builder with a standing wish, a custom agent Redaktor and a change the Planner should hand straight to it. Run on an empty root.
 import fs from 'node:fs'; import path from 'node:path'; import assert from 'node:assert/strict'; import { nativeTheme } from 'electron';
 import type { Driver } from './driver.ts'; import type { MessageEntry, SavedConversation } from '../src/shared/conversation.ts'; import type { Settings } from '../src/shared/settings.ts';
-export default async ({ w, js, screenshot, waitFor, sendMessage, click: _click, sleep }: Driver) => {
+export default async ({ w, js, screenshot, waitFor, sendMessage, sleep }: Driver) => {
   nativeTheme.themeSource = 'dark'; w.setContentSize(1360, 860); const k = process.argv.find(a => a.startsWith('--root='))!.slice(7), t0 = Date.now(), seconds = () => Math.round((Date.now() - t0) / 1000);
   await js(`window.team.set('welcomed', true)`); await js(`window.team.mode('light')`); await js(`window.team.changeAgent('builder', { name: 'Zosia', color: 'violet', head: 'house', wishes: 'Na samym dole każdej strony dodaj podpis: Ola robi strony.' })`);
   const red = await js<string>(`window.team.addAgent({ name: 'Redaktor', description: 'Poprawia wszystkie teksty w projekcie: mają brzmieć naturalnie, być krótkie i bez błędów.', color: 'turquoise', head: 'bucket', always: true }).then(r => r.k)`); await js('location.reload()'); await sleep(900); await waitFor(`document.querySelector('.blank')`, 20000); assert(!(await js(`!!document.getElementById('intro')`)));

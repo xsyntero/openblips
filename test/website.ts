@@ -1,6 +1,6 @@
 // A full run: a page. Clicks like a user and takes a screenshot at every change of stage.
 import type { Driver } from './driver.ts';
-export default async ({ js, screenshot, waitFor, sendMessage, click, phase: _phase, sleep }: Driver) => {
+export default async ({ js, screenshot, waitFor, sendMessage, click, sleep }: Driver) => {
   await sendMessage('Zrób prostą stronę dla pizzerii z formularzem zamówień');
   await sleep(2500); await screenshot('planner-thinking');
   await waitFor(`document.querySelector('.card form')`, 120000); await sleep(400); await screenshot('questions');

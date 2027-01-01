@@ -7,7 +7,7 @@ const CASES: Record<string, string> = {
   trainer: 'Strona trenerki Magdy, która uczy dorosłych pływać od zera na basenie w Lublinie. Ma zachęcić do umówienia pierwszej lekcji. Bez pytań.',
   boats: 'Strona wypożyczalni łódek wiosłowych „Wiosło” nad jeziorem w Ostródzie. Ma od pierwszej chwili robić wrażenie i zachęcić, żeby przyjechać i popłynąć. Bez pytań.',
 };
-export default async ({ w: _w, js, screenshot, waitFor, sendMessage, sleep }: Driver) => {
+export default async ({ js, screenshot, waitFor, sendMessage, sleep }: Driver) => {
   nativeTheme.themeSource = 'light'; const arg = (n: string) => process.argv.find(a => a.startsWith(`--${n}=`))?.slice(n.length + 3), root = arg('root')!, where = process.argv[process.argv.indexOf('--hidden') + 2]!, t0 = Date.now(); assert(CASES[arg('case')!], 'Pass --case=');
   const ready = () => fs.existsSync(path.join(root, 'projekty')) && fs.readdirSync(path.join(root, 'projekty')).length > 0;
   if (!ready()) {

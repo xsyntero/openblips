@@ -2,7 +2,7 @@
 import readline from 'node:readline'; import fs from 'node:fs'; import path from 'node:path';
 const mode = fs.readFileSync(path.join(import.meta.dirname, '..', '_tmp-mode.txt'), 'utf8').trim(), sid = '11111111-2222-4333-8444-555555555555'; let n = 0;
 const write = (o: object) => process.stdout.write(`${JSON.stringify({ uuid: `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`, session_id: sid, ...o })}\n`);
-const speaks = (text: string, error?: string) => write({ type: 'assistant', parent_tool_use_id: null, ...(error && { error }), message: { id: 'm', type: 'message', roles: 'assistant', model: 'fake', content: [{ type: 'text', text }], stop_reason: null, usage: {} } });
+const speaks = (text: string, error?: string) => write({ type: 'assistant', parent_tool_use_id: null, ...(error && { error }), message: { id: 'm', type: 'message', role: 'assistant', model: 'fake', content: [{ type: 'text', text }], stop_reason: null, usage: {} } });
 const finish = (is_error: boolean, result: string) => write({ type: 'result', subtype: 'success', is_error, result, duration_ms: 1, duration_api_ms: 1, num_turns: 1, total_cost_usd: 0, usage: {}, modelUsage: {}, permission_denials: [] });
 readline.createInterface({ input: process.stdin }).on('line', (l): void | boolean => {
   const m = JSON.parse(l);
