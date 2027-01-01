@@ -16,8 +16,8 @@ import type { Browser, Opened } from './browser.ts';
 import type { SavedPhoto } from './photos.ts';
 import type { AgentKey, ModelId, Note, ProjectChanges, TeamRoles, TeamType } from './shared/agents.ts';
 import type { Log } from './shared/common.ts';
-import type { Activity, ActivityCode, AgentState, AgentStatus, Answer, Direct, Entry, EntryChange, ErrorCode, FileChange, HandedIn, New, NewEntry, PermissionEntry, Preview, ProjectState, QuestionsEntry, Queued, Routine, SavedConversation, Step, Task, TeamEntry, VersionEntry, WorkDone } from './shared/conversation.ts';
-import type { Target, WindowEvents } from './shared/ipc.ts';
+import type { Activity, ActivityCode, AgentState, AgentStatus, Answer, Direct, Entry, EntryChange, ErrorCode, FileChange, HandedIn, New, NewEntry, PermissionEntry, Preview, ProjectState, QuestionsEntry, Queued, SavedConversation, Step, Task, TeamEntry, VersionEntry, WorkDone } from './shared/conversation.ts';
+import type { RoutineChange, Target, WindowEvents } from './shared/ipc.ts';
 import type { Choices } from './shared/settings.ts';
 import type { SkillLibrary } from './skills.ts';
 
@@ -35,7 +35,7 @@ interface NewPerson { name: string; job: string; instructions: string; internet:
 type Work = Partial<Pick<Choices, 'access' | 'fixRounds' | 'questions' | 'autoStart' | 'aboutMe' | 'remember'>>;
 /** Everything the team needs from the app. Tests give only the parts they use. */
 export interface TeamOptions {
-  folder: string; claude: () => string | null; browser: Browser; send: (...a: [type: 'state', data: WindowEvents['state']] | [type: 'entry', data: WindowEvents['entry']] | [type: 'thinking', data: WindowEvents['thinking']]) => void; title?: string; log?: Log; appLanguage?: () => string;
+  folder: string; claude: () => string | null; browser: Pick<Browser, 'tools' | 'close'> & Partial<Pick<Browser, 'thumbnail'>>; send: (...a: [type: 'state', data: WindowEvents['state']] | [type: 'entry', data: WindowEvents['entry']] | [type: 'thinking', data: WindowEvents['thinking']]) => void; title?: string; log?: Log; appLanguage?: () => string;
   saveVersion?: ((id: string) => Promise<string[]>) | null; roles?: () => TeamRoles; onLimit?: (i: RateLimit) => void; backupModel?: () => boolean; skillLibrary?: SkillLibrary | null; memory?: Memory | null; options?: () => Work;
 }
 /** The end of a turn: an answer, or errors. */
@@ -86,7 +86,7 @@ class SignIn extends Error {}
 class Limit extends Error { declare when: number; constructor(whenText: number) { super('limit'); this.when = whenText; } }
 
 export class Team {
-  declare folder: string; declare claude: TeamOptions['claude']; declare browser: Browser; declare send: TeamOptions['send']; declare log: Log; declare appLanguage: () => string; declare saveVersion: Ready<TeamOptions>['saveVersion']; declare roles: () => TeamRoles;
+  declare folder: string; declare claude: TeamOptions['claude']; declare browser: TeamOptions['browser']; declare send: TeamOptions['send']; declare log: Log; declare appLanguage: () => string; declare saveVersion: Ready<TeamOptions>['saveVersion']; declare roles: () => TeamRoles;
   declare onLimit: (i: RateLimit) => void; declare backupModel: () => boolean; declare skillLibrary: SkillLibrary | null; declare memory: Memory | null; declare options: () => Work;
   declare allowed: Set<string>; declare language: string | null; declare changedAt: number; declare thinking: AgentKey | null; declare entries: Entry[]; declare nr: number; declare pending: Map<string, { ok: (v: Answer) => void; no: (e: Error) => void }>;
   declare sessions: Record<AgentKey, string>; declare queue: Queued[]; declare cost: Record<AgentKey, number>; declare teamType: TeamType | null; declare stages: AgentKey[]; declare step: Step | null; declare ac: AbortController | null; declare chat: AgentKey | null;
@@ -234,7 +234,7 @@ export class Team {
     this.show({ name, customName: true, preview: files.includes('index.html') ? 'other' : 'files' });
   }
   /* ── routines ── */
-  setRoutine(d: Partial<Routine>) {
+  setRoutine(d: RoutineChange) {
     const l = this.state.routines ?? [], before = l.find(x => x.id === d?.id); if (d?.id && !before) return false; if (!before && l.length >= MAX_ROUTINES) return false;
     // A changed time and switching on again count from now, so that nothing starts retroactively.
     const sameTerms = before && before.enabled && before.time === d.time && String(before.days) === String(d.days), r = cleanRoutine({ ...d, from: sameTerms ? before.from : undefined, lastRun: before?.lastRun }); if (!r) return false;

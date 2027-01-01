@@ -49,8 +49,8 @@ export interface UserEntry extends EntryBase { t: 'user'; text: string; routine?
 export interface MessageEntry extends EntryBase, WorkDone { t: 'message'; who: AgentKey; text: string; points?: string[]; ok?: boolean }
 export interface QuestionsEntry extends EntryBase { t: 'questions'; who: AgentKey; questions: Question[]; answer?: QuestionsAnswer; interrupted?: boolean }
 export interface TeamEntry extends EntryBase { t: 'team'; who: AgentKey; type: TeamType; plan: string[]; stages: Stage[]; answer?: TeamAnswer; interrupted?: boolean }
-/** `action`: the tool the agent wants to use, `target`: the file, address or command, `lasting`: whether it can be allowed until the end of the task. */
-export interface PermissionEntry extends EntryBase { t: 'permission'; who: AgentKey; action: string; target: string; lasting?: true; answer?: PermissionAnswer; interrupted?: boolean }
+/** `action`: the tool the agent wants to use, `target`: the file, address or command, `lasting`: whether it can be allowed until the end of the task, `what`: ready text from older versions. */
+export interface PermissionEntry extends EntryBase { t: 'permission'; who: AgentKey; action: string; target: string; lasting?: true; answer?: PermissionAnswer; interrupted?: boolean; what?: string }
 export interface StepsEntry extends EntryBase { t: 'steps'; who: AgentKey; list: Activity[]; now: Activity; running: boolean }
 export interface HandoverEntry extends EntryBase, WorkDone { t: 'handover'; from: AgentKey; to: AgentKey; title: string | null; summary?: string | undefined; description: string; points: string[]; isFix: boolean }
 /** `checked`: whether the Tester approved it. Null: nobody checked. */
@@ -59,7 +59,7 @@ export interface FinalEntry extends EntryBase, Omit<WorkDone, 'thumbnail'> { t: 
 export interface VersionEntry extends EntryBase { t: 'version'; versionDate: number; before: string; currentBefore: string | null; reverted?: true }
 export interface NoteEntry extends EntryBase { t: 'note'; who: AgentKey; for: AgentKey; text: string; noteId: string }
 export interface PrivateEntry extends EntryBase { t: 'private'; who: AgentKey; text: string }
-export interface InfoEntry extends EntryBase { t: 'info'; code: InfoCode; who?: AgentKey }
+export interface InfoEntry extends EntryBase { t: 'info'; code: InfoCode; who?: AgentKey; text?: string }
 /** `when`: the time of the reset, in seconds as Claude Code gives it. 0: not known. */
 export interface LimitEntry extends EntryBase { t: 'limit'; when: number }
 export interface ErrorEntry extends EntryBase { t: 'error'; signIn?: true; code?: ErrorCode; arg?: string | undefined; text?: string }

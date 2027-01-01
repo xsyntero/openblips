@@ -12,6 +12,8 @@ export interface ArchivedProject { archive: string; name: string; deletedAt: num
 export interface ProjectFile { path: string; size: number; changedAt: number }
 /** A routine whose time has passed while the app was closed. The user decides whether it still runs. */
 export interface LateRoutine { project: string; id: string; name: string; text: string; due: number }
+/** A new or a changed routine. Without `id` it is a new one. */
+export type RoutineChange = { [K in keyof Routine]?: Routine[K] | undefined };
 /** A place picked in the preview. */
 export interface Target { name: string; description: string }
 
@@ -86,7 +88,7 @@ export interface WindowApi {
   zip(id: string): Promise<boolean | null>;
 
   lateRoutines(): Promise<LateRoutine[]>;
-  setRoutine(id: string, r: Partial<Routine>): Promise<boolean>;
+  setRoutine(id: string, r: RoutineChange): Promise<boolean>;
   deleteRoutine(id: string, routine: string): Promise<void>;
   runRoutine(id: string, routine: string, due: number): Promise<void>;
   skipRoutine(id: string, routine: string, due: number): Promise<void>;
