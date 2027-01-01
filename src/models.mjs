@@ -6,7 +6,7 @@ import { capitalize, family, nameFromId } from './model-names.mjs';
 export { modelName, family } from './model-names.mjs';
 
 /** Identifiers that may be saved and passed on: short names of the always newest models or an exact version. */
-export const isValid = id => typeof id === 'string' && /^(opus|sonnet|haiku|claude-[a-z0-9-]{3,60}(\[1m\])?)$/.test(id);
+export const isValid = id => typeof id === 'string' && /^(fable|opus|sonnet|haiku|claude-[a-z0-9-]{3,60}(\[1m\])?)$/.test(id);
 const FALLBACK = ['opus', 'sonnet', 'haiku'].map(id => ({ id, name: capitalize(id), fullId: id, older: false, efforts: EFFORTS }));
 const ORDER = ['fable', 'opus', 'sonnet', 'haiku', 'another'];
 

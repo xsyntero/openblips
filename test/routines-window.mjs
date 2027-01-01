@@ -5,6 +5,9 @@ export default async ({ w, js, screenshot, sleep, click, waitFor, menu }) => {
   await js(`window.team.set('welcomed', true).then(() => 1)`);
   // A late routine asks. The question stays after the window reloads. Running it goes to the right project.
   await waitFor(`document.getElementById('late')`, 8000); await js('location.reload()'); await sleep(900); await waitFor(`document.getElementById('late')`, 4000); await sleep(400); assert.match(await js(`document.getElementById('late').innerText`), /Pierwszy[\s\S]*przepis na zupę/); await screenshot('late');
+  // The question comes while the window is still starting (checking Claude can take seconds). The start must not cover it with an older list.
+  const start = ipcMain._invokeHandlers.get('start'), list = await js('window.team.lateRoutines()'); let known = []; ipcMain.removeHandler('lateRoutines'); ipcMain.handle('lateRoutines', () => known); ipcMain.removeHandler('start');
+  ipcMain.handle('start', async (...a) => { const r = await start(...a); known = list; w.webContents.send('event', 'lateRoutines', list, null); await sleep(300); return r; }); await js('location.reload()'); await sleep(900); await waitFor(`document.querySelector('.project-row')`, 20000); await sleep(500); assert(await js(`!!document.getElementById('late')`), 'the question is lost during the start');
   const sentMessages = []; ipcMain.removeHandler('runRoutine'); ipcMain.handle('runRoutine', (_e, ...a) => { sentMessages.push(a); }); await click('#routineRunButton'); await sleep(300); assert.deepEqual(sentMessages[0].slice(0, 2), ['p0', 'rabc123']); assert(Date.now() - sentMessages[0][2] > 36e5);
   await click('#routineSkipButton'); await sleep(700); assert(!await js(`!!document.getElementById('late')`)); await sleep(900); assert(routines(0)[0].lastRun > 0, 'a skipped time does not come back');
   assert.equal(await js(`document.querySelectorAll('.has-routines').length`), 1);

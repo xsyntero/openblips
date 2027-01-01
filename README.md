@@ -10,7 +10,7 @@ You write one sentence. The agents ask, plan, build, polish and test, and you wa
 
 <a href="https://github.com/OpenBlips/openblips/releases/latest"><img src="images/download.svg" height="52" alt="Download for Windows"></a>
 
-[![Latest release](https://img.shields.io/github/v/release/OpenBlips/openblips?label=release&color=f2a93b)](https://github.com/OpenBlips/openblips/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/OpenBlips/openblips?label=release&color=98f5e1)](https://github.com/OpenBlips/openblips/releases/latest)
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-4a90e2)
 [![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial-2fb67c)](LICENSE.md)
 
