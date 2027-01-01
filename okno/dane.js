@@ -101,6 +101,8 @@ export const zmienAgenta = async (k, z) => przyjmijAgentow(await api.zmienAgenta
 /** Agent ułożony do jednego projektu zostaje w zespole na stałe. */
 export async function zachowajAgenta(d) { const r = await api.dodajAgenta(d); await przyjmijAgentow(r.agenci); if (r.k) powiadom(T.zachowanoAgenta(d.nazwa)); }
 export async function dodajAgenta(d) { const r = await api.dodajAgenta(d); przyjmijAgentow(r.agenci); if (r.k) ustaw({ agent: null }); return r.k; }
+/** Notatka znika z pamięci agenta. „Cofnij” zapisuje ją z powrotem. */
+export async function zapomnij(k, n) { przyjmijAgentow(await api.zapomnij(k, n.id)); powiadom(T.zapomniane, async () => { ustaw({ toast: null }); przyjmijAgentow(await api.zapamietaj(k, n)); }); }
 export async function usunAgenta(k) { const n = s.role[k].nazwa; ustaw({ agent: null }); przyjmijAgentow(await api.usunAgenta(k)); powiadom(T.agentUsuniety(n), async () => { ustaw({ toast: null }); przyjmijAgentow(await api.cofnijAgenta(k)); }); }
 /** Zalecane ustawienia z możliwością cofnięcia, bo wskazówki mogły być długo pisane. */
 export async function przywrocAgenta(k) { const { nazwa, kolor, glowa, model, wysilek, wskazowki, umiejetnosci, siec, polecenia } = s.agenci[k], i = await api.instrukcja(k), sieci = s.ustawienia.internet !== false; przyjmijAgentow(await api.przywrocAgenta(k)); powiadom(T.przywroconoAgenta(s.role[k].nazwa), async () => { ustaw({ toast: null }); await zmienAgenta(k, { nazwa, kolor, glowa, model, wysilek, wskazowki, umiejetnosci, polecenia, instrukcja: i.zmieniona ? i.tresc : null, ...(sieci && { siec }) }); }); }

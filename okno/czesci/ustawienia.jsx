@@ -43,7 +43,7 @@ function Wyglad() {
 }
 function Praca() {
   return <><Wybierz k="dostep" tytul={T.dostep} opis={T.dostepOpis} opcje={['pelny', 'pytaj'].map(x => [x, T.dostepy[x]])} /><Wlacznik k="internet" tytul={T.internet} opis={T.internetOpis} />
-    <Wybierz k="pytania" tytul={T.pytaniaUst} opis={T.pytaniaOpis} opcje={['zwykle', 'malo', 'wcale'].map(x => [x, T.pytaniaJak[x]])} /><Wlacznik k="startSam" tytul={T.startSam} opis={T.startSamOpis} /><Wybierz k="poprawki" tytul={T.poprawki} opis={T.poprawkiOpis} opcje={[[0, T.poprawkiBez], [1, '1'], [2, '2'], [4, '4']]} />
+    <Wybierz k="pytania" tytul={T.pytaniaUst} opis={T.pytaniaOpis} opcje={['zwykle', 'malo', 'wcale'].map(x => [x, T.pytaniaJak[x]])} /><Wlacznik k="startSam" tytul={T.startSam} opis={T.startSamOpis} /><Wlacznik k="pamietaj" tytul={T.pamietaj} opis={T.pamietajOpis} /><Wybierz k="poprawki" tytul={T.poprawki} opis={T.poprawkiOpis} opcje={[[0, T.poprawkiBez], [1, '1'], [2, '2'], [4, '4']]} />
     <Wlacznik k="nieUsypiaj" tytul={T.nieUsypiaj} opis={T.nieUsypiajOpis} /><Wlacznik k="wznowSam" tytul={T.wznowSam} opis={T.wznowSamOpis} /></>;
 }
 function Dane() {

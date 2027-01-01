@@ -1,7 +1,7 @@
 // Środek: rozmowa zespołu albo rozmowa z jednym agentem.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowRight, ArrowUp, Check, ChevronRight, CircleAlert, Clock, Files, FolderLock, FolderOpen, Gamepad2, History, ImagePlus, MousePointerClick, PanelsTopLeft, PencilLine, Play, ShieldQuestion, Shuffle, Square, SquareCheckBig, X } from 'lucide-react';
-import { uzyj, napisz, odpowiedz, podglad, stopWznow, zaloguj, fokus, dodajZdjecia, usunZdjecie, wrocDoWersji, otworzCzat, pokazKarte, otworzUstawienia, pliki as otworzFolder } from '../dane.js';
+import { uzyj, napisz, odpowiedz, podglad, stopWznow, zaloguj, fokus, dodajZdjecia, usunZdjecie, wrocDoWersji, otworzCzat, pokazKarte, otworzUstawienia, zapomnij, pliki as otworzFolder } from '../dane.js';
 import { czynnosc, dlugo, duza, ktoTo, godzina, chwila, stanAgenta, termin, wRundzie, T } from '../teksty.js';
 import { clsx, Czas, Imie, JakPlik, PIGULKA, Podpowiedz, Twarz, ZnakKroku } from './podstawy.jsx';
 import { Czat } from './zespol.jsx';
@@ -112,6 +112,11 @@ const Prywatnie = ({ w }) => <span className="inline-flex max-w-full flex-wrap i
 /** Wiadomość użytkownika: wskazane miejsce, zdjęcia i tekst. Leży na pełnym tle, więc cichszy tekst to przygaszony kolor dymka, a nie --cichy. */
 const Moja = ({ w }) => <>{w.cel !== undefined && <span className="mb-1 flex items-center gap-1.5 text-[13px] opacity-80"><MousePointerClick size={14} className="flex-none" />{T.wskazane(w.cel)}</span>}
   {w.zdjecia?.length > 0 && <span className={clsx('flex flex-wrap justify-end gap-1.5', w.tekst && 'mb-2')}>{w.zdjecia.map(z => (z.mini ? <img key={z.plik} src={z.mini} alt={T.zdjecie} title={z.plik} className="size-24 rounded-xl object-cover" /> : <span key={z.plik} className="text-[13px] opacity-80">{z.plik}</span>))}</span>}{w.tekst}</>;
+/** Agent zapisał sobie coś na stałe. Od razu widać co, i jednym kliknięciem można to cofnąć. */
+function Notatka({ w }) {
+  const n = uzyj(s => s.agenci[w.dla]?.notatki?.find(x => x.id === w.nid || x.tekst === w.tekst));
+  return <span className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1"><Twarz k={w.dla} size={18} /><span>{T.zapamietane(ktoTo(w.dla))}</span><span className={clsx('max-w-[60ch] text-pretty', n ? 'text-tekst' : 'line-through')}>{T.cytat(w.tekst)}</span>{n ? <button type="button" className="zapomnij lacze" onClick={() => zapomnij(w.dla, n)}>{T.zapomnij}</button> : <span>{T.juzNiePamieta}</span>}</span>;
+}
 function Powrot({ w }) {
   const mozna = uzyj(s => s.stan.faza !== 'praca' && s.wpisy.at(-1)?.id === w.id && !!s.stan.wersje?.includes(w.przed));
   return <><History size={14} className="mr-1.5 inline align-[-2px]" />{w.cofniete ? T.cofnietoPowrot : T.przywroconoWersje(chwila(w.z))}{mozna && <button type="button" className="cofnijWersje lacze ml-2" onClick={() => wrocDoWersji(w.przed)}>{T.cofnij}</button>}</>;
@@ -125,6 +130,7 @@ const RYSUJ = {
   ja: w => ['odemnie max-w-[82%] justify-self-end whitespace-pre-line czytaj rounded-[22px_22px_8px_22px] bg-pelny px-[18px] py-2.5 font-medium text-na-pelnym selection:bg-[color-mix(in_srgb,var(--na-pelnym)_22%,transparent)]', <Moja w={w} />],
   wersja: w => ['wtracie justify-self-center text-center text-[13px] text-cichy', <Powrot w={w} />],
   info: w => { const x = T.info[w.kod]; return ['wtracie justify-self-center text-center text-[13px] text-cichy text-balance', typeof x === 'function' ? x(ktoTo(w.kto)) : x ?? w.tekst]; },
+  notatka: w => ['wtracie notatka justify-self-center text-center text-[13px] text-cichy', <Notatka w={w} />],
   prywatnie: w => ['wtracie prywatnie justify-self-center text-center text-[13px] text-cichy', <Prywatnie w={w} />],
   wiad: (w, kroki) => [RZAD, <Wiadomosc w={w} kroki={kroki} />],
   kroki: w => (w.trwa ? [`kroki ${RZAD}`, <KrokiNaZywo w={w} />] : ['kroki', <Kroki w={w} />]),

@@ -57,9 +57,9 @@ try { const d = path.join(KORZEN, 'dziennik.log'); if (fs.statSync(d).size > 2e6
 const PLIK_USTAWIEN = path.join(KORZEN, 'ustawienia.json'), zArgumentu = process.argv.find(a => a.startsWith('--jezyk='))?.slice(8);
 /** Domyślne ustawienia i to, jakie wartości wolno zapisać. */
 const TAK_NIE = v => typeof v === 'boolean', DOZWOLONE = { powiadomienia: TAK_NIE, dzwiek: TAK_NIE, animacje: TAK_NIE, zapasowy: TAK_NIE, powitane: TAK_NIE, wyglad: v => MOTYWY.includes(v), rozmiar: v => ROZMIARY.includes(v), wysylanie: v => ['enter', 'ctrl'].includes(v),
-  szeroko: TAK_NIE, zegar: v => ['auto', '12', '24'].includes(v), oMnie: v => typeof v === 'string' && v.length <= 2000, dostep: v => ['pelny', 'pytaj'].includes(v), internet: TAK_NIE, pytania: v => ['zwykle', 'malo', 'wcale'].includes(v), poprawki: v => [0, 1, 2, 4].includes(v), startSam: TAK_NIE, nieUsypiaj: TAK_NIE, wznowSam: TAK_NIE, autostart: TAK_NIE };
+  szeroko: TAK_NIE, zegar: v => ['auto', '12', '24'].includes(v), oMnie: v => typeof v === 'string' && v.length <= 2000, dostep: v => ['pelny', 'pytaj'].includes(v), internet: TAK_NIE, pytania: v => ['zwykle', 'malo', 'wcale'].includes(v), poprawki: v => [0, 1, 2, 4].includes(v), startSam: TAK_NIE, pamietaj: TAK_NIE, nieUsypiaj: TAK_NIE, wznowSam: TAK_NIE, autostart: TAK_NIE };
 const DOMYSLNE = { jezyk: 'auto', wyglad: 'auto', rozmiar: 1, animacje: true, wysylanie: 'enter', powiadomienia: true, dzwiek: true, zapasowy: true, powitane: false, limit: null,
-  szeroko: false, zegar: 'auto', oMnie: '', dostep: 'pelny', internet: true, pytania: 'zwykle', poprawki: 2, startSam: false, nieUsypiaj: true, wznowSam: false, autostart: false };
+  szeroko: false, zegar: 'auto', oMnie: '', dostep: 'pelny', internet: true, pytania: 'zwykle', poprawki: 2, startSam: false, pamietaj: true, nieUsypiaj: true, wznowSam: false, autostart: false };
 /** Co trafia do kopii ustawień. Start z Windowsem i to, co dotyczy tylko tego komputera, zostaje. */
 const DO_KOPII = [...Object.keys(DOZWOLONE).filter(k => !['autostart', 'powitane'].includes(k)), 'jezyk'];
 let ustawienia = { ...DOMYSLNE }; try { ustawienia = { ...ustawienia, ...JSON.parse(fs.readFileSync(PLIK_USTAWIEN, 'utf8')) }; } catch {}
@@ -167,7 +167,7 @@ function dodajProjekt(id, tytul, dane) {
     if (d.faza !== 'praca') przegladarka.zamknij(); czuwaj(); const zm = JSON.stringify(d.zmiany ?? {}); if (zm !== zmianyByly) { zmianyByly = zm; okno?.webContents.send('zdarzenie', 'agenciProjektu', agenci.dlaOkna(d.zmiany), id); }
     const { pyta, faza } = wiersz(id), warto = (pyta && !byl?.pyta) || (byl?.faza === 'praca' && !['praca', 'stop'].includes(faza)); if (faza !== byl?.faza) planujWznowienie(id); byl = { pyta, faza }; if (warto) powiadom(id);
   };
-  const zespol = new Zespol({ folder, claude: () => claude, przegladarka, wyslij, tytul, jezykAplikacji: () => T().dlaAgentow, role: () => agenci.role(zespol.stan.zmiany), umiejetnosci, opcje: () => ustawienia, zapasowy: () => ustawienia.zapasowy, naLimit: zapamietajLimit, zapiszWersje: async nr => { await wersje.zapisz(id, nr, folder); return wersje.lista(id); }, log: (...t) => dziennik(`[${id}]`, ...t) });
+  const zespol = new Zespol({ folder, claude: () => claude, przegladarka, wyslij, tytul, jezykAplikacji: () => T().dlaAgentow, role: () => agenci.role(zespol.stan.zmiany), umiejetnosci, pamiec: { zapamietaj: (...a) => { const n = agenci.zapamietaj(...a); rozeslijAgentow(); return n; }, zapomnij: (...a) => { const r = agenci.zapomnij(...a); if (r) rozeslijAgentow(); return r; } }, opcje: () => ustawienia, zapasowy: () => ustawienia.zapasowy, naLimit: zapamietajLimit, zapiszWersje: async nr => { await wersje.zapisz(id, nr, folder); return wersje.lista(id); }, log: (...t) => dziennik(`[${id}]`, ...t) });
   if (dane) { zespol.odtworz(dane); zespol.stan.zmiany = agenci.oczyscProjekt(zespol.stan.zmiany); }
   zespol.stan.wersje = wersje.lista(id);
   projekty.set(id, { zespol, przegladarka, adres });
@@ -290,7 +290,7 @@ app.whenReady().then(() => {
 
   pilnujAktualizacji({ log: dziennik, gotowa: n => { nowaWersja = n; okno?.webContents.send('zdarzenie', 'aktualizacja', n, null); } }).then(f => { zainstaluj = f; }).catch(e => dziennik('aktualizacje nie działają', e.message));
 
-  const dlaOkna = () => Object.fromEntries(['wyglad', 'rozmiar', 'animacje', 'wysylanie', 'powiadomienia', 'dzwiek', 'zapasowy', 'powitane', 'tryb', 'limit', 'modelZespolu', 'szeroko', 'zegar', 'oMnie', 'dostep', 'internet', 'pytania', 'poprawki', 'startSam', 'nieUsypiaj', 'wznowSam', 'autostart'].map(k => [k, ustawienia[k]]));
+  const dlaOkna = () => Object.fromEntries(['wyglad', 'rozmiar', 'animacje', 'wysylanie', 'powiadomienia', 'dzwiek', 'zapasowy', 'powitane', 'tryb', 'limit', 'modelZespolu', 'szeroko', 'zegar', 'oMnie', 'dostep', 'internet', 'pytania', 'poprawki', 'startSam', 'pamietaj', 'nieUsypiaj', 'wznowSam', 'autostart'].map(k => [k, ustawienia[k]]));
   const z = id => (wTrakcieUsuwania.has(String(id)) ? null : projekty.get(String(id))), tresc = t => String(t).trim().slice(0, 4000);
   const obsluga = {
     start: async () => { const c = await sprawdzClaude(); if (c.ok) odswiezModele(); return { claude: c, modele: modele.lista(), agenci: agenci.dlaOkna(), skille: umiejetnosci.lista(), jezyk: oJezyku(), ustawienia: dlaOkna(), wersja: app.getVersion(), projekty: [...projekty.keys()].map(wiersz), nowaWersja, folder: PROJEKTY, powrot: oddajPowrot() && { z: powrot.z, swieze: powrot.swieze, udana: powrot.udana, aktywny: powrot.aktywny ?? null, szkice: powrot.szkice ?? [] } }; },
@@ -303,6 +303,8 @@ app.whenReady().then(() => {
     instrukcja: (k, id) => agenci.instrukcja(String(k), z(id)?.zespol.stan.zmiany),
     zmienAgenta: (k, z) => { agenci.zmien(String(k), z); return agenci.dlaOkna(); },
     dodajAgenta: d => { const k = agenci.dodaj(d); return { k, agenci: agenci.dlaOkna() }; },
+    zapomnij: (k, nid) => { agenci.zapomnij(String(k), String(nid)); return agenci.dlaOkna(); },
+    zapamietaj: (k, n) => { agenci.zapamietaj(String(k), n?.tekst, n?.skad); return agenci.dlaOkna(); },
     usunAgenta: k => { agenci.usun(String(k)); return agenci.dlaOkna(); },
     cofnijAgenta: k => { agenci.cofnij(String(k)); return agenci.dlaOkna(); },
     przywrocAgenta: k => { agenci.przywroc(String(k)); return agenci.dlaOkna(); },

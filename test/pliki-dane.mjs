@@ -1,4 +1,4 @@
-// Gotowy projekt z zespołem ułożonym przez Planistę i wynikiem w plikach: node test/inne-dane.mjs <korzeń> [--en]
+// Gotowy projekt z zespołem ułożonym przez Planistę i wynikiem w plikach: node test/pliki-dane.mjs <korzeń> [--en]
 import fs from 'node:fs'; import path from 'node:path';
 const korzen = process.argv[2], en = process.argv.includes('--en'), t = (pl, a) => (en ? a : pl), folder = path.join(korzen, 'projekty', 'bieganie'); fs.mkdirSync(folder, { recursive: true }); fs.mkdirSync(path.join(korzen, 'rozmowy'), { recursive: true });
 fs.writeFileSync(path.join(folder, t('plan-biegania.md', 'running-plan.md')), '# 5 km\n'); fs.writeFileSync(path.join(folder, t('tygodnie.csv', 'weeks.csv')), 'a;b\n1;2\n');

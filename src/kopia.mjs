@@ -1,12 +1,12 @@
 // Kopia ustawień w jednym pliku (agenci, skille i wybory) oraz rozmowa zapisana jako zwykły tekst. Kopia nie zawiera projektów ani rozmów.
 /** `pola`: które ustawienia wolno wynieść z tego komputera. */
-export const zbierz = (u, skille, pola, wersja) => ({ openblips: 1, wersja, kiedy: new Date().toISOString(), ustawienia: Object.fromEntries(pola.filter(k => u[k] !== undefined).map(k => [k, u[k]])), zespol: { agenci: u.agenci ?? {}, tryb: u.tryb, modelZespolu: u.modelZespolu ?? null }, skille: skille.spakuj() });
+export const zbierz = (u, skille, pola, wersja) => ({ openblips: 1, wersja, kiedy: new Date().toISOString(), ustawienia: Object.fromEntries(pola.filter(k => u[k] !== undefined).map(k => [k, u[k]])), zespol: { agenci: u.agenci ?? {}, tryb: u.tryb, modelZespolu: u.modelZespolu ?? null, pamiec: u.pamiec ?? {} }, skille: skille.spakuj() });
 
 /** Wczytuje kopię. Gotowi agenci wyglądają potem jak w pliku, a własni z tego komputera zostają. Zwraca ustawienia do sprawdzenia przez aplikację. */
 export function przyjmij(d, agenci, skille) {
   const obiekt = x => x && typeof x === 'object' && !Array.isArray(x); if (!obiekt(d) || d.openblips !== 1 || !obiekt(d.ustawienia)) return { ok: false };
   if (Array.isArray(d.skille)) skille.rozpakuj(d.skille);
-  if (obiekt(d.zespol)) agenci.wczytaj({ agenci: obiekt(d.zespol.agenci) ? d.zespol.agenci : {}, tryb: d.zespol.tryb, modelZespolu: d.zespol.modelZespolu });
+  if (obiekt(d.zespol)) agenci.wczytaj({ agenci: obiekt(d.zespol.agenci) ? d.zespol.agenci : {}, tryb: d.zespol.tryb, modelZespolu: d.zespol.modelZespolu, ...(obiekt(d.zespol.pamiec) && { pamiec: d.zespol.pamiec }) });
   return { ok: true, ustawienia: d.ustawienia };
 }
 

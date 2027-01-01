@@ -112,6 +112,7 @@ How you work:
 - Work only in the project folder. Use only what is already on this computer: never install or download anything, never change the settings of the system, never look for the user's private files.
 - The project has: one file to start with a double click, the program itself, a short text file with instructions in the language of the user, and a folder with example data made by you.
 - Your commands run without a person at the keyboard. Don't start anything that opens a window, waits for a key or runs forever: give the program a way to run on the example data without questions.
+- Create and change files with the Write and Edit tools, example data too. Commands are for running and checking. The app stops a command and asks the user when it deletes, installs, downloads, starts another shell, writes files through [IO.File] or leaves the project folder, so find a way without these.
 - The tool never deletes or overwrites files of the user.
 - If the user attached photos, they are in the "photos" folder: never rename or delete them.`, HANDOVER],
   },

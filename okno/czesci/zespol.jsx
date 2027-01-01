@@ -92,7 +92,7 @@ function PodgladWPanelu() {
   useEffect(() => { const o = new ResizeObserver(([e]) => setRozm({ w: e.contentRect.width, h: e.contentRect.height })); o.observe(pole.current); return () => o.disconnect(); }, []);
   const baza = tel ? 390 : 1280, skala = rozm ? Math.min(1, rozm.w / baza) : 1, wys = rozm ? (tel ? Math.min(844 * skala, rozm.h) : rozm.h) : 0;
   return <div id="podgladPanel" className="flex h-full flex-col">
-    <div className="flex flex-none items-center gap-1 px-4 py-3">
+    <div className={clsx('flex flex-none items-center gap-1 px-4 py-3', samePliki && !adres && 'hidden')}>
       <div className="isolate flex rounded-full bg-dotyk p-0.5" role="group" aria-label={T.szerokosc}>{[[false, Monitor, T.komputer], [true, Smartphone, T.telefon]].map(([v, Z, t]) => <button key={t} type="button" aria-pressed={tel === v} aria-label={t} title={t} className={PRZELACZ} onClick={() => setTel(v)}>{tel === v && <motion.i layoutId="szerPanel" className="absolute inset-0 rounded-full bg-najwyzej shadow-[inset_0_0_0_1px_var(--linia-mocna)]" />}<Z size={14} className="relative z-1" /><span className="relative z-1 hidden @[420px]:inline">{t}</span></button>)}</div>
       <span className="ml-auto flex">{[[T.odswiez, RotateCw, () => setNr(nr + 1)], [T.wPrzegladarce, ExternalLink, wPrzegladarce], [T.powieksz, Maximize2, podglad]].map(([t, Z, fn]) => <Podpowiedz key={t} t={t}><button type="button" className="kolko" aria-label={t} disabled={!adres} onClick={fn}><Z size={16} /></button></Podpowiedz>)}</span>
     </div>
