@@ -4,7 +4,7 @@ function picking() {
   window.__blipsDone?.();
   return new Promise(ok => {
     const box = document.createElement('div'), style = document.createElement('style'), clean = (t, n) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
-    box.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;box-sizing:border-box;border:3px solid #ff7a4f;border-radius:8px;background:rgb(255 122 79/.16);box-shadow:0 0 0 2px #fff;display:none';
+    box.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;box-sizing:border-box;border:3px solid #98f5e1;border-radius:8px;background:rgb(152 245 225/.2);box-shadow:0 0 0 2px #12211f,inset 0 0 0 1.5px #12211f;display:none';
     style.textContent = '*{cursor:crosshair!important}'; document.documentElement.append(box, style);
     const under = e => { const x = document.elementFromPoint(e.clientX, e.clientY); return x && x !== document.documentElement ? x.closest('svg') ?? x : null; };
     const outline = x => { if (!x) return void (box.style.display = 'none'); const b = x.getBoundingClientRect(); Object.assign(box.style, { display: 'block', left: `${b.left - 4}px`, top: `${b.top - 4}px`, width: `${b.width + 8}px`, height: `${b.height + 8}px` }); }, motion = e => outline(under(e));

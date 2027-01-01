@@ -10,7 +10,7 @@ Piszesz jedno zdanie. Agenci dopytują, planują, budują, dopracowują i testuj
 
 <a href="https://github.com/OpenBlips/openblips/releases/latest"><img src="images/download.pl.svg" height="52" alt="Pobierz na Windowsa"></a>
 
-[![Najnowsze wydanie](https://img.shields.io/github/v/release/OpenBlips/openblips?label=wydanie&color=f2a93b)](https://github.com/OpenBlips/openblips/releases/latest)
+[![Najnowsze wydanie](https://img.shields.io/github/v/release/OpenBlips/openblips?label=wydanie&color=98f5e1)](https://github.com/OpenBlips/openblips/releases/latest)
 ![Windows 10 i 11](https://img.shields.io/badge/Windows-10%20%7C%2011-4a90e2)
 [![Licencja: PolyForm Noncommercial](https://img.shields.io/badge/licencja-PolyForm%20Noncommercial-2fb67c)](LICENSE.md)
 
