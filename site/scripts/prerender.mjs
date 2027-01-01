@@ -1,5 +1,6 @@
 // Writes dist/index.html (English) and dist/pl/index.html (Polish) with the content already inside.
-// The SITE_URL variable, for example https://example.com, adds the full addresses. Without it og:url and canonical are left out.
+// The SITE_URL variable, for example https://example.com, adds the full addresses.
+// Without it og:url, og:image and canonical are left out, because they only work with a full address.
 import fs from 'node:fs';
 import path from 'node:path';
 import { env } from 'node:process';
@@ -30,7 +31,9 @@ for (const [lang, url] of Object.entries(PAGES)) {
     `<meta property="og:title" content="${escape(title)}" />`,
     `<meta property="og:description" content="${escape(description)}" />`,
     `<meta property="og:locale" content="${LOCALES[lang]}" />`,
-    ...(site ? [`<meta property="og:url" content="${site}${url}" />`, `<link rel="canonical" href="${site}${url}" />`] : []),
+    ...(site ? [`<meta property="og:url" content="${site}${url}" />`, `<link rel="canonical" href="${site}${url}" />`,
+      `<meta property="og:image" content="${site}/og-${lang}.png" />`, '<meta property="og:image:width" content="1200" />', '<meta property="og:image:height" content="630" />',
+      `<meta property="og:image:alt" content="${escape(COPY[lang].hero.title)}" />`, '<meta name="twitter:card" content="summary_large_image" />'] : []),
     ...Object.entries(PAGES).map(([l, u]) => `<link rel="alternate" hreflang="${l}" href="${site}${u}" />`),
     `<link rel="alternate" hreflang="x-default" href="${site}/" />`,
     ...(lang === 'pl' ? ['latin', 'latin-ext'] : ['latin']).map(font),

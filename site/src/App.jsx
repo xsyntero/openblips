@@ -7,10 +7,8 @@ import { Team } from './components/Team.jsx';
 import { Privacy } from './components/Privacy.jsx';
 import { Install } from './components/Install.jsx';
 import { Faq } from './components/Faq.jsx';
+import { Finale } from './components/Finale.jsx';
 import { Footer } from './components/Footer.jsx';
-
-/** Sections still to be built: the id from the menu and the key in copy.js. */
-const WAITING = [['start', 'finale']];
 
 export const App = ({ lang }) => {
   const t = COPY[lang];
@@ -24,7 +22,7 @@ export const App = ({ lang }) => {
       <Privacy t={t.privacy} />
       <Install t={t.install} />
       <Faq t={t.faq} />
-      {WAITING.map(([id, key]) => <section key={id} id={id} className="wrap py-24"><h2>{t[key].title}</h2></section>)}
+      <Finale t={t.finale} download={t.download} terms={t.hero.terms} />
     </main>
     <Footer t={t.footer} nav={t.nav} lang={lang} />
   </>;

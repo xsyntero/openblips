@@ -162,6 +162,9 @@
   .window-project [data-state=now]{color:var(--color-ink)}
 }
 
+/* The address with ?og is for the sharing pictures: a cleaner first screen. entry-client.jsx sets the attribute. */
+[data-og] :is(header nav>div,.hero-buttons .clear,.window-pause){display:none!important}
+
 /* How it works: four agents as tracks. Here they stand open one under another: on phones, with less motion and without JavaScript. */
 .relay{padding-block:clamp(72px,9vw,120px)}
 .relay-tracks{display:grid;gap:96px;width:calc(100% - 24px);max-width:720px;margin:132px auto 0}
@@ -335,6 +338,34 @@
   .install-columns{grid-template-columns:minmax(0,1fr) minmax(0,2.1fr);gap:clamp(40px,6vw,96px)}
   .faq{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.1fr);gap:clamp(40px,6vw,96px)}
   .faq>div{margin-top:-10px}
+}
+
+
+/* The end: everyone behind a coral table. --s makes the row highest in the middle. */
+.finale{padding-top:clamp(56px,8vw,120px);overflow:clip}
+.finale-crew{display:flex;justify-content:center;align-items:flex-end;--unit:23vw}
+.finale-crew>div{flex:none;width:calc(var(--unit)*var(--s));margin:0 -1.6vw calc(var(--unit)*var(--s)*-.13)}
+.finale-crew>div>span{width:100%}
+.finale-crew>div:not([data-small]){display:none}
+.finale-crew>div:is(:nth-child(4),:nth-child(10)){--s:.84}
+.finale-crew>div:is(:nth-child(5),:nth-child(8)){--s:1}
+.finale-crew>div:nth-child(6){--s:1.16}
+.finale-table{position:relative;padding:clamp(40px,4.6vw,68px) 20px clamp(44px,4.6vw,64px);background:#ff7a4f;color:var(--color-dark);text-align:center}
+.finale-table h2{font-size:min(clamp(3rem,1.9rem + 4.6vw,5.875rem),14vw)}
+.finale-table ::selection{background:rgb(27 26 31/.25)}
+.finale-button{display:flex;flex-wrap:wrap;justify-content:center;margin-top:clamp(24px,2.6vw,36px)}
+.finale-button a:focus-visible{outline-color:var(--color-dark)}
+.finale-button .text-link{text-decoration-color:currentColor}
+.finale-table>p{max-width:44em;margin:18px auto 0;font-weight:500;font-size:1rem;line-height:1.45;text-wrap:balance}
+@media (min-width:900px){
+  .finale-crew{--unit:min(10.2vw,200px)}
+  .finale-crew>div,.finale-crew>div:not([data-small]){display:block;margin-inline:calc(var(--unit)*-.055)}
+  .finale-crew>div:is(:nth-child(1),:nth-child(11)){--s:.68}
+  .finale-crew>div:is(:nth-child(2),:nth-child(10)){--s:.79}
+  .finale-crew>div:is(:nth-child(3),:nth-child(9)){--s:.9}
+  .finale-crew>div:is(:nth-child(4),:nth-child(8)){--s:1}
+  .finale-crew>div:is(:nth-child(5),:nth-child(7)){--s:1.1}
+  .finale-crew>div:nth-child(6){--s:1.24}
 }
 
 }
