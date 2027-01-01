@@ -9,7 +9,7 @@ const PO_USPIENIU = 20_000;     // tyle zwykle wystarcza, żeby komputer po obud
 export async function pilnujAktualizacji({ gotowa, log }) {
   if (!app.isPackaged || !fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) return null;
   const { autoUpdater: a } = (await import('electron-updater')).default;
-  a.logger = null; a.autoDownload = true; a.autoInstallOnAppQuit = true;     // kto nie kliknie, dostanie nową wersję po zamknięciu aplikacji
+  a.logger = null; a.autoDownload = true; a.autoInstallOnAppQuit = false;     // instalujemy tylko po kliknięciu, nigdy sami przy zamykaniu aplikacji
   let blad = null, jest = null;     // kolejne pytania znajdują tę samą wersję, więc meldujemy ją raz
   a.on('error', e => { const b = e?.message?.split('\n')[0]; if (b !== blad) log('aktualizacja: błąd', blad = b); });     // bez internetu ten sam błąd zapisujemy raz
   a.on('update-available', i => i.version !== jest && log('aktualizacja: pobieram', i.version));

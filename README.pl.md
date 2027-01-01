@@ -107,7 +107,7 @@ Potem:
 3. Przy pierwszym uruchomieniu aplikacja przedstawi zespół i sprawdzi połączenie z Claude.
 4. Napisz, co chcesz zrobić.
 
-**Aktualizacje** pobierają się same, także wtedy, gdy OpenBlips jest otwarty. Gdy nowa wersja jest gotowa, po lewej pojawia się karta. Wybierz **Zaktualizuj**. Okno zostaje na ekranie, a Ty wracasz do tego samego projektu i niewysłanego tekstu. Jeśli zespół pracuje, aktualizacja poczeka.
+**Aktualizacje** pobierają się same, także wtedy, gdy OpenBlips jest otwarty. Gdy nowa wersja jest gotowa, po lewej pojawia się karta. Nic się nie zainstaluje, dopóki nie wybierzesz **Zaktualizuj**. Okno zostaje na ekranie, a Ty wracasz do tego samego projektu i niewysłanego tekstu. Jeśli zespół pracuje, aktualizacja poczeka.
 
 ## Co mogą agenci i co wychodzi z komputera
 

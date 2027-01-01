@@ -120,7 +120,7 @@ Then:
 3. On the first start the app introduces the team and checks that Claude is connected.
 4. Write what you want to build.
 
-**Updates** download on their own, also while OpenBlips is open. When one is ready, a card appears on the left. Choose **Update**. The window stays on screen, and you come back to the same project with your unsent text in place. If the team is working, the update waits.
+**Updates** download on their own, also while OpenBlips is open. When one is ready, a card appears on the left. Nothing installs until you choose **Update**. The window stays on screen, and you come back to the same project with your unsent text in place. If the team is working, the update waits.
 
 ## What agents can touch and what leaves your computer
 
