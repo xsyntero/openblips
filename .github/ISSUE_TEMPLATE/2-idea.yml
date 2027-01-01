@@ -1,0 +1,20 @@
+name: Idea
+description: Something you would like OpenBlips to do.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write in English or Polish. Możesz pisać po polsku. Everyone can read this, so leave out private details.
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: Describe what you are trying to make or what gets in your way. That helps more than a finished solution.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you manage without it today?
+      description: Optional.

@@ -1,0 +1,51 @@
+name: Something doesn't work
+description: The app, an agent or a finished project did something wrong.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write in English or Polish. Możesz pisać po polsku.
+
+        **Everyone can read this.** Leave out names, addresses, passwords and private conversations, also in screenshots.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: What did you ask for or click, what did you expect and what did you see instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of OpenBlips
+      description: "In the app: Settings, then About."
+      placeholder: "0.7.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows
+      options:
+        - Windows 11
+        - Windows 10
+        - I don't know
+    validations:
+      required: true
+  - type: dropdown
+    id: again
+    attributes:
+      label: Does it happen again?
+      options:
+        - Every time
+        - Sometimes
+        - It happened once
+        - I haven't tried again
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Screenshot or anything else
+      description: Optional. Drag a picture here. Check first that it shows nothing private.
