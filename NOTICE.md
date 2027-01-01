@@ -20,12 +20,12 @@ The ready-made page elements in `effects/` contain code adapted from two librari
 
 | Files | Adapted from |
 |---|---|
-| `gallery.jsx`, `pricing.jsx`, `faq.jsx`, `player.jsx` | Radial Carousel, Changeable Pricing Section, Card Split Accordion and Waveform Scrub from [Watermelon UI](https://github.com/WatermelonCorp/watermelon-platform), Copyright (c) 2026 Watermelon Platform Contributors |
+| `gallery.tsx`, `pricing.tsx`, `faq.tsx`, `player.tsx` | Radial Carousel, Changeable Pricing Section, Card Split Accordion and Waveform Scrub from [Watermelon UI](https://github.com/WatermelonCorp/watermelon-platform), Copyright (c) 2026 Watermelon Platform Contributors |
 | `globe.js`, `words.js` | Globe and Text Reveal from [Magic UI](https://github.com/magicuidesign/magicui), Copyright (c) Magic UI |
 
 `metal.js`, `water.js`, `glass.js`, `print.js` and `smoke.js` use [Paper Shaders](https://shaders.paper.design) (Copyright 2026 Paper, Apache-2.0), and `globe.js` uses [cobe](https://github.com/shuding/cobe) (MIT). `npm run build` puts the finished scripts in `src/assets/effects/` with the licenses of everything inside them in `LICENSES.txt`, and that file goes into every project that uses one.
 
-Some interface patterns in `renderer/components/primitives.jsx` come from [shadcn/ui](https://github.com/shadcn-ui/ui), used under the MIT License:
+Some interface patterns in `renderer/components/primitives.tsx` come from [shadcn/ui](https://github.com/shadcn-ui/ui), used under the MIT License:
 
 > Copyright (c) 2023 shadcn
 >

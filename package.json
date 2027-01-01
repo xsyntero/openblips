@@ -4,12 +4,12 @@
   "private": true,
   "description": "A team of AI agents that builds websites and games with you",
   "type": "module",
-  "main": "src/start.mjs",
+  "main": "src/start.ts",
   "scripts": {
     "start": "electron .",
     "dist": "npm run build && electron-builder --win --publish never",
-    "release": "node scripts/release.mjs",
-    "build": "node effects/build.mjs && vite build"
+    "release": "node scripts/release.ts",
+    "build": "node effects/build.ts && vite build"
   },
   "devDependencies": {
     "@fontsource-variable/onest": "6.0.2",

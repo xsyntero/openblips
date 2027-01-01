@@ -149,7 +149,7 @@
 summary::-webkit-details-marker{display:none}
 summary{list-style:none;cursor:pointer}
 textarea#field{field-sizing:content}
-/* The conversation scrollbar ends above the floating message field instead of hiding under it. conversation.jsx saves the height of the field. */
+/* The conversation scrollbar ends above the floating message field instead of hiding under it. conversation.tsx saves the height of the field. */
 #list::-webkit-scrollbar-track{margin-bottom:var(--field)}
 
 /* Updating: the package goes from hand to hand. A negative delay taken from the computer's clock keeps the motion in step between programs. One lap is 6 hops of 0.8 s. */

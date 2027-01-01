@@ -228,10 +228,10 @@ The first start downloads Electron. `npm run build` builds the window and the re
 | Folder | What is inside |
 |---|---|
 | [`src/`](src) | The app itself: teams, handoffs, previews, updates, texts in both languages |
-| [`src/roles.mjs`](src/roles.mjs) | The agents: their instructions, models, tools and ready-made teams |
+| [`src/roles.ts`](src/roles.ts) | The agents: their instructions, models, tools and ready-made teams |
 | [`renderer/`](renderer) | The window, in React |
 | [`effects/`](effects) | Ready-made page elements that the agents can use, such as a gallery or a price list |
-| [`test/`](test) | Tests. Some run on their own, such as `node test/versions.mjs`. Others drive the real window, and a few use your Claude limit. |
+| [`test/`](test) | Tests. Some run on their own, such as `node test/versions.ts`. Others drive the real window, and a few use your Claude limit. |
 | [`scripts/`](scripts) | Release script and asset collector |
 
 It's an Electron app built on the [Claude Agent SDK](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk), and it runs the Claude Code installed on your computer. The code, its comments and the agents' instructions are in English. A few names on disk, such as the `rozmowy` folder, stay Polish so that projects made with older versions still open.

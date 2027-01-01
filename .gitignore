@@ -16,7 +16,7 @@
 !/package.json
 !/package-lock.json
 !/electron-builder.json
-!/vite.config.mjs
+!/vite.config.ts
 !/components.json
 !/jsconfig.json
 !/tsconfig.json
