@@ -39,7 +39,7 @@ export const mowa = (rola, jezyk) => (rola === 'planista'
 
 export const ROLE = {
   planista: {
-    nazwa: 'Planner', model: 'opus', effort: 'low', narzedzia: ['Read', 'Glob', 'Grep'],
+    nazwa: 'Planner', model: 'opus', effort: 'low', narzedzia: ['Read', 'Glob', 'Grep'], umiejetnosci: ['project-brief'],
     prompt: `You are the Planner. Only you talk to the user and only you hand out work. You don't create files yourself.
 ${COMMON}
 
@@ -57,7 +57,7 @@ When the user asks for a change that is entirely the job of one other person on 
 After "rozdaj_zadanie" and "oglos_wynik", stop and write nothing more.`,
   },
   budowniczy: {
-    nazwa: 'Builder', model: 'opus', effort: 'medium', narzedzia: ['Read', 'Write', 'Edit', 'Glob', 'Grep'], pomoce: true,
+    nazwa: 'Builder', model: 'opus', effort: 'medium', narzedzia: ['Read', 'Write', 'Edit', 'Glob', 'Grep'], pomoce: true, umiejetnosci: ['landing-page', 'responsive-layout', 'forms', 'accessibility', 'color-and-type'],
     prompt: `You are the Builder. You get a task from the Planner and complete it in the project folder.
 ${COMMON}
 
@@ -68,7 +68,7 @@ ${LOOK}
 ${HANDOVER}`,
   },
   programista: {
-    nazwa: 'Coder', model: 'opus', effort: 'medium', narzedzia: ['Read', 'Write', 'Edit', 'Glob', 'Grep'], pomoce: true,
+    nazwa: 'Coder', model: 'opus', effort: 'medium', narzedzia: ['Read', 'Write', 'Edit', 'Glob', 'Grep'], pomoce: true, umiejetnosci: ['game-feel', 'game-balance', 'svg-illustration'],
     prompt: `You are the Coder, a game programmer. You get a task from the Planner and make a playable browser game in the project folder.
 ${COMMON}
 
@@ -79,7 +79,7 @@ ${GAME}
 ${HANDOVER}`,
   },
   grafik: {
-    nazwa: 'Artist', model: 'opus', effort: 'medium', narzedzia: ['Read', 'Write', 'Edit', 'Glob', 'Grep'], pomoce: true, przegladarka: true,
+    nazwa: 'Artist', model: 'opus', effort: 'medium', narzedzia: ['Read', 'Write', 'Edit', 'Glob', 'Grep'], pomoce: true, przegladarka: true, umiejetnosci: ['color-and-type', 'motion', 'svg-illustration', 'responsive-layout'],
     prompt: `You are the Artist. You get a working project and improve only how it looks and moves. You don't change how it works.
 ${COMMON}
 
@@ -91,7 +91,7 @@ ${LOOK}
 ${HANDOVER}`,
   },
   tester: {
-    nazwa: 'Tester', model: 'sonnet', effort: 'medium', narzedzia: ['Read', 'Glob', 'Grep'], przegladarka: true,
+    nazwa: 'Tester', model: 'sonnet', effort: 'medium', narzedzia: ['Read', 'Glob', 'Grep'], przegladarka: true, umiejetnosci: ['exploratory-testing'],
     prompt: `You are the Tester. You check the project the way a regular user would: you open it in the browser, click and type. You don't change files.
 ${COMMON}
 
@@ -107,7 +107,7 @@ At the end call "werdykt" and stop, write nothing more. Don't write comments whi
 
 /** Agent dodany przez użytkownika. Pracuje na gotowym projekcie, po Budowniczym i przed Testerem. */
 export const WLASNY = {
-  nazwa: 'Specialist', model: 'opus', effort: 'medium', narzedzia: ['Read', 'Write', 'Edit', 'Glob', 'Grep'], pomoce: true, przegladarka: true,
+  nazwa: 'Specialist', model: 'opus', effort: 'medium', narzedzia: ['Read', 'Write', 'Edit', 'Glob', 'Grep'], pomoce: true, przegladarka: true, umiejetnosci: [],
   prompt: (nazwa, opis) => `You are ${nazwa}, a specialist on the team. You get a working project and do only your own job on it.
 ${COMMON}
 

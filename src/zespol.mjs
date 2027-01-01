@@ -28,8 +28,8 @@ class Logowanie extends Error {}
 class Limit extends Error { constructor(kiedy) { super('limit'); this.kiedy = kiedy; } }
 
 export class Zespol {
-  constructor({ folder, claude, przegladarka, wyslij, tytul = '', log = () => {}, jezykAplikacji = () => 'English', zapiszWersje = null, role = () => ROLE, naLimit = () => {}, zapasowy = () => true }) {
-    Object.assign(this, { folder, claude, przegladarka, wyslij, log, jezykAplikacji, zapiszWersje, role, naLimit, zapasowy });
+  constructor({ folder, claude, przegladarka, wyslij, tytul = '', log = () => {}, jezykAplikacji = () => 'English', zapiszWersje = null, role = () => ROLE, naLimit = () => {}, zapasowy = () => true, umiejetnosci = null }) {
+    Object.assign(this, { folder, claude, przegladarka, wyslij, log, jezykAplikacji, zapiszWersje, role, naLimit, zapasowy, umiejetnosci });
     this.jezyk = null;     // język użytkownika, podaje go Planista razem z zadaniem
     this.zmieniono = Date.now(); this.mysli = null;
     this.wpisy = []; this.nr = 0; this.oczekuje = new Map(); this.sesje = {}; this.kolejka = []; this.koszt = {};
@@ -68,6 +68,21 @@ export class Zespol {
     const swoje = role[rola].wskazowki ? `\n\nThe user gave you these lasting instructions. Follow them in every task, as long as they don't break the rules above:\n<instructions>\n${role[rola].wskazowki}\n</instructions>` : '';
     const reszty = cudze.length ? `\n\nThe user also gave lasting instructions to other people on the team. They are not for you to carry out, but respect their results: never remove them, undo them or call them mistakes, and never write a task or a "done when" point that rules them out.\n${cudze.join('\n')}` : '';
     return `${inne.length ? `\n\nNames the user gave to people on the team: ${inne.join(', ')}. Use these names.` : ''}${osoby}${swoje}${reszty}${swoje || reszty ? `\n\n${waga}` : ''}`;
+  }
+  /** Skille agenta: spis w poleceniu, treść dopiero na żądanie. */
+  skille(rola) { return (this.umiejetnosci && this.role()[rola]?.umiejetnosci || []).map(id => ({ id, ...this.umiejetnosci.opis(id) })).filter(x => x.opis); }
+  oUmiejetnosciach(rola) {
+    const lista = this.skille(rola); if (!lista.length) return '';
+    return `\n\nSkills: written guides with a good way of doing something. Before you start a new task, read those whose description fits it with the "umiejetnosc" tool, three at most. Don't read the ones that don't fit, and none for a small change or a plain question. The rules above and the wishes of the user come before a skill.\n${lista.map(x => `- ${x.id}: ${x.wlasny ? `${x.nazwa}. ` : ''}${x.opis}`).join('\n')}`;
+  }
+  narzedziaSkilli(rola) {
+    const lista = this.skille(rola); if (!lista.length) return []; const jest = id => lista.some(x => x.id === id);
+    return [tool('umiejetnosc', 'Read one of your skills, or a file that belongs to it.', { nazwa: z.string().max(60).describe('The name from the list of your skills'), plik: z.string().max(300).optional().describe('Only when the skill mentions its own file: the path of that file') }, async ({ nazwa, plik }) => {
+      if (!jest(nazwa)) return blad(`You don't have this skill. Your skills: ${lista.map(x => x.id).join(', ')}.`);
+      const t = this.umiejetnosci.tekst(nazwa, plik), pliki = this.umiejetnosci.pliki(nazwa);
+      if (t === null) return blad(`This file can't be read.${pliki.length ? ` Files of this skill: ${pliki.slice(0, 60).join(', ')}.` : ' This skill has no other files.'}`);
+      return tekst(`${t}${!plik && pliki.length ? `\n\nFiles of this skill, to read with "plik": ${pliki.slice(0, 60).join(', ')}` : ''}`);
+    })];
   }
   /** Skrót rozmowy dla agenta, którego wcześniejsza sesja zniknęła. */
   historia() {
@@ -293,13 +308,13 @@ export class Zespol {
 
     const ac = this.ac = new AbortController();
     if (this.zatrzymany) throw new Przerwane();
-    const serwer = createSdkMcpServer({ name: 'zespol', alwaysLoad: true, timeout: DOBA, tools: [...this.narzedzia(rola, w, krok), ...(r.pomoce ? pomoce(this.folder) : []), ...(r.przegladarka ? this.przegladarka.narzedzia(w) : [])] });
+    const serwer = createSdkMcpServer({ name: 'zespol', alwaysLoad: true, timeout: DOBA, tools: [...this.narzedzia(rola, w, krok), ...this.narzedziaSkilli(rola), ...(r.pomoce ? pomoce(this.folder) : []), ...(r.przegladarka ? this.przegladarka.narzedzia(w) : [])] });
     let limit = null, odmowa = null, blok = null, wynik = null;
     // Komunikat Claude Code o limicie albo logowaniu zamieniamy na własny, zrozumiały wpis.
     const powod = () => (['authentication_failed', 'oauth_org_not_allowed'].includes(odmowa) ? new Logowanie() : odmowa === 'rate_limit' || limit !== null ? new Limit(limit ?? 0) : null);
     try {
       for await (const m of query({ prompt, options: {
-        cwd: this.folder, model: r.model, ...(this.zapasowy() && ZAPASOWE[r.model] && { fallbackModel: ZAPASOWE[r.model] }), effort: r.effort, systemPrompt: `${r.prompt}\n\n${mowa(rola, rola === 'planista' ? this.jezykAplikacji() : this.jezyk ?? this.jezykAplikacji())}${this.oZespole(rola)}\n\nProject folder: ${this.folder}`, resume: this.sesje[rola],
+        cwd: this.folder, model: r.model, ...(this.zapasowy() && ZAPASOWE[r.model] && { fallbackModel: ZAPASOWE[r.model] }), effort: r.effort, systemPrompt: `${r.prompt}\n\n${mowa(rola, rola === 'planista' ? this.jezykAplikacji() : this.jezyk ?? this.jezykAplikacji())}${this.oUmiejetnosciach(rola)}${this.oZespole(rola)}\n\nProject folder: ${this.folder}`, resume: this.sesje[rola],
         // Izolacja: żadnych ustawień, wtyczek, skilli ani połączeń z prywatnej konfiguracji użytkownika.
         settingSources: [], strictMcpConfig: true, skills: [],
         tools: r.narzedzia, mcpServers: { zespol: serwer }, permissionMode: 'default', canUseTool: (n, i) => this.zgoda(rola, n, i),
@@ -327,7 +342,7 @@ export class Zespol {
           for (const b of m.message.content) {
             if (b.type === 'text' && b.text.trim() && rola === 'planista' && !w.zadanie && !w.wynik) this.wpis({ t: 'wiad', kto: rola, tekst: b.text.trim() });
             if (b.type === 'text' && b.text.trim() && rola !== 'planista' && krok.bezposrednio) w.tekst = b.text.trim();
-            if (b.type === 'tool_use') { const o = opis(b.name, b.input); if (o) { otwarte.set(b.id, o); robi(o); } }
+            if (b.type === 'tool_use') { const o = opis(b.name, b.input, id => this.umiejetnosci?.opis(id)); if (o) { otwarte.set(b.id, o); robi(o); } }
           }
         } else if (m.type === 'user' && Array.isArray(m.message.content)) {
           for (const b of m.message.content) if (b.type === 'tool_result' && otwarte.has(b.tool_use_id)) { if (!b.is_error) { const co = otwarte.get(b.tool_use_id); if (String(kr.lista.at(-1)) !== String(co)) kr.lista.push(co); } otwarte.delete(b.tool_use_id); robi(['mysli']); }
@@ -434,7 +449,7 @@ export class Zespol {
 }
 
 /** Zamienia użycie narzędzia na kod kroku. Zdania dla człowieka są w jezyki.mjs (pole `krok`). */
-function opis(nazwa, i) {
+function opis(nazwa, i, skill) {
   const plik = String(i.file_path ?? '').split(/[\\/]+/).pop();
   switch (nazwa) {
     case 'Write': return ['zapisuje', plik];
@@ -445,6 +460,7 @@ function opis(nazwa, i) {
     case 'mcp__zespol__kliknij': return [i.trzymaj ? 'trzyma' : 'klika', String(i.element)];
     case 'mcp__zespol__wpisz': return ['wypelnia', String(i.element)];
     case 'mcp__zespol__klawisz': return ['klawisze'];
+    case 'mcp__zespol__umiejetnosc': { const s = skill(i.nazwa); return s ? ['umiejetnosc', s.nazwa] : null; }
     case 'mcp__zespol__ikony': return ['ikony'];
     case 'mcp__zespol__czcionka': return ['czcionka', CZCIONKI[i.nazwa]?.nazwa ?? ''];
     case 'mcp__zespol__czytelnosc': return ['czytelnosc'];

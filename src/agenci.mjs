@@ -2,6 +2,7 @@
 // W ustawieniach zapisujemy tylko to, co różni się od zaleceń, więc nowa wersja aplikacji może zalecenia ulepszyć.
 import { ROLE, MODELE, WLASNY } from './zestawy.mjs';
 import { KOLORY, GLOWY, WYGLAD_ROLI, WYSILKI } from './wyglad.mjs';
+import { GOTOWE } from './umiejetnosci.mjs';
 
 /** Ile limitu może zużywać zespół: rola → [model, wysiłek]. „zalecany" bierze wartości z zestawy.mjs. */
 export const TRYBY = {
@@ -18,32 +19,34 @@ function oczysc(z, wlasny) {
   if ('nazwa' in z) w.nazwa = linia(z.nazwa, 24) || null;
   if ('wskazowki' in z) w.wskazowki = akapit(z.wskazowki, 2000) || null;
   z_listy('kolor', Object.keys(KOLORY)); z_listy('glowa', GLOWY); z_listy('model', Object.keys(MODELE)); z_listy('wysilek', WYSILKI);
+  if ('umiejetnosci' in z) w.umiejetnosci = Array.isArray(z.umiejetnosci) ? [...new Set(z.umiejetnosci.filter(x => typeof x === 'string' && /^[a-z0-9-]{1,40}$/.test(x)))].slice(0, 60) : null;
   if (wlasny) { if ('opis' in z) w.opis = akapit(z.opis, 1000) || null; if ('zawsze' in z) w.zawsze = z.zawsze === true; }
   return w;
 }
+const takieSame = (a, b) => (Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every(x => b.includes(x)) : a === b);
 
 export class Agenci {
   /** `u` to obiekt ustawień: czytamy i zmieniamy `u.agenci` i `u.tryb`. `zapisz` woła się po każdej zmianie. */
-  constructor(u, zapisz = () => {}) {
-    this.u = u; this.zapisz = zapisz;
+  constructor(u, zapisz = () => {}, { skille = () => Object.keys(GOTOWE) } = {}) {
+    this.u = u; this.zapisz = zapisz; this.skille = skille;     // `skille`: które skille są teraz w aplikacji
     const stare = u.agenci && typeof u.agenci === 'object' ? u.agenci : {}; u.agenci = {};
     // Plik ustawień mógł ktoś zmienić ręcznie, więc przechodzi przez to samo sito co okno.
     for (const [k, a] of Object.entries(stare)) if (a && typeof a === 'object' && (ROLE[k] || (/^w-[a-z0-9]{1,16}$/.test(k) && a.nazwa && a.opis))) u.agenci[k] = { ...this.bezPustych(k, oczysc(a, !ROLE[k])), ...(a.usuniety && !ROLE[k] && { usuniety: true }) };
     if (!(u.tryb in TRYBY)) u.tryb = 'zalecany';
   }
-  zalecane(k) { const [model, wysilek] = TRYBY[this.u.tryb]?.[ROLE[k] ? k : 'wlasny'] ?? [ROLE[k]?.model ?? WLASNY.model, ROLE[k]?.effort ?? WLASNY.effort]; return { model, wysilek, ...(WYGLAD_ROLI[k] ?? { kolor: 'fiolet', glowa: 'kapsula' }) }; }
-  bezPustych(k, a) { const z = this.zalecane(k); return Object.fromEntries(Object.entries(a).filter(([p, v]) => v !== null && v !== undefined && (!ROLE[k] || v !== z[p]))); }
+  zalecane(k) { const [model, wysilek] = TRYBY[this.u.tryb]?.[ROLE[k] ? k : 'wlasny'] ?? [ROLE[k]?.model ?? WLASNY.model, ROLE[k]?.effort ?? WLASNY.effort]; return { model, wysilek, umiejetnosci: (ROLE[k] ?? WLASNY).umiejetnosci, ...(WYGLAD_ROLI[k] ?? { kolor: 'fiolet', glowa: 'kapsula' }) }; }
+  bezPustych(k, a) { const z = this.zalecane(k); return Object.fromEntries(Object.entries(a).filter(([p, v]) => v !== null && v !== undefined && (!ROLE[k] || !takieSame(v, z[p])))); }
 
   /** Pełne role dla silnika, w kolejności pracy. Tester jest zawsze ostatni. Usunięci zostają, bo starsze projekty wciąż ich mają. */
   role() {
-    const rola = k => { const a = this.u.agenci[k] ?? {}, z = this.zalecane(k), baza = ROLE[k] ?? { ...WLASNY, prompt: WLASNY.prompt(a.nazwa, a.opis) }; return { ...baza, nazwa: a.nazwa ?? baza.nazwa, wlasnaNazwa: a.nazwa, model: a.model ?? z.model, effort: a.wysilek ?? z.wysilek, wskazowki: a.wskazowki, wlasny: !ROLE[k], opis: a.opis, zawsze: a.zawsze === true, usuniety: a.usuniety === true }; };
+    const sa = this.skille(), rola = k => { const a = this.u.agenci[k] ?? {}, z = this.zalecane(k), baza = ROLE[k] ?? { ...WLASNY, prompt: WLASNY.prompt(a.nazwa, a.opis) }; return { ...baza, nazwa: a.nazwa ?? baza.nazwa, wlasnaNazwa: a.nazwa, model: a.model ?? z.model, effort: a.wysilek ?? z.wysilek, wskazowki: a.wskazowki, umiejetnosci: sa.filter(x => (a.umiejetnosci ?? z.umiejetnosci).includes(x)), wlasny: !ROLE[k], opis: a.opis, zawsze: a.zawsze === true, usuniety: a.usuniety === true }; };
     const { tester: _, ...przed } = ROLE;
     return Object.fromEntries([...Object.keys(przed), ...Object.keys(this.u.agenci).filter(k => !ROLE[k]), 'tester'].map(k => [k, rola(k)]));
   }
   /** To samo dla okna, bez poleceń. */
   dlaOkna() {
     return Object.fromEntries(Object.entries(this.role()).map(([k, r]) => { const a = this.u.agenci[k] ?? {}, z = this.zalecane(k);
-      return [k, { nazwa: a.nazwa ?? null, opis: a.opis ?? null, kolor: a.kolor ?? z.kolor, glowa: a.glowa ?? z.glowa, model: r.model, wysilek: r.effort, wskazowki: a.wskazowki ?? '', wlasny: r.wlasny, zawsze: r.zawsze, usuniety: r.usuniety, zmieniony: !r.wlasny && Object.keys(a).length > 0 }]; }));
+      return [k, { nazwa: a.nazwa ?? null, opis: a.opis ?? null, kolor: a.kolor ?? z.kolor, glowa: a.glowa ?? z.glowa, model: r.model, wysilek: r.effort, wskazowki: a.wskazowki ?? '', umiejetnosci: r.umiejetnosci, wlasny: r.wlasny, zawsze: r.zawsze, usuniety: r.usuniety, zmieniony: !r.wlasny && Object.keys(a).length > 0 }]; }));
   }
   zmien(k, zmiana) {
     const jest = this.u.agenci[k]; if (!ROLE[k] && (!jest || jest.usuniety)) return false;

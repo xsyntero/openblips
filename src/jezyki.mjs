@@ -16,12 +16,20 @@ const pl = {
   },
   podglad: { strona: 'Zobacz stronę', gra: 'Zagraj', inne: 'Zobacz wynik' },
   uwagaInne: 'Nie mam jeszcze gotowego zestawu do takiego projektu. Spróbuję zespołem ogólnym, który umie zrobić coś działającego w przeglądarce. Wynik może być słabszy.',
+  /* Skille: [nazwa, po co jest] */
+  skille: {
+    'project-brief': ['Dobre zadanie', 'Jak z luźnej prośby zrobić zadanie, które da się skończyć za jednym razem.'], 'landing-page': ['Strona, która przekonuje', 'Kolejność i treść strony o jednej rzeczy: miejscu, usłudze, wydarzeniu.'], 'responsive-layout': ['Telefon i komputer', 'Jeden układ, który pasuje do każdej szerokości.'],
+    forms: ['Formularze', 'Pola, kalkulatory i błędy, które mówią, co poprawić.'], accessibility: ['Dostępność', 'Klawiatura, czytnik ekranu, duży tekst i słabszy wzrok.'], 'color-and-type': ['Kolory i litery', 'Barwy i czcionki wzięte z tematu projektu, a nie z szablonu.'],
+    motion: ['Animacje', 'Co ma się ruszać, jak długo i po co.'], 'svg-illustration': ['Rysunki', 'Ilustracje, postacie i wzory rysowane w kodzie.'], 'game-feel': ['Czucie gry', 'Sterowanie, ruch i trafienia, które odpowiadają od razu.'], 'game-balance': ['Trudność gry', 'Łatwy początek, rosnące wyzwanie i uczciwe punkty.'],
+    'exploratory-testing': ['Szukanie usterek', 'Sprawdzanie tego, o czym nikt nie pomyślał.'],
+  },
+  dodajSkill: 'Wybierz folder ze skillem',
   /* Kroki: [co robi teraz, co zrobił] */
   krok: {
     pisze: (p, n) => [`pisze ${p}${n > 20 ? ` (${n} linii)` : ''}`, `napisano ${p}`], zapisuje: p => [`zapisuje ${p}`, `zapisano ${p}`], poprawia: p => [`poprawia ${p}`, `poprawiono ${p}`], czyta: p => [`czyta ${p}`, `przeczytano ${p}`],
     przeglada: () => ['przegląda pliki projektu', 'przejrzano pliki projektu'], otwieraTel: () => ['otwiera projekt na telefonie', 'otwarto projekt na telefonie'], otwieraKomp: () => ['otwiera projekt na komputerze', 'otwarto projekt na komputerze'],
     klika: e => [`klika „${e}”`, `kliknięto „${e}”`], trzyma: e => [`przytrzymuje „${e}”`, `przytrzymano „${e}”`], wypelnia: e => [`wypełnia pole „${e}”`, `wypełniono pole „${e}”`], klawisze: () => ['steruje klawiaturą', 'sprawdzono sterowanie klawiaturą'],
-    ikony: () => ['dobiera ikony', 'dobrano ikony'], czcionka: n => [`dodaje czcionkę ${n}`, `dodano czcionkę ${n}`], czytelnosc: () => ['bada czytelność', 'zbadano czytelność'], ekran: () => ['ogląda ekran', 'obejrzano ekran'],
+    ikony: () => ['dobiera ikony', 'dobrano ikony'], czcionka: n => [`dodaje czcionkę ${n}`, `dodano czcionkę ${n}`], czytelnosc: () => ['bada czytelność', 'zbadano czytelność'], ekran: () => ['ogląda ekran', 'obejrzano ekran'], umiejetnosc: n => { const s = pl.skille[n]?.[0] ?? n; return [`korzysta ze skilla „${s}”`, `użyto skilla „${s}”`]; },
   },
   teraz: {
     czeka: () => 'Czeka na Twoją wiadomość', czekaOdp: () => 'Czeka na Twoje odpowiedzi', czekaStart: () => 'Czeka na Twój start', czekaZgoda: () => 'Czeka na Twoją zgodę', czekaZadanie: () => 'Czeka na zadanie', zatrzymany: () => 'Praca wstrzymana', pracuje: () => 'Pracuje',
@@ -104,11 +112,19 @@ const en = {
   },
   podglad: { strona: 'See the website', gra: 'Play', inne: 'See the result' },
   uwagaInne: "I don't have a ready-made team for this kind of project yet. I'll try a general team that can make something that works in a browser. The result may be weaker.",
+  /* Skille: [nazwa, po co jest] */
+  skille: {
+    'project-brief': ['A clear task', 'Turns a loose wish into a task that can be finished in one go.'], 'landing-page': ['A page that convinces', 'The order and words of a page about one thing: a place, a service, an event.'], 'responsive-layout': ['Phone and computer', 'One layout that fits every width.'],
+    forms: ['Forms', 'Fields, calculators and errors that say what to fix.'], accessibility: ['Accessibility', 'Keyboard, screen readers, large text and weaker eyesight.'], 'color-and-type': ['Colors and letters', 'Colors and fonts taken from the subject, not from a template.'],
+    motion: ['Animation', 'What should move, for how long and why.'], 'svg-illustration': ['Drawings', 'Pictures, characters and patterns drawn in code.'], 'game-feel': ['Game feel', 'Controls, movement and hits that answer at once.'], 'game-balance': ['Game difficulty', 'An easy start, a growing challenge and a fair score.'],
+    'exploratory-testing': ['Looking for faults', 'Checks the things nobody thought of.'],
+  },
+  dodajSkill: 'Choose the folder with the skill',
   krok: {
     pisze: (p, n) => [`writing ${p}${n > 20 ? ` (${n} lines)` : ''}`, `wrote ${p}`], zapisuje: p => [`saving ${p}`, `saved ${p}`], poprawia: p => [`editing ${p}`, `edited ${p}`], czyta: p => [`reading ${p}`, `read ${p}`],
     przeglada: () => ['looking through the project files', 'looked through the project files'], otwieraTel: () => ['opening the project on a phone', 'opened the project on a phone'], otwieraKomp: () => ['opening the project on a computer', 'opened the project on a computer'],
     klika: e => [`clicking “${e}”`, `clicked “${e}”`], trzyma: e => [`holding “${e}”`, `held “${e}”`], wypelnia: e => [`filling in “${e}”`, `filled in “${e}”`], klawisze: () => ['using the keyboard', 'used the keyboard'],
-    ikony: () => ['picking icons', 'picked icons'], czcionka: n => [`adding the ${n} font`, `added the ${n} font`], czytelnosc: () => ['checking readability', 'checked readability'], ekran: () => ['looking at the screen', 'looked at the screen'],
+    ikony: () => ['picking icons', 'picked icons'], czcionka: n => [`adding the ${n} font`, `added the ${n} font`], czytelnosc: () => ['checking readability', 'checked readability'], ekran: () => ['looking at the screen', 'looked at the screen'], umiejetnosc: n => { const s = en.skille[n]?.[0] ?? n; return [`using the “${s}” skill`, `used the “${s}” skill`]; },
   },
   teraz: {
     czeka: () => 'Waiting for your message', czekaOdp: () => 'Waiting for your answers', czekaStart: () => 'Waiting for you to start', czekaZgoda: () => 'Waiting for your permission', czekaZadanie: () => 'Waiting for a task', zatrzymany: () => 'Paused', pracuje: () => 'Working',

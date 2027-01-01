@@ -15,6 +15,7 @@ import { zapiszZdjecia } from './zdjecia.mjs';
 import { zapiszZip } from './zip.mjs';
 import { MODELE, ZESTAWY } from './zestawy.mjs';
 import { Agenci, TRYBY } from './agenci.mjs';
+import { Umiejetnosci } from './umiejetnosci.mjs';
 import { MOTYWY, ROZMIARY } from './wyglad.mjs';
 import { JEZYKI } from './jezyki.mjs';
 import { pilnujAktualizacji } from './aktualizacje.mjs';
@@ -64,7 +65,7 @@ const oJezyku = () => ({ wybor: JEZYKI[ustawienia.jezyk] ? ustawienia.jezyk : 'a
 function zapiszUstawienia() {
   try { fs.writeFileSync(`${PLIK_USTAWIEN}.nowy`, JSON.stringify(ustawienia)); fs.renameSync(`${PLIK_USTAWIEN}.nowy`, PLIK_USTAWIEN); } catch (e) { dziennik('nie zapisano ustawień', e.message); }
 }
-const agenci = new Agenci(ustawienia, zapiszUstawienia);
+const umiejetnosci = new Umiejetnosci(path.join(KORZEN, 'umiejetnosci'), dziennik), agenci = new Agenci(ustawienia, zapiszUstawienia, { skille: () => umiejetnosci.znane() });
 const przesiadka = new Przesiadka({ korzen: KORZEN, most: osobno ? path.join(KORZEN, 'most') : path.join(app.getPath('temp'), `${app.getName()}-update`), log: dziennik });
 /** Skąd wracamy po aktualizacji. `--updated` dopisuje instalator, także gdy poprzednia wersja nie umiała jeszcze niczego zapamiętać. */
 const powrot = przesiadka.odbierz(app.getVersion()) ?? (process.argv.includes('--updated') ? { z: null, swieze: true, udana: true } : null), poAktualizacji = !!powrot?.swieze;
@@ -139,7 +140,7 @@ function dodajProjekt(id, tytul, dane) {
     if (d.faza !== 'praca') przegladarka.zamknij();
     const { pyta, faza } = wiersz(id), warto = (pyta && !byl?.pyta) || (byl?.faza === 'praca' && !['praca', 'stop'].includes(faza)); byl = { pyta, faza }; if (warto) powiadom(id);
   };
-  const zespol = new Zespol({ folder, claude: () => claude, przegladarka, wyslij, tytul, jezykAplikacji: () => T().dlaAgentow, role: () => agenci.role(), zapasowy: () => ustawienia.zapasowy, naLimit: zapamietajLimit, zapiszWersje: async nr => { await wersje.zapisz(id, nr, folder); return wersje.lista(id); }, log: (...t) => dziennik(`[${id}]`, ...t) });
+  const zespol = new Zespol({ folder, claude: () => claude, przegladarka, wyslij, tytul, jezykAplikacji: () => T().dlaAgentow, role: () => agenci.role(), umiejetnosci, zapasowy: () => ustawienia.zapasowy, naLimit: zapamietajLimit, zapiszWersje: async nr => { await wersje.zapisz(id, nr, folder); return wersje.lista(id); }, log: (...t) => dziennik(`[${id}]`, ...t) });
   if (dane) zespol.odtworz(dane);
   zespol.stan.wersje = wersje.lista(id);
   projekty.set(id, { zespol, przegladarka, adres });
@@ -264,7 +265,7 @@ app.whenReady().then(() => {
   const dlaOkna = () => Object.fromEntries(['wyglad', 'rozmiar', 'animacje', 'wysylanie', 'powiadomienia', 'dzwiek', 'zapasowy', 'powitane', 'tryb', 'limit'].map(k => [k, ustawienia[k]]));
   const z = id => (wTrakcieUsuwania.has(String(id)) ? null : projekty.get(String(id))), tresc = t => String(t).trim().slice(0, 4000);
   const obsluga = {
-    start: async () => ({ claude: await sprawdzClaude(), modele: MODELE, zestawy: Object.fromEntries(Object.entries(ZESTAWY).map(([k, x]) => [k, x.etapy.map(e => e.rola)])), agenci: agenci.dlaOkna(), jezyk: oJezyku(), ustawienia: dlaOkna(), wersja: app.getVersion(), projekty: [...projekty.keys()].map(wiersz), nowaWersja, folder: PROJEKTY, powrot: oddajPowrot() && { z: powrot.z, swieze: powrot.swieze, udana: powrot.udana, aktywny: powrot.aktywny ?? null, szkice: powrot.szkice ?? [] } }),
+    start: async () => ({ claude: await sprawdzClaude(), modele: MODELE, zestawy: Object.fromEntries(Object.entries(ZESTAWY).map(([k, x]) => [k, x.etapy.map(e => e.rola)])), agenci: agenci.dlaOkna(), skille: umiejetnosci.lista(), jezyk: oJezyku(), ustawienia: dlaOkna(), wersja: app.getVersion(), projekty: [...projekty.keys()].map(wiersz), nowaWersja, folder: PROJEKTY, powrot: oddajPowrot() && { z: powrot.z, swieze: powrot.swieze, udana: powrot.udana, aktywny: powrot.aktywny ?? null, szkice: powrot.szkice ?? [] } }),
     narysowane: pokaz,
     claude: sprawdzClaude, zainstalujClaude,
     ustaw: (k, v) => ustaw(String(k), v),
@@ -275,6 +276,14 @@ app.whenReady().then(() => {
     usunAgenta: k => { agenci.usun(String(k)); return agenci.dlaOkna(); },
     cofnijAgenta: k => { agenci.cofnij(String(k)); return agenci.dlaOkna(); },
     przywrocAgenta: k => { agenci.przywroc(String(k)); return agenci.dlaOkna(); },
+    /** Własny skill: użytkownik pokazuje folder, aplikacja go kopiuje i włącza agentowi, z którego ekranu przyszedł. */
+    dodajSkill: async k => {
+      const { canceled, filePaths } = await dialog.showOpenDialog(okno, { title: T().dodajSkill, properties: ['openDirectory'] }); if (canceled || !filePaths[0]) return null;
+      const w = umiejetnosci.dodaj(filePaths[0]), r = agenci.role()[String(k)]; if (w.id && r) agenci.zmien(String(k), { umiejetnosci: [...r.umiejetnosci, w.id] });
+      return { ...w, skille: umiejetnosci.lista(), agenci: agenci.dlaOkna() };
+    },
+    usunSkill: id => { umiejetnosci.usun(String(id)); return { skille: umiejetnosci.lista(), agenci: agenci.dlaOkna() }; },
+    trescSkilla: id => umiejetnosci.tekst(String(id)),
     sklad: (id, lista) => z(id)?.zespol.zmienSklad(Array.isArray(lista) ? lista.map(String) : []) ?? false,
     sprawdzAktualizacje: async () => (nowaWersja ? 'gotowa' : zainstaluj ? zainstaluj.sprawdz() : 'wylaczone'),
     folderProjektow: () => shell.openPath(PROJEKTY),

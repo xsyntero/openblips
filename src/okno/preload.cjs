@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 const f = n => (...a) => ipcRenderer.invoke(n, ...a);
 contextBridge.exposeInMainWorld('zespol', {
-  ...Object.fromEntries(['start', 'claude', 'zainstalujClaude', 'zaloguj', 'ustaw', 'jezyk', 'tryb', 'zmienAgenta', 'dodajAgenta', 'usunAgenta', 'cofnijAgenta', 'przywrocAgenta', 'sprawdzAktualizacje', 'folderProjektow', 'strona', 'aktualizuj', 'narysowane', 'most', 'otworzAplikacje', 'utworz', 'otworz', 'napisz', 'odpowiedz', 'stop', 'wznow', 'nazwij', 'sklad', 'usun', 'cofnij', 'archiwum', 'podglad', 'wPrzegladarce', 'folder', 'wskaz', 'nieWskazuj', 'wersja', 'zip', 'plikiProjektu', 'pokazPlik'].map(n => [n, f(n)])),
+  ...Object.fromEntries(['start', 'claude', 'zainstalujClaude', 'zaloguj', 'ustaw', 'jezyk', 'tryb', 'zmienAgenta', 'dodajAgenta', 'usunAgenta', 'cofnijAgenta', 'przywrocAgenta', 'dodajSkill', 'usunSkill', 'trescSkilla', 'sprawdzAktualizacje', 'folderProjektow', 'strona', 'aktualizuj', 'narysowane', 'most', 'otworzAplikacje', 'utworz', 'otworz', 'napisz', 'odpowiedz', 'stop', 'wznow', 'nazwij', 'sklad', 'usun', 'cofnij', 'archiwum', 'podglad', 'wPrzegladarce', 'folder', 'wskaz', 'nieWskazuj', 'wersja', 'zip', 'plikiProjektu', 'pokazPlik'].map(n => [n, f(n)])),
   sluchaj: cb => ipcRenderer.on('zdarzenie', (_e, typ, dane, id) => cb(typ, dane, id)),
 });

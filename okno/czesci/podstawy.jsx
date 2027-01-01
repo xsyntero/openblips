@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { DropdownMenu, Tooltip, Dialog, Switch } from 'radix-ui';
 import { clsx } from 'clsx';
-import { Brush, Gamepad2, Hammer, Map, ScanSearch, X, FilePen, BookOpen, Monitor, Smartphone, MousePointerClick, TextCursorInput, Image, Keyboard, Shapes, Type, ScanEye, Search, Check, Puzzle } from 'lucide-react';
+import { Brush, Gamepad2, Hammer, Map, ScanSearch, X, FilePen, BookOpen, Monitor, Smartphone, MousePointerClick, TextCursorInput, Image, Keyboard, Shapes, Type, ScanEye, Search, Check, Puzzle, GraduationCap } from 'lucide-react';
 import { uzyj } from '../dane.js';
 import { dlugo, T } from '../teksty.js';
 import { Blip } from './blip.jsx';
@@ -18,7 +18,7 @@ const ZNAKI = {
 export const znakAgenta = k => ZNAKI[k]?.Znak ?? Puzzle;
 /** Czynność → [znak przy kroku, mina podczas pracy]. */
 const CZYNNOSCI = { pisze: [FilePen, 'pisze'], zapisuje: [FilePen, 'pisze'], poprawia: [FilePen, 'pisze'], czyta: [BookOpen, 'oglada'], przeglada: [Search, 'oglada'], otwieraTel: [Smartphone, 'oglada'], otwieraKomp: [Monitor, 'oglada'], klika: [MousePointerClick, 'oglada'], trzyma: [MousePointerClick, 'oglada'], wypelnia: [TextCursorInput, 'pisze'],
-  klawisze: [Keyboard, 'pisze'], ikony: [Shapes, 'oglada'], czcionka: [Type, 'oglada'], czytelnosc: [ScanEye, 'oglada'], ekran: [Image, 'oglada'], czytaWiad: [BookOpen, 'oglada'], czytaUwagi: [BookOpen, 'oglada'], czytaZadanie: [BookOpen, 'oglada'], mysli: [Check, 'mysli'], obmysla: [Check, 'mysli'] };
+  klawisze: [Keyboard, 'pisze'], ikony: [Shapes, 'oglada'], umiejetnosc: [GraduationCap, 'oglada'], czcionka: [Type, 'oglada'], czytelnosc: [ScanEye, 'oglada'], ekran: [Image, 'oglada'], czytaWiad: [BookOpen, 'oglada'], czytaUwagi: [BookOpen, 'oglada'], czytaZadanie: [BookOpen, 'oglada'], mysli: [Check, 'mysli'], obmysla: [Check, 'mysli'] };
 const MINA = (stan, teraz) => ({ pyta: 'pyta', zatrzymany: 'spi', 'skończył': 'gotowe', pracuje: CZYNNOSCI[teraz?.[0]]?.[1] ?? 'pracuje' }[stan] ?? 'czeka');
 /** Twarz agenta. Rusza się tylko wtedy, gdy agent pracuje albo na Ciebie czeka. */
 export function Twarz({ k, stan, teraz, size = 36, znak = false, swietuje = false, className }) {
