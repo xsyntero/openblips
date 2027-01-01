@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { DropdownMenu, Tooltip, Dialog, Switch } from 'radix-ui';
 import { clsx } from 'clsx';
-import { Brush, Gamepad2, Hammer, Map, ScanSearch, X, FilePen, BookOpen, Monitor, Smartphone, MousePointerClick, TextCursorInput, Image, Keyboard, Shapes, Type, ScanEye, Search, Check, Puzzle, GraduationCap, Globe, Library, ChartColumn, AudioLines, SpellCheck, Languages, SquareTerminal, Wrench } from 'lucide-react';
+import { Brush, Gamepad2, Hammer, Map, ScanSearch, X, FilePen, BookOpen, Monitor, Smartphone, MousePointerClick, TextCursorInput, Image, Keyboard, Shapes, Type, ScanEye, Search, Check, Puzzle, GraduationCap, Globe, Sparkles, Library, ChartColumn, AudioLines, SpellCheck, Languages, SquareTerminal, Wrench } from 'lucide-react';
 import { useStore } from '../store.js';
 import { duration, T } from '../text.js';
 import { Blip } from './blip.jsx';
@@ -20,7 +20,7 @@ const ICONS = {
 export const agentIcon = k => ICONS[k]?.Icon ?? Puzzle;
 /** Activity → [icon next to the step, mood while working]. */
 const ACTIVITIES = { writes: [FilePen, 'writes'], saves: [FilePen, 'writes'], fixes: [FilePen, 'writes'], reads: [BookOpen, 'looks'], looksThrough: [Search, 'looks'], opensPhone: [Smartphone, 'looks'], opensDesktop: [Monitor, 'looks'], clicks: [MousePointerClick, 'looks'], holds: [MousePointerClick, 'looks'], fillsIn: [TextCursorInput, 'writes'],
-  keyboard: [Keyboard, 'writes'], icons: [Shapes, 'looks'], skill: [GraduationCap, 'looks'], runs: [SquareTerminal, 'working'], searches: [Globe, 'looks'], page: [Globe, 'looks'], font: [Type, 'looks'], readability: [ScanEye, 'looks'], screen: [Image, 'looks'], readsMessage: [BookOpen, 'looks'], readsNotes: [BookOpen, 'looks'], readsTask: [BookOpen, 'looks'], thinking: [Check, 'thinking'], plans: [Check, 'thinking'] };
+  keyboard: [Keyboard, 'writes'], icons: [Shapes, 'looks'], skill: [GraduationCap, 'looks'], runs: [SquareTerminal, 'working'], searches: [Globe, 'looks'], page: [Globe, 'looks'], font: [Type, 'looks'], effect: [Sparkles, 'looks'], readability: [ScanEye, 'looks'], screen: [Image, 'looks'], readsMessage: [BookOpen, 'looks'], readsNotes: [BookOpen, 'looks'], readsTask: [BookOpen, 'looks'], thinking: [Check, 'thinking'], plans: [Check, 'thinking'] };
 const MOOD = (state, now) => ({ asks: 'asks', stopped: 'sleeps', 'finished': 'done', working: ACTIVITIES[now?.[0]]?.[1] ?? 'working' }[state] ?? 'waiting');
 /** An agent's face. It moves only when the agent is working or waiting for you. */
 export function Face({ k, state, now, size = 36, icon = false, celebrating = false, className }) {

@@ -99,7 +99,7 @@ export class Team {
   /** A correction to the rules when the project is not a page. The Toolmaker and agents made for the project already have it in theirs. */
   projectRules(role) {
     if (this.web() || role === 'planner' || role === 'toolmaker' || this.roles()[role].onlyHere) return '';
-    if (role !== 'tester') return `\n\nThis project isn't a web page but a folder of files. Rules about index.html, browsers, icons and fonts don't apply here. Read the files and do your job in them, keeping their types and names.`;
+    if (role !== 'tester') return `\n\nThis project isn't a web page but a folder of files. Rules about index.html, browsers, icons, fonts and effects don't apply here. Read the files and do your job in them, keeping their types and names.`;
     return `\n\nThis project isn't a web page, so there is nothing to open in the browser, and the rules about the browser, widths and "readability" don't apply. Check the result the way its user would: read every file made for them and compare it with the task.${this.roleTools('tester').includes('PowerShell') ? ' If it is a program, run it on its example data without questions or windows, run it a second time, and look at the files it made. Also read its code for anything that could delete or overwrite the user\'s files. Work only in the project folder and change nothing yourself.' : ' Check numbers, dates and names against each other, and look for anything missing, contradictory or made up.'} Say honestly what you could not check.`;
   }
   /** People the Planner made for this project. A new proposal replaces the previous ones. */
@@ -586,6 +586,7 @@ function describe(name, i, skill) {
     case 'mcp__team__skill': { const s = skill(i.name); return s ? ['skill', s.name] : null; }
     case 'mcp__team__icons': return ['icons'];
     case 'mcp__team__font': return ['font', FONT_LIST[i.name]?.name ?? ''];
+    case 'mcp__team__effect': return ['effect'];
     case 'mcp__team__readability': return ['readability'];
     case 'mcp__team__screenshot': return ['screen'];
     default: return null;

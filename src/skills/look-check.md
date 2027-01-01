@@ -16,6 +16,7 @@ Look at the first screen on a computer and on a phone, then at the whole page. C
    - tiny spaced capitals above headings, or one word of a heading in another color
    - "01, 02, 03" over things that aren't steps, dots beside labels that mean nothing
    - a colored stripe along one side of a card
+   - a moving background, or scrolling through a pinned picture, that tells nothing about the subject
    - neighboring sections all built the same way
    - sentences that would fit any company
 

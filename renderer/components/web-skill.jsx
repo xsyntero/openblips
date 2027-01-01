@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { ChevronRight, ExternalLink, FolderGit2 } from 'lucide-react';
 import { findWebSkills, addWebSkill, seeWebSkill } from '../store.js';
 import { T } from '../text.js';
-import { FIELD, Modal } from './primitives.jsx';
+import { AgentName, Face, FIELD, Modal } from './primitives.jsx';
 
 const Buttons = ({ children }) => <div className="mt-5 flex flex-none flex-wrap justify-end gap-2.5">{children}</div>;
 
@@ -12,7 +12,7 @@ function Preview({ repo, x, again, close, k }) {
   const add = async () => { setRunning(true); setError(null); const e = await addWebSkill(k, x.path); if (e) { setError(e); setRunning(false); } else close(); };
   return <><div className="selectable mt-4 min-h-0 flex-1 overflow-y-auto pr-1" tabIndex={0} role="group" aria-label={x.name}>
     <h3 className="text-[17px] font-semibold wrap-anywhere">{x.name}</h3><p className="mt-0.5 text-pretty wrap-anywhere">{x.description || T.noDescription}</p>
-    <p className="mt-3 text-[13.5px] text-quiet wrap-anywhere">{t.author(repo.split('/')[0])}<br />{x.license === null ? t.noLicense : t.license(x.license || t.otherLicense)}<br />{t.files(x.files)}</p>
+    <p className="mt-2 flex flex-wrap gap-x-4 text-[13.5px] text-quiet wrap-anywhere"><span>{t.author(repo.split('/')[0])}</span><span>{x.license === null ? t.noLicense : t.license(x.license || t.otherLicense)}</span><span>{t.files(x.files)}</span></p>
     <ul className="mt-4 list-disc space-y-1 rounded-[18px] bg-raised py-4 pr-5 pl-9 shadow-[inset_0_0_0_1px_var(--line)]">{t.warnings.map(w => <li key={w} className="text-pretty">{w}</li>)}</ul>
     <p className="mt-4 text-pretty">{x.programs > 0 && `${t.programs(x.programs)} `}{t.commands}</p>
     <details className="group mt-4"><summary className="flex w-fit cursor-pointer items-center gap-1.5 font-medium"><ChevronRight size={16} className="transition-transform group-open:rotate-90" />{t.read}</summary><pre className="mt-2 rounded-2xl bg-raised p-4 font-sans text-[13.5px] whitespace-pre-wrap wrap-anywhere shadow-[inset_0_0_0_1px_var(--line)]">{x.content}</pre></details></div>
@@ -28,6 +28,7 @@ export function WebSkill({ k }) {
   const back = () => { setError(null); if (chosen && found.skills.length > 1) setChosen(null); else { setFound(null); setChosen(null); } };
   return <><button type="button" id="addWebSkill" className="btn small" onClick={() => change(true)}><FolderGit2 size={15} />{T.addWebSkill}</button>
     <Modal id="webSkill" open={open} onOpenChange={change} title={t.title} description={chosen ? found.repo : found ? t.choose : t.hint}>
+      <p id="webSkillFor" className="mt-3 flex flex-none items-center gap-2.5"><Face k={k} state={running ? 'working' : 'waiting'} now={['looksThrough']} size={36} /><span className="min-w-0 wrap-anywhere">{t.goesTo} <AgentName k={k} /></span></p>
       {chosen ? <Preview key={chosen.path} k={k} repo={found.repo} x={chosen} again={back} close={() => change(false)} />
         : found ? <><ul className="mt-4 min-h-0 flex-1 overflow-y-auto">{found.skills.map(x => <li key={x.path} className="border-b border-line last:border-0"><button type="button" className="w-full rounded-xl px-2 py-3 text-left hover:bg-tint" onClick={() => setChosen(x)}><b className="block font-medium wrap-anywhere">{x.name}</b><span className="line-clamp-2 text-[13.5px] text-quiet">{x.description || T.noDescription}</span></button></li>)}</ul><Buttons><button type="button" className="btn" onClick={back}>{t.back}</button></Buttons></>
           : <form onSubmit={check} className="mt-4"><label htmlFor="webSkillLink" className="text-[13.5px] font-medium">{t.link}</label><input id="webSkillLink" className={`${FIELD} mt-1.5`} autoFocus autoComplete="off" spellCheck={false} maxLength={500} value={link} placeholder="github.com/…" aria-invalid={!!error || undefined} aria-describedby="webSkillError" onChange={e => { setLink(e.target.value); setError(null); }} /><p id="webSkillError" role="alert" className="mt-1.5 text-[13.5px] text-bad">{error}</p>

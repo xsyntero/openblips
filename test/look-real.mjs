@@ -20,5 +20,6 @@ export default async ({ w, js, screenshot, waitFor, sendMessage, sleep }) => {
     const long = Math.min(await b.webContents.executeJavaScript('document.documentElement.scrollHeight'), 7000); await b.webContents.executeJavaScript(`(async () => { for (let y = 0; y < ${long}; y += 500) { scrollTo(0, y); await new Promise(r => setTimeout(r, 120)); } scrollTo(0, 0); })()`); b.setContentSize(width, long); await sleep(1200); await shot(`${name}-whole`); b.destroy();
   }
   const talk = JSON.parse(fs.readFileSync(path.join(root, 'rozmowy', `${id}.json`), 'utf8')); console.log('route:', talk.entries.filter(x => x.t === 'handover').map(x => `${x.from}→${x.to}${x.isFix ? '(fix)' : ''}`).join(' ')); console.log('fixes:', JSON.stringify(talk.entries.filter(x => x.t === 'handover' && x.isFix).map(x => x.points)));
-  console.log('skills read:', JSON.stringify(talk.entries.filter(x => x.t === 'steps').flatMap(x => x.list.filter(s => s[0] === 'skill').map(s => `${x.who}:${s[1]}`)))); console.log(Math.round((Date.now() - t0) / 1000), 's');
+  console.log('skills read:', JSON.stringify(talk.entries.filter(x => x.t === 'steps').flatMap(x => x.list.filter(s => s[0] === 'skill').map(s => `${x.who}:${s[1]}`)))); const inside = d => { const f = path.join(path.dirname(page), d); return fs.existsSync(f) ? fs.readdirSync(f).filter(x => /\.(css|js)$/.test(x)).join(' ') : 'none'; }; console.log('fonts:', inside('fonts'), '| effects:', inside('effects'));
+  console.log(Math.round((Date.now() - t0) / 1000), 's');
 };
