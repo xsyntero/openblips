@@ -1,6 +1,10 @@
 // Blips: the head shape and the eyes say who it is, the sign above the head says what it is doing. Resting, the sign is a plain ball. The motion is in styles.css (.blip).
 // The user picks the shape and the color. Head keys are in src/appearance.ts. The heads are flat outlines on a 120 grid.
-const HEADS = {
+import type { CSSProperties, ReactNode } from 'react';
+import type { Head } from '../../src/appearance.ts';
+
+export type Mood = 'waiting' | 'working' | 'writes' | 'looks' | 'thinking' | 'asks' | 'sleeps' | 'done' | 'party';
+const HEADS: Record<Head, string> = {
   soft: 'M60 32C94.78 32 107 41.62 107 69S94.78 106 60 106S13 96.38 13 69S25.22 32 60 32z',
   box: 'M15 58.6C15 40.42 22.42 33 40.6 33L79.4 33C97.58 33 105 40.42 105 58.6L105 80.4C105 98.58 97.58 106 79.4 106L40.6 106C22.42 106 15 98.58 15 80.4z',
   ball: 'M60 30C83.2 30 100 46.17 100 68.5S83.2 107 60 107S20 90.83 20 68.5S36.8 30 60 30z',
@@ -15,15 +19,15 @@ const HEADS = {
 };
 const INK = '#12211f';
 /** Where the head starts. The sign floats at the same distance above every head. */
-const TOP = { soft: 32, box: 33, ball: 30, balloon: 30, crystal: 32, capsule: 41, house: 28, bucket: 33, cone: 31, ears: 32, cloud: 32 };
+const TOP: Record<Head, number> = { soft: 32, box: 33, ball: 30, balloon: 30, crystal: 32, capsule: 41, house: 28, bucket: 33, cone: 31, ears: 32, cloud: 32 };
 /** How much lower the eyes sit in heads that start lower. */
-const LOWER = { capsule: 4, house: 2, cloud: 4 };
-const Stroke = ({ d }) => <path d={d} fill="none" stroke={INK} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />;
+const LOWER: Partial<Record<Head, number>> = { capsule: 4, house: 2, cloud: 4 };
+const Stroke = ({ d }: { d: string }) => <path d={d} fill="none" stroke={INK} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />;
 /** Both eyes, each in its own group, because in some heads they move separately. */
-const both = eye => [41, 79].map((x, i) => <g key={x} className="blip-eye">{eye(x, i)}</g>);
-const Bar = ({ x, y = 70, w, h, r = w / 2 }) => <rect x={x - w / 2} y={y - h / 2} width={w} height={h} rx={r} fill={INK} />;
-const Shape = ({ d }) => <path d={d} fill={INK} stroke={INK} strokeWidth="4" strokeLinejoin="round" />;
-const PLAIN = {
+const both = (eye: (x: number, i: number) => ReactNode) => [41, 79].map((x, i) => <g key={x} className="blip-eye">{eye(x, i)}</g>);
+const Bar = ({ x, y = 70, w, h, r = w / 2 }: { x: number; y?: number; w: number; h: number; r?: number }) => <rect x={x - w / 2} y={y - h / 2} width={w} height={h} rx={r} fill={INK} />;
+const Shape = ({ d }: { d: string }) => <path d={d} fill={INK} stroke={INK} strokeWidth="4" strokeLinejoin="round" />;
+const PLAIN: Record<Head, ReactNode> = {
   soft: both(x => <Bar x={x} w={13} h={25} />), box: both(x => <Bar x={x} w={20} h={20} r={6} />), capsule: both(x => <Bar x={x} w={24} h={13} r={6.5} />),
   ball: both((_x, i) => <Stroke d={i ? 'M84 60l-11 10 11 10' : 'M36 60l11 10-11 10'} />), balloon: both(x => <Stroke d={`M${x - 9} 67q9 11 18 0`} />),
   crystal: both(x => <><circle cx={x} cy="70" r="13" fill={INK} /><circle cx={x + 4} cy="65" r="4.6" fill="#fff" /></>),
@@ -32,14 +36,14 @@ const PLAIN = {
   cloud: both(x => <circle cx={x} cy="70" r="10" fill="none" stroke={INK} strokeWidth="6.5" />),
 };
 const HAPPY = both(x => <Stroke d={`M${x - 10} 75q10-17 20 0`} />), ASLEEP = both(x => <Stroke d={`M${x - 10} 69q10 9 20 0`} />);
-const EYES = { sleeps: ASLEEP, done: HAPPY, party: HAPPY };
+const EYES: Partial<Record<Mood, ReactNode>> = { sleeps: ASLEEP, done: HAPPY, party: HAPPY };
 
 /* ── Signs on a 256 grid, centered at 128 × 34, in the color of the agent ── */
-const Line = ({ d, w }) => <path d={d} fill="none" stroke="var(--a)" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />;
-const Dot = ({ x, y, r }) => <circle cx={x} cy={y} r={r} fill="var(--a)" />;
-const TEETH = Array.from({ length: 8 }, (_, i) => { const at = r => `${(128 + r * Math.cos(i * Math.PI / 4)).toFixed(1)} ${(30 + r * Math.sin(i * Math.PI / 4)).toFixed(1)}`; return `M${at(22)}L${at(31)}`; }).join('');
+const Line = ({ d, w }: { d: string; w: number }) => <path d={d} fill="none" stroke="var(--a)" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />;
+const Dot = ({ x, y, r }: { x: number; y: number; r: number }) => <circle cx={x} cy={y} r={r} fill="var(--a)" />;
+const TEETH = Array.from({ length: 8 }, (_, i) => { const at = (r: number) => `${(128 + r * Math.cos(i * Math.PI / 4)).toFixed(1)} ${(30 + r * Math.sin(i * Math.PI / 4)).toFixed(1)}`; return `M${at(22)}L${at(31)}`; }).join('');
 const TICK = <Line d="M98 30l21 22 40-44" w={16} />;
-const SIGNS = {
+const SIGNS: Partial<Record<Mood, ReactNode>> = {
   looks: <g className="blip-moves"><Line d="M141 44l17 17" w={14} /><circle cx="122" cy="25" r="21" fill="none" stroke="var(--a)" strokeWidth="12" /></g>,
   thinking: <><g className="blip-moves"><Dot x={112} y={18} r={21} /><Dot x={140} y={8} r={27} /><Dot x={168} y={20} r={19} /><path d="M112 16h56v23h-56z" fill="var(--a)" /></g><g className="blip-moves second"><Dot x={110} y={55} r={9} /></g></>,
   working: <g className="blip-moves"><Line d={TEETH} w={13} /><circle cx="128" cy="30" r="17" fill="none" stroke="var(--a)" strokeWidth="13" /></g>,
@@ -47,15 +51,15 @@ const SIGNS = {
   sleeps: <><g className="blip-moves"><Line d="M104 34h22l-22 24h22" w={10} /></g><g className="blip-moves second"><Line d="M146-6h30l-30 32h30" w={12} /></g></>,
   done: TICK, party: TICK,
 };
-const BUSY = ['working', 'writes', 'looks', 'thinking'];
+const BUSY: Mood[] = ['working', 'writes', 'looks', 'thinking'];
 
 /** mood: waiting, working, writes, looks, thinking, asks, sleeps, done, party. It moves only with `alive`, and the tick above a finished agent also disappears with it. At small sizes the eyes and the sign are bigger so they don't disappear. */
-export function Blip({ head, mood = 'waiting', alive = false, size = 36 }) {
+export function Blip({ head, mood = 'waiting', alive = false, size = 36 }: { head: Head; mood?: Mood; alive?: boolean; size?: number }) {
   const small = size < 50, finished = mood === 'done' || mood === 'party', sign = finished && !alive ? null : SIGNS[mood], scale = small ? .58 : .469;
   return <svg className="blip" data-mood={mood} data-head={head} data-alive={alive || undefined} data-busy={(alive && BUSY.includes(mood)) || undefined} width={size} height={size} viewBox="5 0 110 110" aria-hidden="true">
     <g className="blip-body"><path d={HEADS[head]} fill="var(--a)" /><g transform={`translate(0 ${LOWER[head] ?? 0})${size < 24 ? ' translate(-9 -10.5) scale(1.15)' : ''}`}><g className="blip-eyes">{EYES[mood] ?? PLAIN[head]}</g></g></g>
     <g transform={`translate(60 ${TOP[head] - (small ? 20.5 : 18)}) scale(${scale}) translate(-128 -34)`}><g className="blip-sign">
-      {sign ? <g key={mood} className="blip-pop">{sign}</g> : [-50, 0, 50].map(x => <g key={x} className="blip-dot" style={{ '--x': `${x}px` }}><circle cx="128" cy="34" r="21" fill="var(--a)" /></g>)}
+      {sign ? <g key={mood} className="blip-pop">{sign}</g> : [-50, 0, 50].map(x => <g key={x} className="blip-dot" style={{ '--x': `${x}px` } as CSSProperties}><circle cx="128" cy="34" r="21" fill="var(--a)" /></g>)}
     </g></g>
   </svg>;
 }

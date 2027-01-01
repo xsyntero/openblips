@@ -1,18 +1,20 @@
 // First run: a show of how the team works, then connecting Claude. The second step also comes back later, when Claude stops being available.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Download, FileText, LoaderCircle, RotateCcw, UserRound } from 'lucide-react';
+import { Check, Download, FileText, LoaderCircle, RotateCcw, UserRound, type LucideIcon } from 'lucide-react';
 import { useStore, signInNow, installClaude, checkClaude, finishIntroduction, page, changeLanguage } from '../store.ts';
 import { capitalize, T } from '../text.ts';
 import { LANGUAGES } from '../../src/i18n.ts';
 import { clsx, AgentName, STILL, Face, Choice } from './primitives.tsx';
 import { Wordmark, LogoMark } from './logo.tsx';
+import type { StepCode, NowCode } from '../../src/shared/conversation.ts';
 
-const ORDER = ['planner', 'builder', 'artist', 'tester'], DOING = { planner: 'plans', builder: 'writes', artist: 'fixes', tester: 'screen' }, END = ORDER.length;
-const Layer = ({ visible, children }) => <motion.g initial={false} animate={{ opacity: visible ? 1 : 0 }} transition={{ duration: .5 }}>{children}</motion.g>;
-const Leaf = ({ x, y, rotation, d = 26 }) => <path d={`M0 0C${d * .5} ${-d * .55} ${d * .5} ${-d * 1.2} 0 ${-d * 1.7}C${-d * .5} ${-d * 1.2} ${-d * .5} ${-d * .55} 0 0Z`} transform={`translate(${x} ${y}) rotate(${rotation})`} />;
+type Who = 'planner' | 'builder' | 'artist' | 'tester';
+const ORDER: Who[] = ['planner', 'builder', 'artist', 'tester'], DOING: Record<Who, StepCode | NowCode> = { planner: 'plans', builder: 'writes', artist: 'fixes', tester: 'screen' }, END = ORDER.length;
+const Layer = ({ visible, children }: { visible: boolean; children: ReactNode }) => <motion.g initial={false} animate={{ opacity: visible ? 1 : 0 }} transition={{ duration: .5 }}>{children}</motion.g>;
+const Leaf = ({ x, y, rotation, d = 26 }: { x: number; y: number; rotation: number; d?: number }) => <path d={`M0 0C${d * .5} ${-d * .55} ${d * .5} ${-d * 1.2} 0 ${-d * 1.7}C${-d * .5} ${-d * 1.2} ${-d * .5} ${-d * .55} 0 0Z`} transform={`translate(${x} ${y}) rotate(${rotation})`} />;
 /** A page being built before your eyes: first a sketch, then blocks, colors and a check. */
-function Page({ stage }) {
+function Page({ stage }: { stage: number }) {
   return <svg viewBox="0 0 340 196" className="block w-full" aria-hidden="true">
     <defs><clipPath id="corner"><rect width="340" height="196" rx="16" /></clipPath></defs>
     <g clipPath="url(#corner)"><rect width="340" height="196" fill="#fdfdfb" />
@@ -31,26 +33,27 @@ function Scene() {
   return <div role="group" aria-label={T.sceneHint} className="mx-auto w-full max-w-[430px]">
     <div className="relative mx-auto w-[300px] rounded-2xl shadow-[0_0_0_1px_var(--line-strong),0_22px_50px_-22px_rgb(0_0_0/.5)]"><Page stage={Math.min(stage, 3) === 3 && stage === END ? 4 : stage} />
       <AnimatePresence>{stage === END && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} className="absolute -top-3 -right-3 grid size-9 place-items-center rounded-full bg-good text-surface"><Check size={20} strokeWidth={3} /></motion.span>}</AnimatePresence></div>
-    <div className="mt-6 flex justify-between px-1">{ORDER.map((k, i) => { const user = i === stage; return <button key={k} type="button" className="scene-agent relative rounded-2xl p-1.5" aria-pressed={user} aria-label={`${roles[k].name} ${T.scene[k]}`} onClick={() => { setAlone(false); setStage(i); }}>
+    <div className="mt-6 flex justify-between px-1">{ORDER.map((k, i) => { const user = i === stage; return <button key={k} type="button" className="scene-agent relative rounded-2xl p-1.5" aria-pressed={user} aria-label={`${roles[k]!.name} ${T.scene[k]}`} onClick={() => { setAlone(false); setStage(i); }}>
       {user && <motion.span layoutId="scene-note" transition={{ type: 'spring', stiffness: 130, damping: 18 }} className="absolute -top-2 -left-1 z-10 grid h-7 w-[23px] place-items-center rounded-[6px] bg-solid text-on-solid shadow-[0_2px_8px_rgb(0_0_0/.35)]"><FileText size={15} strokeWidth={2.4} /></motion.span>}
       <motion.span className="block" animate={{ y: user ? -5 : 0, opacity: user || stage === END ? 1 : .55 }}><Face k={k} size={70} state={user ? 'working' : stage === END ? 'finished' : 'waiting'} now={user ? [DOING[k]] : undefined} /></motion.span></button>; })}</div>
     <p role="status" className="mt-3 flex h-6 items-center justify-center gap-3 text-[15px]">{who ? <span key={who} className="rise"><AgentName k={who} /> {T.scene[who]}</span> : <><span className="rise">{T.sceneEnd}</span><button type="button" className="icon-btn size-7!" aria-label={T.showAgain} title={T.showAgain} onClick={() => { setAlone(true); setStage(0); }}><RotateCcw size={15} /></button></>}</p>
   </div>;
 }
 
-const Point = ({ Icon, title, done, dimmed, description: describe, children }) => <li className={clsx('flex items-start gap-4 py-4 transition-opacity', dimmed && 'opacity-50')}><span className={clsx('grid size-10 flex-none place-items-center rounded-full', done ? 'bg-good text-surface' : 'bg-tint')}>{done ? <Check size={20} strokeWidth={2.8} /> : <Icon size={18} />}</span><div className="min-w-0 flex-1"><h3 className="text-[15.5px] font-semibold">{title}</h3><p className="text-quiet text-pretty">{describe}</p>{children && <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">{children}</div>}</div></li>;
-const Waiting = ({ t }) => <p role="status" className="flex items-center gap-2 text-[13.5px]"><LoaderCircle size={15} className="flex-none animate-spin" />{t}</p>;
+interface PointProps { Icon: LucideIcon; title: string; done: boolean; dimmed?: boolean; description: string; children: ReactNode }
+const Point = ({ Icon, title, done, dimmed, description: describe, children }: PointProps) => <li className={clsx('flex items-start gap-4 py-4 transition-opacity', dimmed && 'opacity-50')}><span className={clsx('grid size-10 flex-none place-items-center rounded-full', done ? 'bg-good text-surface' : 'bg-tint')}>{done ? <Check size={20} strokeWidth={2.8} /> : <Icon size={18} />}</span><div className="min-w-0 flex-1"><h3 className="text-[15.5px] font-semibold">{title}</h3><p className="text-quiet text-pretty">{describe}</p>{children && <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">{children}</div>}</div></li>;
+const Waiting = ({ t }: { t: string }) => <p role="status" className="flex items-center gap-2 text-[13.5px]"><LoaderCircle size={15} className="flex-none animate-spin" />{t}</p>;
 /** The program and the account. After a click it checks every few seconds, and otherwise each time the user returns to the window. */
 export function Connect() {
-  const claude = useStore(s => s.claude), checking = useStore(s => s.checking), [waiting, setWaiting] = useState(null), missing = claude.reason === 'missing', { ok } = claude;
-  useEffect(() => { setWaiting(null); }, [claude.reason, ok]);
-  useEffect(() => { if (ok) return; const f = () => checkClaude(); addEventListener('focus', f); const t = waiting && setInterval(f, 4000); return () => { removeEventListener('focus', f); clearInterval(t); }; }, [ok, waiting]);
+  const claude = useStore(s => s.claude), checking = useStore(s => s.checking), [waiting, setWaiting] = useState<'program' | 'account' | null>(null), missing = (claude as { reason?: string }).reason === 'missing', { ok } = claude;
+  useEffect(() => { setWaiting(null); }, [(claude as { reason?: string }).reason, ok]);
+  useEffect(() => { if (ok) return; const f = () => checkClaude(); addEventListener('focus', f); const t = waiting && setInterval(f, 4000); return () => { removeEventListener('focus', f); clearInterval(t!); }; }, [ok, waiting]);
   return <><ul id="connect" className="divide-y divide-line text-left">
     <Point Icon={Download} title={T.program} done={!missing} description={missing ? T.programMissing : T.programReady}>{missing && (waiting === 'program' ? <Waiting t={T.installing} /> : <><button type="button" id="install" className="btn primary" onClick={() => { installClaude(); setWaiting('program'); }}>{T.install}</button><button type="button" className="link" onClick={() => page('claude')}>{T.claudePage}</button></>)}</Point>
-    <Point Icon={UserRound} title={T.account} done={ok} dimmed={missing} description={ok ? T.accountReady(capitalize(claude.plan)) : missing ? T.accountLater : T.accountMissing}>{!ok && !missing && (waiting === 'account' ? <Waiting t={T.signingIn} /> : <><button type="button" id="signInNow" className="btn primary" onClick={() => { signInNow(); setWaiting('account'); }}>{T.signInNow}</button><button type="button" className="link" onClick={() => page('plans')}>{T.plans}</button></>)}</Point>
+    <Point Icon={UserRound} title={T.account} done={ok} dimmed={missing} description={ok ? T.accountReady(capitalize((claude as { plan: string }).plan)) : missing ? T.accountLater : T.accountMissing}>{!ok && !missing && (waiting === 'account' ? <Waiting t={T.signingIn} /> : <><button type="button" id="signInNow" className="btn primary" onClick={() => { signInNow(); setWaiting('account'); }}>{T.signInNow}</button><button type="button" className="link" onClick={() => page('plans')}>{T.plans}</button></>)}</Point>
   </ul>{!ok && <button type="button" id="checkClaude" className="link mt-1 text-[13.5px]" disabled={checking} onClick={checkClaude}>{T.check}</button>}</>;
 }
-const Screen = ({ id, children }) => <section id={id} className="drag-region fixed inset-0 z-30 overflow-y-auto bg-surface"><div className="grid min-h-full place-items-center px-6 pt-14 pb-20">{children}</div></section>;
+const Screen = ({ id, children }: { id: string; children: ReactNode }) => <section id={id} className="drag-region fixed inset-0 z-30 overflow-y-auto bg-surface"><div className="grid min-h-full place-items-center px-6 pt-14 pb-20">{children}</div></section>;
 const TITLE = 'text-[30px] leading-[1.15] font-semibold tracking-[-.025em] text-balance';
 
 /** Claude disappeared or signed out although the app has been used before. */
@@ -63,6 +66,6 @@ export function Introduction() {
         {ok && <><ul className="mt-1 grid gap-1 border-t border-line pt-4 text-left text-[13.5px] text-quiet">{T.worthKnowing.map(t => <li key={t} className="flex gap-2.5"><i className="mt-[9px] size-1.5 flex-none rounded-full bg-quiet" />{t}</li>)}</ul><button type="button" id="getStarted" className="btn primary mt-7 h-11! px-7!" onClick={finishIntroduction}>{T.getStarted}</button></>}</div>}
   </motion.div></AnimatePresence>
     <div className="drag-region fixed top-0 left-0 flex h-13 items-center gap-2.5 px-4"><LogoMark /><Wordmark /></div>
-    <div className="no-drag fixed bottom-5 left-5"><Choice name="introLanguage" label={T.language} value={language.language} change={changeLanguage} options={Object.entries(LANGUAGES).map(([k, x]) => [k, x.languageName])} /></div>
+    <div className="no-drag fixed bottom-5 left-5"><Choice name="introLanguage" label={T.language} value={language!.language} change={changeLanguage} options={Object.entries(LANGUAGES).map(([k, x]) => [k, x.languageName])} /></div>
     <p className="fixed right-6 bottom-7 text-[13px] text-quiet">{T.stepOf(step, 2)}</p></Screen>;
 }
