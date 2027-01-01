@@ -1,8 +1,9 @@
 // The window alone, without Claude: scrolling, a limit, an error, no sign-in.
-export default async ({ w, js, screenshot, sleep, click }) => {
-  const s = (t, d) => w.webContents.send('event', t, d, null), bottom = () => js(`(() => { const l = document.getElementById('list'); return Math.round(l.scrollHeight - l.scrollTop - l.clientHeight); })()`);
-  const state = (o = {}) => s('state', { phase: 'work', name: 'Test', lineup: ['planner', 'builder', 'tester'], agents: { planner: { state: 'working', now: 'Typing' }, builder: { state: 'waiting', now: 'x' }, tester: { state: 'waiting', now: 'x' } }, holder: 'planner', finished: [], ...o });
-  let n = 0; const entry = d => s('entry', { id: `t${++n}`, time: Date.now(), ...d });
+import type { Driver } from './driver.ts'; import type { NewEntry, ProjectState } from '../src/shared/conversation.ts'; import type { WindowEvents } from '../src/shared/ipc.ts';
+export default async ({ w, js, screenshot, sleep, click }: Driver) => {
+  const s = <K extends keyof WindowEvents>(t: K, d: Partial<WindowEvents[K]>) => w.webContents.send('event', t, d, null), bottom = () => js(`(() => { const l = document.getElementById('list'); return Math.round(l.scrollHeight - l.scrollTop - l.clientHeight); })()`);
+  const state = (o: Partial<ProjectState> = {}) => s('state', { phase: 'work', name: 'Test', lineup: ['planner', 'builder', 'tester'], agents: { planner: { state: 'working', now: 'Typing' }, builder: { state: 'waiting', now: 'x' }, tester: { state: 'waiting', now: 'x' } }, holder: 'planner', finished: [], ...o });
+  let n = 0; const entry = (d: NewEntry) => s('entry', { id: `t${++n}`, time: Date.now(), ...d });
   state(); s('thinking', 'planner');
   for (let i = 0; i < 12; i++) { entry({ t: 'message', who: 'planner', text: `Wiadomość ${i} `.repeat(12) }); await sleep(120); }
   await sleep(1500); console.log('from the bottom after a series:', await bottom());

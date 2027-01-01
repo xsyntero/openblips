@@ -1,5 +1,6 @@
 // Deleting a project while the team is building, then Undo and Resume.
-export default async ({ js, screenshot, waitFor, sendMessage, click, phase, sleep, menu }) => {
+import type { Driver } from './driver.ts';
+export default async ({ js, screenshot, waitFor, sendMessage, click, phase, sleep, menu }: Driver) => {
   await sendMessage('Bardzo prosta wizytówka kwiaciarni Mak: nazwa i godziny otwarcia. Nic więcej, bez pytań.');
   const start = `[...document.querySelectorAll('.card .btn')].find(b => b.textContent === 'Zaczynamy')`;
   await waitFor(`${start} || document.querySelector('.card form')`, 60000); if (await js(`!!document.querySelector('.card form')`)) await click('.card form button[type=submit]');

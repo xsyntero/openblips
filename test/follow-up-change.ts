@@ -1,5 +1,6 @@
 // Work on a finished project: a second message after the end should bring a change at once, without questions and without a new team.
-export default async ({ js, screenshot, waitFor, sendMessage, click, phase, sleep }) => {
+import type { Driver } from './driver.ts';
+export default async ({ js, screenshot, waitFor, sendMessage, click, phase, sleep }: Driver) => {
   await sendMessage('Zrób bardzo prostą stronę: wizytówka fryzjerki Oli, tylko nazwa, godziny otwarcia i przycisk, który pokazuje numer telefonu. Bez dodatkowych sekcji.');
   await waitFor(`document.querySelector('.card form') || [...document.querySelectorAll('.card .btn')].some(b => b.textContent === 'Zaczynamy')`, 90000);
   if (await js(`!!document.querySelector('.card form')`)) { await screenshot('questions'); await click('.card form button[type=submit]'); }

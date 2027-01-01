@@ -1,6 +1,7 @@
 // A real project with Claude in any language: --request="…" before --hidden (without it an interrupted one is resumed). Prints everything the agents said and takes screenshots for the description of the app.
 import { nativeTheme } from 'electron';
-export default async ({ w, js, screenshot, waitFor, sendMessage, click, sleep }) => {
+import type { Driver } from './driver.ts';
+export default async ({ w, js, screenshot, waitFor, sendMessage, click, sleep }: Driver) => {
   nativeTheme.themeSource = 'dark'; w.setContentSize(1360, 860); await sleep(300);
   const request = process.argv.find(a => a.startsWith('--request='))?.slice(10), start = `document.querySelector('.card .lineup') && [...document.querySelectorAll('.card .btn.primary')].at(-1)`;
   // Without --request it resumes the interrupted project from the given root.

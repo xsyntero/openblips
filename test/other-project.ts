@@ -1,5 +1,6 @@
 // A project outside the ready-made teams: an honest warning on the card, a general team and a working result.
-export default async ({ js, screenshot, waitFor, sendMessage, click, sleep }) => {
+import type { Driver } from './driver.ts';
+export default async ({ js, screenshot, waitFor, sendMessage, click, sleep }: Driver) => {
   const start = `[...document.querySelectorAll('.card .btn')].find(b => b.textContent === 'Zaczynamy')`;
   await sendMessage('Potrzebuję kalkulatora, który liczy, ile farby kupić na pokój. Prosto, bez pytań.');
   await waitFor(`${start} || document.querySelector('.card form')`, 120000); if (await js(`!!document.querySelector('.card form')`)) await click('.card form button[type=submit]');

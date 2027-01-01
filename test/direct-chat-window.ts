@@ -1,11 +1,12 @@
 // A direct chat with an agent on real Claude: a question without changes in files, then a small change that the Tester checks.
 // Run on a root with a finished page made by the Builder and the Tester: --project="part of the name" before --hidden.
 import assert from 'node:assert/strict';
-const option = n => process.argv.find(a => a.startsWith(`--${n}=`))?.split('=')[1];
-export default async ({ js, screenshot, waitFor, sendMessage, click, phase, sleep }) => {
+import type { Driver } from './driver.ts';
+const option = (n: string) => process.argv.find(a => a.startsWith(`--${n}=`))?.split('=')[1];
+export default async ({ js, screenshot, waitFor, sendMessage, click, phase, sleep }: Driver) => {
   const name = option('project'), row = `[...document.querySelectorAll('.project-row')].find(b => b.textContent.includes(${JSON.stringify(name)}))`; if (name) { await waitFor(row, 20000); await js(`${row}.click()`); }
-  await waitFor(`document.querySelector('.chat-row[data-k=builder]')`, 20000); const onTeam = await js(`document.querySelectorAll('.final').length`); await click('.chat-row[data-k=builder]'); await waitFor(`document.getElementById('profile')`, 5000); await sleep(400); await screenshot('profile');
-  const last = () => js(`[...document.querySelectorAll('.entries > li[data-t]')].at(-1)?.dataset.t`), count = s => js(`document.querySelectorAll(${JSON.stringify(s)}).length`), finals = await count('.final');
+  await waitFor(`document.querySelector('.chat-row[data-k=builder]')`, 20000); const onTeam = await js<number>(`document.querySelectorAll('.final').length`); await click('.chat-row[data-k=builder]'); await waitFor(`document.getElementById('profile')`, 5000); await sleep(400); await screenshot('profile');
+  const last = () => js<string | undefined>(`[...document.querySelectorAll('.entries > li[data-t]')].at(-1)?.dataset.t`), count = (s: string) => js<number>(`document.querySelectorAll(${JSON.stringify(s)}).length`), finals = await count('.final');
   // A question: the agent answers by itself, without the Planner and without the Tester.
   await sendMessage('Jakiego koloru jest teraz tło nagłówka strony? Odpowiedz jednym zdaniem i niczego nie zmieniaj.');
   await waitFor(`(() => { const l = [...document.querySelectorAll('.entries > li[data-t]')]; return l.at(-1)?.dataset.t === 'message' && document.getElementById('stop').hidden; })()`, 240000); await sleep(600); await screenshot('answer');

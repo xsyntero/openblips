@@ -2,5 +2,5 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": { "types": ["node"] },
   "include": ["*.ts", "../scripts/*.ts", "../build/*.ts", "../effects/build.ts", "../vite.config.ts", "../vite.preload.config.ts"],
-  "references": [{ "path": "../src" }]
+  "references": [{ "path": "../src" }, { "path": "../renderer" }]
 }

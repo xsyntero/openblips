@@ -1,7 +1,7 @@
 // Versions, ZIP and photos without a window: a copy, going back, undoing it, a busy folder, cleaning up, bad numbers and bad files.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import assert from 'node:assert/strict'; import { execFileSync, spawn } from 'node:child_process';
 import { Versions } from '../src/versions.ts'; import { saveZip } from '../src/zip.ts'; import { savePhotos } from '../src/photos.ts'; import { Archive } from '../src/archive.ts';
-const b = fs.mkdtempSync(path.join(os.tmpdir(), 'versions-')), p = path.join(b, 'projekty', 'kot'), w = new Versions(path.join(b, 'W'), { attempts: 5 }), file = path.join(p, 'index.html'), read = () => fs.readFileSync(file, 'utf8'), sleep = ms => new Promise(r => setTimeout(r, ms));
+const b = fs.mkdtempSync(path.join(os.tmpdir(), 'versions-')), p = path.join(b, 'projekty', 'kot'), w = new Versions(path.join(b, 'W'), { attempts: 5 }), file = path.join(p, 'index.html'), read = () => fs.readFileSync(file, 'utf8'), sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 fs.mkdirSync(path.join(p, 'photos'), { recursive: true }); fs.writeFileSync(file, 'first'); fs.writeFileSync(path.join(p, 'photos', 'a.webp'), 'x');
 assert.deepEqual(w.list('kot'), []); await w.save('kot', 'w5', p); await sleep(15); fs.writeFileSync(file, 'druga'); fs.writeFileSync(path.join(p, 'nowy.css'), 'x'); await w.save('kot', 'w9', p); await sleep(15);
 assert.deepEqual(w.list('kot'), ['w5', 'w9']);
@@ -23,12 +23,12 @@ console.log('OK versions');
 { // ZIP: Polish and odd names, overwriting, an empty project.
   fs.writeFileSync(path.join(p, 'zażółć gęślą.txt'), 'ź'); fs.writeFileSync(path.join(p, '@import.txt'), 'x'); fs.writeFileSync(path.join(p, '-x.txt'), 'x');
   const z = path.join(b, 'Mój projekt.zip'), target = path.join(b, 'unpacked'); fs.writeFileSync(z, 'oldPath'); await saveZip(p, z); assert.equal(fs.readFileSync(z).toString('latin1', 0, 2), 'PK'); fs.mkdirSync(target);
-  execFileSync('powershell', ['-NoProfile', '-Command', `Expand-Archive -LiteralPath '${z}' -DestinationPath '${target}'`]); const index = d => fs.readdirSync(d, { recursive: true }).map(String).sort(); assert.deepEqual(index(target), index(p));
+  execFileSync('powershell', ['-NoProfile', '-Command', `Expand-Archive -LiteralPath '${z}' -DestinationPath '${target}'`]); const index = (d: string) => fs.readdirSync(d, { recursive: true }).map(String).sort(); assert.deepEqual(index(target), index(p));
   fs.mkdirSync(path.join(b, 'empty')); await assert.rejects(saveZip(path.join(b, 'empty'), path.join(b, 'pusty.zip'))); assert(!fs.existsSync(path.join(b, 'pusty.zip'))); await assert.rejects(saveZip(p, path.join(b, 'nie-ma', 'x.zip'))); console.log('OK zip');
 }
 { // Photos: names, duplicates, files pretending to be photos, the limit.
   const data = new Uint8Array(Buffer.concat([Buffer.from('RIFF\0\0\0\0WEBPVP8 ', 'latin1'), Buffer.alloc(40)])), mini = 'data:image/webp;base64,AAAA', q = path.join(b, 'q'); fs.mkdirSync(q);
-  const r = savePhotos(q, [{ name: 'Mój Łoś (1).JPG', data, width: 800, height: 600, mini }, { name: '..\\..\\zły.png', data, width: 'x', height: 1e9, mini: 'javascript:1' }, { name: 'moj los 1.png', data, mini }, { name: '???', data, mini }, { name: 'html.webp', data: Buffer.from('<html>'.repeat(9)) }, null]);
-  assert.deepEqual(r.map(x => x.file), ['photos/moj-los-1.webp', 'photos/zly.webp', 'photos/moj-los-1-2.webp', 'photos/photo.webp']); assert.deepEqual([r[1].width, r[1].height, r[1].mini], [1, 10000, null]); assert.equal(fs.readdirSync(path.join(q, 'photos')).length, 4);
-  assert.equal(savePhotos(q, Array(12).fill({ name: 'a.png', data, mini })).length, 8); assert.deepEqual(savePhotos(q, undefined), []); assert.deepEqual(savePhotos(q, 'x'), []); console.log('OK photos');
+  const r = savePhotos(q, [{ name: 'Mój Łoś (1).JPG', data, width: 800, height: 600, mini }, { name: '..\\..\\zły.png', data, width: 'x' as never, height: 1e9, mini: 'javascript:1' }, { name: 'moj los 1.png', data, mini }, { name: '???', data, mini }, { name: 'html.webp', data: Buffer.from('<html>'.repeat(9)) }, null as never]);
+  assert.deepEqual(r.map(x => x.file), ['photos/moj-los-1.webp', 'photos/zly.webp', 'photos/moj-los-1-2.webp', 'photos/photo.webp']); assert.deepEqual([r[1]!.width, r[1]!.height, r[1]!.mini], [1, 10000, null]); assert.equal(fs.readdirSync(path.join(q, 'photos')).length, 4);
+  assert.equal(savePhotos(q, Array(12).fill({ name: 'a.png', data, mini })).length, 8); assert.deepEqual(savePhotos(q, undefined), []); assert.deepEqual(savePhotos(q, 'x' as never), []); console.log('OK photos');
 }

@@ -1,14 +1,15 @@
 // First run without Claude: the show, installing, signing in, the start screen. Run on an empty root.
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import { ipcMain, nativeTheme } from 'electron';
-export default async ({ w, js, screenshot, sleep, click, waitFor }) => {
-  nativeTheme.themeSource = 'dark'; w.setContentSize(1360, 860); const file = path.join(process.argv.find(a => a.startsWith('--root=')).slice(7), 'ustawienia.json'), clicked = [];
-  let state = { ok: false, reason: 'missing' }; for (const [n, f] of Object.entries({ claude: () => state, installClaude: () => { clicked.push('installation'); }, signInNow: () => { clicked.push('signIn'); }, page: (_e, x) => { clicked.push(x); } })) { ipcMain.removeHandler(n); ipcMain.handle(n, f); }
+import type { Driver } from './driver.ts'; import type { ClaudeStatus, Start } from '../src/shared/ipc.ts';
+export default async ({ w, js, screenshot, sleep, click, waitFor }: Driver) => {
+  nativeTheme.themeSource = 'dark'; w.setContentSize(1360, 860); const file = path.join(process.argv.find(a => a.startsWith('--root='))!.slice(7), 'ustawienia.json'), clicked: string[] = [];
+  let state: ClaudeStatus = { ok: false, reason: 'missing' }; for (const [n, f] of Object.entries({ claude: () => state, installClaude: () => { clicked.push('installation'); }, signInNow: () => { clicked.push('signIn'); }, page: (_e: unknown, x: string) => { clicked.push(x); } })) { ipcMain.removeHandler(n); ipcMain.handle(n, f); }
   await js('window.team.claude().then(() => 1)'); assert(await js(`!!document.getElementById('intro')`)); await screenshot('show-end');
   for (let i = 0; i < 4; i++) { await click('.scene-agent', i); await sleep(i === 3 ? 1700 : 700); await screenshot(`show-${i + 1}`); }
   // The window knows the result from the start, so it takes the replaced state after returning to the window.
   await click('#next'); await sleep(300); await js(`window.dispatchEvent(new Event('focus'))`); const ok1 = await js(`!!document.getElementById('getStarted')`);
   if (ok1) { console.log('Claude is connected, so the step is done at once'); await screenshot('claude-ready'); }
-  await js(`location.reload()`); await sleep(900); const start = await js(`window.team.start()`); ipcMain.removeHandler('start'); ipcMain.handle('start', () => ({ ...start, claude: state })); await js(`location.reload()`); await waitFor(`document.getElementById('next')`, 8000);
+  await js(`location.reload()`); await sleep(900); const start = await js<Start>(`window.team.start()`); ipcMain.removeHandler('start'); ipcMain.handle('start', () => ({ ...start, claude: state })); await js(`location.reload()`); await waitFor(`document.getElementById('next')`, 8000);
   await click('#next'); await waitFor(`document.getElementById('install')`, 3000); await screenshot('no-program'); await click('#install'); await sleep(200); assert.match(await js(`document.getElementById('connect').innerText`), /Czekam, aż instalator/); await screenshot('installing');
   state = { ok: false, reason: 'signIn' }; await waitFor(`document.getElementById('signInNow')`, 6000); await screenshot('no-account'); await click('#signInNow'); await sleep(200); assert.match(await js(`document.getElementById('connect').innerText`), /Dokończ logowanie/);
   state = { ok: true, plan: 'pro' }; await waitFor(`document.getElementById('getStarted')`, 6000); assert.match(await js(`document.getElementById('connect').innerText`), /plan Pro/); await screenshot('connected'); assert.deepEqual(clicked, ['installation', 'signIn']);
@@ -17,6 +18,6 @@ export default async ({ w, js, screenshot, sleep, click, waitFor }) => {
   await click('#getStarted'); await waitFor(`!document.getElementById('intro')`, 3000); await sleep(400); assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).welcomed, true); assert.equal(await js(`document.activeElement.id`), 'field'); await screenshot('start-screen');
   const p1 = await js(`document.querySelector('.idea').innerText`); await click('#otherIdeas'); await sleep(150); const p2 = await js(`document.querySelector('.idea').innerText`); assert.notEqual(p1, p2); await click('.idea'); assert.equal(await js(`document.getElementById('field').value`), p2);
   w.setContentSize(900, 580); await sleep(400); await screenshot('start-screen-small'); assert(await js(`(() => { const m = document.querySelector('main'); return m.scrollWidth <= m.clientWidth; })()`));
-  state = { ok: false, reason: 'signIn' }; await click('#showSettings'); await click('#settings [data-section=claude]'); await waitFor(`document.querySelector('#settings #signInNow')`, 3000); await click('#closeSettings'); await waitFor(`document.getElementById('blocker')`, 3000); await screenshot('blocker'); state = { ok: true }; await js(`window.dispatchEvent(new Event('focus'))`); await waitFor(`!document.getElementById('blocker')`, 3000);
+  state = { ok: false, reason: 'signIn' }; await click('#showSettings'); await click('#settings [data-section=claude]'); await waitFor(`document.querySelector('#settings #signInNow')`, 3000); await click('#closeSettings'); await waitFor(`document.getElementById('blocker')`, 3000); await screenshot('blocker'); state = { ok: true } as ClaudeStatus; await js(`window.dispatchEvent(new Event('focus'))`); await waitFor(`!document.getElementById('blocker')`, 3000);
   nativeTheme.themeSource = 'light'; w.setContentSize(1360, 860); await sleep(400); await screenshot('start-screen-light'); console.log('OK introduction');
 };
