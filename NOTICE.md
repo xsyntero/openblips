@@ -14,6 +14,8 @@ These keep their own licenses:
 | `src/assets/icons.json` | [Lucide](https://github.com/lucide-icons/lucide) | ISC and MIT, `src/assets/icons-LICENSE.txt` |
 | `src/assets/fonts/*.woff2` | Font authors, through [Fontsource](https://fontsource.org) | OFL-1.1, a `-LICENSE.txt` file next to each font |
 
+The installed app also includes [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0, `src/assets/sherpa-onnx-LICENSE.txt`) with ONNX Runtime by Microsoft (MIT, `src/assets/onnxruntime-LICENSE.txt`). For dictation it downloads, when the user agrees, the model [Parakeet TDT 0.6b v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and converted to ONNX int8 by the sherpa-onnx project.
+
 Some interface patterns in `renderer/components/primitives.jsx` come from [shadcn/ui](https://github.com/shadcn-ui/ui), used under the MIT License:
 
 > Copyright (c) 2023 shadcn

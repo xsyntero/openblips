@@ -207,7 +207,7 @@ export default async ({ w, js, screenshot, sleep, click, waitFor, menu }) => {
     assert(gap >= 12 && gap <= 32, `gap between the last bubble and the field: ${gap}`);
     // Two rows: text above the buttons, and the send button is 40 × 40.
     assert.deepEqual(await rows(), { over: true, level: true, send: '40,40' }, 'two rows of the field');
-    assert.deepEqual(await byTab('field', 4), ['field', 'addPhotos', 'model', 'stop', 'send'], 'Tab order in two rows');
+    assert.deepEqual(await byTab('field', 5), ['field', 'addPhotos', 'model', 'stop', 'microphone', 'send'], 'Tab order in two rows');
     await screenshot('field');
     // The list keeps to the bottom by itself when the field grows, shrinks and when an entry arrives.
     await inField(NINE); await waitFor(`${AT_BOTTOM} && ${ABOVE}`, 5000);
@@ -264,7 +264,7 @@ export default async ({ w, js, screenshot, sleep, click, waitFor, menu }) => {
       assert.deepEqual(await overflowText(), [], `overflow, ${where}`); assert((await bounds()).islands >= .5, `the conversation has less than half of the island, ${where}`);
       assert.equal(await js(`document.getElementById('chip').checkVisibility()`), !short, `chip, ${where}`);
       assert.deepEqual(await rows(), { over: !short, level: true, send: '40,40' }, `field rows, ${where}`);
-      const order = short ? ['addPhotos', 'field', 'stop', 'send'] : ['field', 'addPhotos', 'model', 'stop', 'send']; assert.deepEqual(await byTab(order[0], order.length - 1), order, `Tab goes in a different order than visible, ${where}`);
+      const order = short ? ['addPhotos', 'field', 'stop', 'microphone', 'send'] : ['field', 'addPhotos', 'model', 'stop', 'microphone', 'send']; assert.deepEqual(await byTab(order[0], order.length - 1), order, `Tab goes in a different order than visible, ${where}`);
       // A chat with an agent without entries starts at the top of its card, and the message field does not cover it.
       await click('.chat-row[data-k=artist]'); await waitFor(`document.querySelector('#profile.ag-artist') && ${MEASURED}`, 3000);
       assert.equal(await listPosition(), 0, `agent card cut off at the top, ${where}`); if (!short) assert(await js(ABOVE), `agent card under the field, ${where}`);
