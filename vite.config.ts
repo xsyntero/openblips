@@ -1,14 +1,14 @@
 // Builds the app window: renderer/ (React) → src/window/dist. Command: npm run build, which first builds effects/ for the team's pages.
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwind from '@tailwindcss/vite';
 import fs from 'node:fs'; import path from 'node:path';
 
 /** Collects the licenses of all libraries that really ended up in the window. */
-const licenses = () => ({ name: 'licenses', generateBundle(_o, files) {
+const licenses = (): Plugin => ({ name: 'licenses', generateBundle(_o, files) {
   const packages = new Set(['tailwindcss', '@fontsource-variable/onest']);
-  for (const c of Object.values(files)) for (const m of Object.keys(c.modules ?? {})) { const p = m.replaceAll('\\', '/').split('/node_modules/').at(-1); if (m.includes('node_modules')) packages.add(p.split('/').slice(0, p[0] === '@' ? 2 : 1).join('/')); }
-  const section = (t, l) => `${'='.repeat(70)}\n${t}\n${'='.repeat(70)}\n${l.trim()}\n`, asset = f => fs.readFileSync(path.join(import.meta.dirname, 'src/assets', f), 'utf8');
+  for (const c of Object.values(files)) for (const m of Object.keys((c as { modules?: object }).modules ?? {})) { const p = m.replaceAll('\\', '/').split('/node_modules/').at(-1)!; if (m.includes('node_modules')) packages.add(p.split('/').slice(0, p[0] === '@' ? 2 : 1).join('/')); }
+  const section = (t: string, l: string) => `${'='.repeat(70)}\n${t}\n${'='.repeat(70)}\n${l.trim()}\n`, asset = (f: string) => fs.readFileSync(path.join(import.meta.dirname, 'src/assets', f), 'utf8');
   const entries = [...packages].sort().map(n => { const d = path.join(import.meta.dirname, 'node_modules', n), j = JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')), l = fs.readdirSync(d).find(f => /^licen[sc]e/i.test(f)); return section(`${n} ${j.version} (${j.license})`, l ? fs.readFileSync(path.join(d, l), 'utf8') : `License: ${j.license}. ${j.homepage ?? j.repository?.url ?? ''}`); });
   const fonts = fs.readdirSync(path.join(import.meta.dirname, 'src/assets/fonts')).filter(f => f.endsWith('LICENSE.txt')).map(f => section(`Font ${f.replace('-LICENSE.txt', '')} (OFL-1.1)`, asset(`fonts/${f}`)));
   // Code taken into renderer/ui (shadcn, Watermelon, prompt-kit): the license of each source is in renderer/ui/licenses as <source>-LICENSE.txt.
