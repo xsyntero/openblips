@@ -1,7 +1,8 @@
-// Drives the packaged app from outside: node test/packaged-app.mjs <OpenBlips.exe> <screenshots folder> [--build] [app arguments]
+// Drives the packaged app from outside: node test/packaged-app.mjs <OpenBlips.exe> <screenshots folder> [--build] [--dictate] [app arguments]
+// --dictate needs a root with the speech model and the fake microphone arguments, see dictation-window.mjs
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
-const [exe, where, ...rest] = process.argv.slice(2), buildProject = rest.includes('--build'), port = 9333; fs.mkdirSync(where, { recursive: true });
-const p = spawn(exe, [`--remote-debugging-port=${port}`, '--hidden', ...rest.filter(x => x !== '--build')], { stdio: 'ignore' }), sleep = ms => new Promise(r => setTimeout(r, ms)), t0 = Date.now();
+const [exe, where, ...rest] = process.argv.slice(2), buildProject = rest.includes('--build'), dictate = rest.includes('--dictate'), port = 9333; fs.mkdirSync(where, { recursive: true });
+const p = spawn(exe, [`--remote-debugging-port=${port}`, '--hidden', ...rest.filter(x => !['--build', '--dictate'].includes(x))], { stdio: 'ignore' }), sleep = ms => new Promise(r => setTimeout(r, ms)), t0 = Date.now();
 let target; for (let i = 0; i < 60 && !target; i++) { await sleep(250); try { target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.url.endsWith('window/dist/index.html') || x.url.includes('window/dist/index.html?')); } catch {} }
 if (!target) { console.log('The window did not open, code', p.exitCode); p.kill(); process.exit(1); }
 const ws = new WebSocket(target.webSocketDebuggerUrl); await new Promise(r => { ws.onopen = r; }); let n = 0; const cz = new Map(); ws.onmessage = e => { const m = JSON.parse(e.data); cz.get(m.id)?.(m); cz.delete(m.id); };
@@ -11,6 +12,10 @@ const screenshot = async x => { const o = await Promise.race([cdp('Page.captureS
 const start = `[...document.querySelectorAll('.card .btn')].find(b => b.textContent === 'Zaczynamy')`;
 try {
   await waitFor(`document.querySelector('.entries > li, .blank, #blocker')`, 30000); console.log('OPENED', Date.now() - t0, 'ms:', await js(`!document.getElementById('blocker') ? 'ready, projects: ' + document.querySelectorAll('.project-row').length : document.getElementById('blocker').innerText`)); await sleep(300); await screenshot('start');
+  if (dictate) {
+    await js(`document.getElementById('microphone').click()`); await waitFor(`document.getElementById('discardDictation')`, 10000); await sleep(6000); await js(`document.getElementById('microphone').click()`);
+    await waitFor(`document.getElementById('field').value || document.getElementById('notify')`, 30000); console.log('DICTATED', await js(`document.getElementById('field').value || 'ERROR ' + document.getElementById('notify').innerText`));
+  }
   if (buildProject) {
     await js(`document.getElementById('field').value = 'Bardzo prosta wizytówka piekarni Rogal: nazwa i godziny otwarcia. Nic więcej, bez pytań.'; document.getElementById('composer').requestSubmit()`);
     await waitFor(`${start} || document.querySelector('.card form')`); if (await js(`!!document.querySelector('.card form')`)) await js(`document.querySelector('.card form button[type=submit]').click()`); await waitFor(start); await js(`${start}.click()`);

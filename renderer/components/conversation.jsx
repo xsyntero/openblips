@@ -1,11 +1,13 @@
 // The middle: the team conversation or a chat with one agent.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, CalendarClock, FolderInput, ArrowRight, ArrowUp, Check, ChevronRight, CircleAlert, Clock, Files, FolderLock, FolderOpen, Gamepad2, History, FileText, MousePointerClick, PanelsTopLeft, Paperclip, PencilLine, Play, ShieldQuestion, Shuffle, Square, SquareCheckBig, X } from 'lucide-react';
-import { useStore, sendMessage, answer, preview, stopOrResume, signInNow, focusField, addPhotos, removePhoto, returnToVersion, openChat, showTab, openSettings, forget, showFile, openExisting, files as openFolder } from '../store.js';
+import { useStore, sendMessage, answer, preview, stopOrResume, signInNow, focusField, addPhotos, removePhoto, returnToVersion, openChat, showTab, openSettings, forget, showFile, openExisting, notify, files as openFolder } from '../store.js';
+import { finishDictation } from '../dictation.js';
 import { activity, duration, capitalize, whoIs, timeOf, momentOf, agentState, due, inRound, T } from '../text.js';
 import { clsx, Elapsed, AgentName, FileChange, PILL, Hint, Face, StepIcon } from './primitives.jsx';
 import { ChatLink } from './team.jsx';
 import { ModelPicker } from './model.jsx';
+import { Microphone } from './dictation.jsx';
 
 const toBottom = { fn: () => {} };
 const isFresh = w => Date.now() - w.time < 3000;
@@ -194,10 +196,10 @@ function Typing({ last, chat }) {
   if (last?.t === 'final' || (last?.t === 'steps' && last.running)) return null;
   return <li className={`typing ag-${k} ${ROW} items-center`}><Face k={k} state="working" now={[k === 'planner' ? 'writes' : 'thinking']} size={44} /><Working k={k} what={k === 'planner' ? T.writes : T.isWorkingLabel} /></li>;
 }
-/** Who gets the message: the whole team or one agent (`k`). It is a label, not a button. In a low window it disappears and the placeholder of the field says it instead. */
+/** Who gets the message: the whole team or one agent (`k`). It is a label, not a button. In a low or very narrow window it disappears and the placeholder of the field says it instead. */
 function AgentChip({ k }) {
   const lineup = useStore(s => s.state.lineup), roles = useStore(s => s.roles), n = lineup.length, faces = k ? [k] : lineup.slice(0, n > 4 ? 3 : 4);
-  return <span id="chip" className="inline-flex max-w-full justify-self-start h-[30px] min-w-0 items-center gap-[7px] rounded-full pr-[11px] pl-[5px] text-[13.5px] shadow-[inset_0_0_0_1px_var(--line)]"><span className="flex flex-none items-center" aria-hidden="true">{faces.map(x => <Face key={x} k={x} size={20} />)}{!k && n > 4 && <span className="ml-1 text-[12px] text-quiet">+{n - 3}</span>}</span><span className="truncate">{k ? roles[k].name : T.wholeTeam}</span></span>;
+  return <span id="chip" className="inline-flex max-[760px]:hidden max-w-full justify-self-start h-[30px] min-w-0 items-center gap-[7px] rounded-full pr-[11px] pl-[5px] text-[13.5px] shadow-[inset_0_0_0_1px_var(--line)]"><span className="flex flex-none items-center" aria-hidden="true">{faces.map(x => <Face key={x} k={x} size={20} />)}{!k && n > 4 && <span className="ml-1 text-[12px] text-quiet">+{n - 3}</span>}</span><span className="truncate">{k ? roles[k].name : T.wholeTeam}</span></span>;
 }
 export function Conversation() {
   const all = useStore(s => s.entries), active = useStore(s => s.active), chat = useStore(s => s.chat), state = useStore(s => s.state), middle = useRef(), list = useRef(), content = useRef(), composing = useRef(), sticky = useRef(true), [unstuck, setUnstuck] = useState(false), isNew = active === null && !all.length, ctrl = useStore(s => s.settings.sending === 'ctrl'), photos = useStore(s => s.photos), choice = useRef(), [over, setOver] = useState(false), width = useStore(s => (s.settings.wideView ? 1080 : 780));
@@ -215,7 +217,8 @@ export function Conversation() {
   const stopped = ['stop', 'limit', 'error'].includes(state.phase), works = state.phase === 'work', allowed = !chat || state.lineup.includes(chat);
   // The recipient: the agent being talked to, or the project's only agent. Without one the message goes to the team.
   const roles = useStore(s => s.roles), recipient = chat ?? (active && state.lineup.length === 1 ? state.lineup[0] : null), writeTo = recipient && T.writeTo(roles[recipient]);
-  const send = e => { e.preventDefault(); const p = document.getElementById('field'), t = p.value.trim(); if (!allowed || (!t && !photos.length)) return p.focus(); p.value = ''; scrollDown(); sendMessage(t); };
+  // While dictating, "send" only ends the recording: the user reads the text first.
+  const dictating = useStore(s => !!s.dictation), send = e => { e.preventDefault(); if (dictating) return finishDictation(); const p = document.getElementById('field'), t = p.value.trim(); if (t.length > 4000) return notify(T.dictation.tooLong); if (!allowed || (!t && !photos.length)) return p.focus(); p.value = ''; scrollDown(); sendMessage(t); };
   const hasFiles = e => e.dataTransfer?.types.includes('Files');
   return <main ref={middle} className={clsx('relative flex min-h-0 min-w-0 flex-1 flex-col', isNew && 'overflow-y-auto')} onDragOver={e => { if (hasFiles(e)) { e.preventDefault(); setOver(true); } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); }} onDrop={e => { if (!hasFiles(e)) return; e.preventDefault(); setOver(false); addPhotos([...e.dataTransfer.files]); }}>
     {over && <div id="drop" className="pointer-events-none absolute inset-3 z-10 grid place-items-center rounded-3xl border-2 border-dashed border-line-strong bg-[color-mix(in_srgb,var(--surface)_95%,transparent)] text-[17px] font-semibold"><span className="flex items-center gap-2.5"><Paperclip size={22} />{T.drop}</span></div>}
@@ -231,12 +234,13 @@ export function Conversation() {
         <input ref={choice} id="photoInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp,.txt,.csv,.tsv,.md,.json,.pdf" multiple hidden onChange={e => { addPhotos([...e.target.files]); e.target.value = ''; }} />
         {photos.length > 0 && <ul id="photos" className="mb-1.5 flex max-h-[max(80px,14vh)] flex-wrap gap-2 overflow-y-auto px-2 pt-1.5 pb-2">{photos.map(z => <li key={z.id} className="relative">{z.mini ? <img src={z.mini} alt={z.name} className="size-16 rounded-xl object-cover shadow-[inset_0_0_0_1px_var(--line)]" /> : <span className="file flex h-16 max-w-52 items-center gap-2.5 rounded-xl bg-tint pr-5 pl-3 text-[13px]" title={z.name}><FileText size={18} className="flex-none text-quiet" /><span className="line-clamp-2 wrap-anywhere">{z.name}</span></span>}<button type="button" aria-label={T.removePhoto(z.name)} className="absolute -top-1.5 -right-1.5 grid size-6 place-items-center rounded-full bg-solid text-on-solid" onClick={() => removePhoto(z.id)}><X size={13} strokeWidth={2.6} /></button></li>)}</ul>}
         {/* Two rows, or one in a low window. `reading-flow` leads Tab the way it looks, because the photo button then stands before the field. */}
-        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-[13px] pt-[3px] short:items-end short:gap-x-1.5 short:pt-0 short:[reading-flow:grid-rows]">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-x-2 gap-y-[13px] pt-[3px] short:items-end short:gap-x-1.5 short:pt-0 short:[reading-flow:grid-rows]">
           <textarea id="field" rows={1} maxLength={4000} autoComplete="off" disabled={!allowed} aria-label={writeTo ?? T.message} placeholder={!active ? T.example : writeTo ?? T.sendMessage} className="max-h-[min(160px,20vh)] col-span-full w-full min-w-0 resize-none bg-transparent px-1.5 leading-6 outline-none placeholder:text-quiet short:col-span-1 short:col-start-2 short:row-start-1 short:my-2 short:px-0" onPaste={e => { const p = [...e.clipboardData.files].filter(f => f.type.startsWith('image/')); if (p.length) { e.preventDefault(); addPhotos(p); } }} onKeyDown={e => { if (e.key === 'Enter' && (ctrl ? e.ctrlKey : !e.shiftKey) && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form.requestSubmit(); } }} />
           <Hint t={T.addPhotos} side="top"><button type="button" id="addPhotos" className="icon-btn short:col-start-1 short:row-start-1 short:mb-1" aria-label={T.addPhotos} onClick={() => choice.current.click()}><Paperclip size={18} /></button></Hint>
           <div className="flex min-w-0 items-center gap-1.5 short:hidden">{!isNew && <AgentChip k={recipient} />}<ModelPicker k={chat} /></div>
-          <button type="button" id="stop" hidden={!works && !stopped} className={clsx('btn col-start-3 short:row-start-1 short:mb-px', stopped && 'main')} onClick={stopOrResume}>{stopped ? <Play size={14} fill="currentColor" /> : <Square size={12} fill="currentColor" />}<span id="stopText">{stopped ? T.resume : T.stop}</span></button>
-          <button id="send" aria-label={T.send} disabled={!allowed} className={clsx('col-start-4 grid size-10 place-items-center rounded-full transition-transform active:scale-95 disabled:opacity-40 short:row-start-1', stopped ? 'bg-tint text-ink' : 'bg-solid text-on-solid')}><ArrowUp size={19} strokeWidth={2.4} /></button>
+          <button type="button" id="stop" hidden={!works && !stopped} className={clsx('btn col-start-3 short:row-start-1 short:mb-px', stopped && 'main', dictating && 'max-[1000px]:hidden! short:hidden!')} onClick={stopOrResume}>{stopped ? <Play size={14} fill="currentColor" /> : <Square size={12} fill="currentColor" />}<span id="stopText">{stopped ? T.resume : T.stop}</span></button>
+          <Microphone disabled={!allowed} className="col-start-4 short:row-start-1" />
+          <button id="send" aria-label={T.send} disabled={!allowed} className={clsx('col-start-5 grid size-10 place-items-center rounded-full transition-transform active:scale-95 disabled:opacity-40 short:row-start-1', stopped ? 'bg-tint text-ink' : 'bg-solid text-on-solid')}><ArrowUp size={19} strokeWidth={2.4} /></button>
         </div></form></div></div>
     {isNew && <Ideas />}
   </main>;

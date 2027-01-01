@@ -1,5 +1,5 @@
 // The main process: the window, project folders and the link between the interface and the team engine.
-import { app, BrowserWindow, ipcMain, powerSaveBlocker, protocol, screen, session, shell, nativeTheme, dialog, Notification } from 'electron';
+import { app, BrowserWindow, ipcMain, net, powerSaveBlocker, protocol, screen, session, shell, nativeTheme, dialog, Notification, utilityProcess } from 'electron';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs';
@@ -27,6 +27,7 @@ import { THEMES, SIZES } from './appearance.mjs';
 import { LANGUAGES } from './i18n.mjs';
 import { watchUpdates } from './updates.mjs';
 import { UpdateHandover, setBoundsExactly } from './update-handover.mjs';
+import { Dictation } from './dictation.mjs';
 
 const HERE = import.meta.dirname, HIDDEN = process.argv.includes('--hidden');
 // Installed app: projects in Documents, conversations in the app data. Development and tests: everything in one folder.
@@ -83,6 +84,7 @@ function saveSettings() {
 const skillLibrary = new SkillLibrary(path.join(ROOT, 'umiejetnosci'), logLine), models = new Models(path.join(ROOT, 'modele.json'), { log: logLine, folder: ROOT }), agents = new Agents(settings, saveSettings, { skills: () => skillLibrary.known(), models: () => models.known() });
 /** Asks Claude Code about the account's models. When the list is new, the window gets it at once. */
 async function refreshModels() { if (await models.refresh(claude) && win && !win.isDestroyed()) win.webContents.send('event', 'models', models.list(), null); }
+const dictation = new Dictation({ root: path.join(ROOT, 'modele-mowy'), log: logLine, fetch: (u, o) => net.fetch(u, o), fork: folder => utilityProcess.fork(path.join(HERE, 'dictation-worker.mjs'), [folder], { serviceName: 'OpenBlips dictation', stdio: 'ignore' }), tell: d => { if (win && !win.isDestroyed()) win.webContents.send('event', 'dictation', d, null); } });
 const updateHandover = new UpdateHandover({ root: ROOT, updateWindow: separateRoot ? path.join(ROOT, 'update-window') : path.join(app.getPath('temp'), `${app.getName()}-update`), log: logLine });
 /** Where we come back from after an update. The installer adds `--updated`, also when the previous version could not remember anything yet. */
 const restored = updateHandover.collect(app.getVersion()) ?? (process.argv.includes('--updated') ? { fromVersion: null, fresh: true, succeeded: true } : null), afterUpdate = !!restored?.fresh;
@@ -293,7 +295,10 @@ app.whenReady().then(() => {
   for (const id of projects.keys()) scheduleResume(id);
   setTimeout(checkRoutines, 3000).unref(); setInterval(checkRoutines, 20000).unref();
   serve(session.defaultSession);
-  session.defaultSession.setPermissionRequestHandler((_w, _p, ok) => ok(false));
+  // The only thing allowed is sound from the microphone for our own page. A project in the preview is a frame of the same window, so the frame and the address matter too.
+  const ourPage = (w, address, d) => !!win && w === win.webContents && d.isMainFrame && String(address).startsWith('file:');
+  session.defaultSession.setPermissionRequestHandler((w, p, ok, d) => ok(p === 'media' && ourPage(w, d.requestingUrl, d) && d.mediaTypes?.length === 1 && d.mediaTypes[0] === 'audio'));
+  session.defaultSession.setPermissionCheckHandler((w, p, address, d) => p !== 'media' || (ourPage(w, address, d) && d.mediaType === 'audio'));
   win = new BrowserWindow({
     width: 1360, height: 860, ...(afterUpdate && onScreen(restored.bounds)), minWidth: 900, minHeight: 580, show: !HIDDEN && !afterUpdate, title: 'OpenBlips', backgroundColor: WINDOW_BACKDROP(),
     titleBarStyle: 'hidden', titleBarOverlay: TITLE_BAR(),
@@ -309,7 +314,7 @@ app.whenReady().then(() => {
     if (workingIds.length && !HIDDEN && dialog.showMessageBoxSync(win, { type: 'question', title: 'OpenBlips', message: workingIds.length === 1 ? T().stillWorking(workingIds[0].name) : T().stillWorkingMany(workingIds.length), detail: T().afterClosing, buttons: [T().closeApp, T().stay], defaultId: 1, cancelId: 1, noLink: true })) return e.preventDefault();
     // The save must show work in progress; only then are the agents stopped.
     for (const p of workingIds) storage.save(p.id, () => projects.get(p.id).team.snapshot());
-    storage.flush(); closing = true; keepAwake();
+    storage.flush(); closing = true; keepAwake(); dictation.close();
     for (const { team, browser } of projects.values()) { team.stop(); browser.close(); }
   });
   nativeTheme.on('updated', () => { if (win && !win.isDestroyed()) { win.setTitleBarOverlay(TITLE_BAR()); win.setBackgroundColor(WINDOW_BACKDROP()); } });
@@ -369,7 +374,9 @@ app.whenReady().then(() => {
     lineup: (id, list) => z(id)?.team.changeLineup(Array.isArray(list) ? list.map(String) : []) ?? false,
     checkForUpdates: async () => (newVersion ? 'ready' : install ? install.check() : 'off'),
     projectsFolder: () => shell.openPath(PROJECTS),
-    page: n => { const u = { claude: 'https://claude.com/claude-code', github: 'https://github.com/OpenBlips/openblips', releases: 'https://github.com/OpenBlips/openblips/releases', plans: 'https://claude.com/pricing' }[n]; if (u) shell.openExternal(u); },
+    speech: () => dictation.state(), downloadSpeech: () => dictation.download(), stopDownload: () => dictation.cancel(), deleteSpeech: () => dictation.remove(), prepareSpeech: () => dictation.warmUp(), recognizeSpeech: samples => dictation.recognize(samples),
+    microphoneSettings: () => shell.openExternal('ms-settings:privacy-microphone'),
+    page: n => { const u = { claude: 'https://claude.com/claude-code', github: 'https://github.com/OpenBlips/openblips', releases: 'https://github.com/OpenBlips/openblips/releases', plans: 'https://claude.com/pricing', speech: 'https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3' }[n]; if (u) shell.openExternal(u); },
     create: (t, changes) => newProject(content(t) || T().newProject, changes),
     open: id => { const p = z(id); return p ? { state: p.team.state, entries: p.team.entries, thinking: p.team.thinking, agents: agentsOfProject(String(id)) } : null; },
     sendMessage: async (id, t, d) => {

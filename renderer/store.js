@@ -10,11 +10,13 @@ const api = window.team, listeners = new Set(), drafts = new Map(), deleting = n
 /** The panel on the right remembers whether it was open, which tab it showed and how wide it was. */
 const OLD_TABS = { podglad: 'preview', postep: 'progress', pliki: 'files' };     // saved by versions up to 0.7.1
 const PANEL = (() => { try { const d = JSON.parse(localStorage.getItem('panel')) ?? {}, tab = d.tab ?? OLD_TABS[d.karta], panelWidth = d.panelWidth ?? d.szerPanelu; return { panel: d.panel === true, tab: ['preview', 'progress', 'files'].includes(tab) ? tab : 'progress', panelWidth: Number.isFinite(panelWidth) ? panelWidth : 440 }; } catch { return { panel: false, tab: 'progress', panelWidth: 440 }; } })();
-let s = { done: false, roles: {}, agents: {}, projectAgents: {}, models: [], skills: [], language: null, version: '', folder: '', settings: {}, section: null, agent: null, scope: 'everywhere', intro: false, claude: { ok: true }, checking: false, projects: {}, active: null, entries: [], state: null, thinking: null, unread: {}, archive: [], archiveOpen: false, toast: null, routinesOfProject: null, lateRoutines: [], preview: null, chat: null, ...PANEL, renaming: null, fresh: null, newVersion: null, update: null, updateTo: null, updateOrigin: null, updateLater: false, updatedTo: null, photos: [] };
+let s = { done: false, roles: {}, agents: {}, projectAgents: {}, models: [], skills: [], language: null, version: '', folder: '', settings: {}, section: null, agent: null, scope: 'everywhere', intro: false, claude: { ok: true }, checking: false, projects: {}, active: null, entries: [], state: null, thinking: null, unread: {}, archive: [], archiveOpen: false, toast: null, speech: null, speechDialog: false, speechProblem: null, dictation: null, routinesOfProject: null, lateRoutines: [], preview: null, chat: null, ...PANEL, renaming: null, fresh: null, newVersion: null, update: null, updateTo: null, updateOrigin: null, updateLater: false, updatedTo: null, photos: [] };
 const set = z => { s = { ...s, ...(typeof z === 'function' ? z(s) : z) }; listeners.forEach(f => f()); };
 const sub = f => { listeners.add(f); return () => listeners.delete(f); };
 export const useStore = f => useSyncExternalStore(sub, () => f(s));
 export { set };
+/** The state outside components. */
+export const current = () => s;
 /** Whether the update overlay covers the window now (for keyboard shortcuts). */
 export const isUpdating = () => s.update === 'running' || s.update === 'done';
 const field = () => document.getElementById('field');
@@ -28,6 +30,12 @@ const without = (o, k) => { const { [k]: _, ...r } = o; return r; };
 function switchTo(id, rest) {
   const draft = drafts.get(id); if (field()) { drafts.set(s.active, { text: field().value, photos: s.photos }); field().value = draft?.text ?? ''; }
   set({ active: id, photos: draft?.photos ?? [], preview: null, chat: null, thinking: null, fresh: null, ...rest }); focusField();
+}
+/** Dictated text goes where the cursor is. When the user has moved to another project, it waits in the draft of the one where the recording started. */
+export function addText(id, text) {
+  const space = (t, before, after) => (before && !/\s$/.test(before) ? ' ' : '') + t + (after && !/^[\s.,;:!?)]/.test(after) ? ' ' : '');
+  if (id === s.active && field()) { const p = field(), at = p.selectionStart, to = p.selectionEnd; p.setRangeText(space(text, p.value.slice(0, at), p.value.slice(to)), at, to, 'end'); focusField(); return; }
+  const d = drafts.get(id); drafts.set(id, { photos: [], ...d, text: (d?.text ?? '') + space(text, d?.text, '') }); notify(T.dictation.waits(s.projects[id]?.name ?? T.newProject));
 }
 let attempt = 0;
 export async function open(id) {
@@ -122,9 +130,11 @@ export function rename(id, n) { set({ renaming: null }); n = n.trim(); if (n && 
 export const files = id => api.folder(id ?? s.active), openInBrowser = () => api.openInBrowser(s.active), signInNow = () => api.signInNow();
 /* ── updating. update: null, 'waiting' (until the team finishes), 'running', 'done'; in the stand-in window also 'long' and 'manually' ── */
 const working = () => Object.values(s.projects).some(p => p.phase === 'work');
+/** An update that waits starts when neither the team nor dictation is busy. */
+export function continueUpdate() { const free = () => s.update === 'waiting' && !working() && !s.dictation; if (free()) setTimeout(() => { if (free()) { set({ update: null }); startUpdate(); } }, TEST ? 0 : 2500); }
 export const painted = () => api.painted(), openApp = () => api.openApp(), dontWait = () => set({ update: null });
 export async function startUpdate(origin = null) {
-  if (s.update === 'running' || !s.newVersion) return; if (working()) return set({ update: 'waiting', updateOrigin: null, updateLater: false });
+  if (s.update === 'running' || !s.newVersion) return; if (working() || s.dictation) return set({ update: 'waiting', updateOrigin: null, updateLater: false });
   if (field()) drafts.set(s.active, { text: field().value, photos: s.photos });
   set({ update: 'running', updateTo: s.newVersion, updateOrigin: origin, updateLater: false });
   const list = [...drafts].filter(([, d]) => d.text || d.photos?.length).map(([id, d]) => ({ id, text: d.text, photos: d.photos ?? [] }));
@@ -136,7 +146,8 @@ export const dismissDone = () => { set({ update: null, section: null, updatedTo:
 /** The stand-in window: only the animation, no projects. */
 export async function startUpdateWindow() { const d = await api.updateWindow(); s = { ...s, settings: d.settings }; motion(); acceptLanguage(d.language, { models: d.models, agents: d.agents }); set({ done: true, update: 'running', updateTo: d.toVersion }); }
 let clock;
-export function notify(text, undo) { clearTimeout(clock); set({ toast: { text, undo } }); clock = setTimeout(() => set({ toast: null }), 15000); }
+/** `undo` is the action of the button, `label` its name when it is not "Undo". */
+export function notify(text, undo, label) { clearTimeout(clock); set({ toast: { text, undo, label } }); clock = setTimeout(() => set({ toast: null }), 15000); }
 export async function preview() { const address = await api.preview(s.active); if (address) set({ preview: address }); else notify(T.filesMissing); }
 /** A copy of the user's folder as a new project. */
 export async function openExisting() { const r = await api.openFolder(); if (!r) return; if (!r.id) return notify(T.folderRefused[r.reason] ?? T.folderRefused.error); set({ toast: null }); await open(r.id); }
@@ -168,9 +179,10 @@ api.listen((type, d, id) => {
   if (type === 'project') {
     const previous = s.projects[id], isNew = id !== s.active && ((d.asks && !previous?.asks) || (d.phase !== 'work' && previous?.phase === 'work'));
     set({ projects: { ...s.projects, [id]: d }, ...(isNew && { unread: { ...s.unread, [id]: true } }) });
-    if (s.update === 'waiting' && !working()) setTimeout(() => { if (s.update === 'waiting' && !working()) { set({ update: null }); startUpdate(); } }, TEST ? 0 : 2500); return;
+    return continueUpdate();
   }
   if (type === 'lateRoutines') return set({ lateRoutines: d });
+  if (type === 'dictation') return set({ speech: d });
   if (type === 'update') return set({ newVersion: d, updateLater: d === s.newVersion && s.updateLater });
   if (type === 'updateWindow') return set({ update: d });
   if (type === 'models') return set({ models: d, roles: buildRoles(s.projectAgents, d) });
@@ -186,10 +198,10 @@ function acceptLanguage(language, z = {}) { setLanguage(language); const agents 
 /** Changing the language draws the window again, so the unsent text has to be carried over. */
 export async function changeLanguage(choice) { const t = field()?.value, j = await api.language(choice); acceptLanguage(j); requestAnimationFrame(() => { if (field() && t) field().value = t; }); }
 export async function start() {
-  // Routines are asked for last: start() can take seconds, and a list read earlier would cover a newer one that came in the meantime.
-  const r = await api.start(), lateRoutines = await api.lateRoutines(), projects = Object.fromEntries(r.projects.map(p => [p.id, p]));
+  // Routines and the speech model are asked for last: start() can take seconds, and a state read earlier would cover a newer one that came in the meantime.
+  const r = await api.start(), [lateRoutines, speech] = await Promise.all([api.lateRoutines(), api.speech()]), projects = Object.fromEntries(r.projects.map(p => [p.id, p]));
   s = { ...s, settings: r.settings, skills: r.skills }; motion(); setClock(r.settings.clock); acceptLanguage(r.language, { models: r.models, agents: r.agents });
-  set({ done: true, lateRoutines, newVersion: r.newVersion, folder: r.folder, version: r.version, claude: r.claude, intro: !r.settings.welcomed && !r.projects.length, projects, ...(r.restored?.fresh && r.restored.succeeded && { update: 'done', updateTo: r.version }) });
+  set({ done: true, lateRoutines, speech, newVersion: r.newVersion, folder: r.folder, version: r.version, claude: r.claude, intro: !r.settings.welcomed && !r.projects.length, projects, ...(r.restored?.fresh && r.restored.succeeded && { update: 'done', updateTo: r.version }) });
   for (const d of r.restored?.drafts ?? []) drafts.set(d.id, { text: d.text, photos: d.photos.map((z, i) => ({ ...z, id: `p${i}` })) });
   const p = r.restored, last = p?.fresh ? s.projects[p.active] ?? (p.fromVersion && p.active === null ? null : inOrder(s.projects)[0]) : inOrder(s.projects)[0]; if (last) await open(last.id); else newProject(); refreshArchive();
   // The draft returns to the field only once the field is on the screen.

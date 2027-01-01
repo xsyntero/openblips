@@ -11,6 +11,7 @@ import { Rail, Panel, OUTSIDE_PANEL, Relay } from './team.jsx';
 import { Settings } from './settings.jsx';
 import { Blocker, Introduction } from './introduction.jsx';
 import { UpdateOverlay } from './update.jsx';
+import { SpeechDialog } from './dictation.jsx';
 
 const mq = matchMedia('(min-width:1120px)'), useWideView = () => useSyncExternalStore(f => { mq.addEventListener('change', f); return () => mq.removeEventListener('change', f); }, () => mq.matches);
 
@@ -54,6 +55,7 @@ export function AppWindow() {
     <AnimatePresence>{!wideView && panel && <motion.div key="panel" className="fixed inset-y-(--gap) right-(--gap) z-10 w-[min(420px,calc(100vw-120px))] rounded-[22px] shadow-[-12px_0_32px_-12px_rgb(0_0_0/.3)]" initial={{ x: 440 }} animate={{ x: 0 }} exit={{ x: 440 }}><Panel overlay /></motion.div>}</AnimatePresence>
     <AnimatePresence>{address && <Preview key="preview" address={address} />}</AnimatePresence>
     <Settings />
+    <SpeechDialog />
     {intro ? <Introduction /> : blocker && <Blocker />}
     <UpdateOverlay />
   </div></Hints>;

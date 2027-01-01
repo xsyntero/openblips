@@ -33,6 +33,7 @@
     "@anthropic-ai/sdk": "1.25.0",
     "@modelcontextprotocol/sdk": "1.32.3",
     "electron-updater": "6.8.11",
+    "sherpa-onnx-node": "2.0.4",
     "zod": "4.6.7"
   },
   "productName": "OpenBlips",

@@ -14,6 +14,8 @@ import { clsx, AgentName, FIELD, Toggle, Face, Choice } from './primitives.jsx';
 import { Connect } from './introduction.jsx';
 import { Toast } from './projects.jsx';
 import { Wordmark, LogoMark } from './logo.jsx';
+import { MintButton, SpeechProgress } from './dictation.jsx';
+import { deleteSpeech, stopDownload } from '../dictation.js';
 
 const Spark = p => <svg width={p.size} height={p.size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6" /></svg>;
 const SECTIONS = { general: SlidersHorizontal, look: Palette, team: UsersRound, work: Workflow, claude: Spark, data: Database, o: Info };
@@ -47,10 +49,15 @@ function WorkSection() {
     <Choose k="questions" title={T.questionsTitle} description={T.questionsHint} options={['normalQuestions', 'fewQuestions', 'noQuestions'].map(x => [x, T.questionLevels[x]])} /><SettingSwitch k="autoStart" title={T.autoStart} description={T.autoStartHint} /><SettingSwitch k="remember" title={T.remember} description={T.rememberHint} /><Choose k="fixRounds" title={T.fixRounds} description={T.fixRoundsHint} options={[[0, T.noFixRounds], [1, '1'], [2, '2'], [4, '4']]} />
     <SettingSwitch k="stayAwake" title={T.stayAwake} description={T.stayAwakeHint} /><SettingSwitch k="autoResume" title={T.autoResume} description={T.autoResumeHint} /></>;
 }
+function SpeechModel() {
+  const speech = useStore(s => s.speech), t = T.dictation, size = Math.round(speech.total / 1e6);
+  return <Row title={t.title} description={<><span id="speechState" className="block">{t.states[speech.state](size)}</span><span className="mt-1 block">{t.credit} <button type="button" className="link" onClick={() => page('speech')}>{t.about}</button></span></>}>
+    {speech.state === 'ready' ? <button type="button" id="deleteSpeech" className="btn" onClick={deleteSpeech}>{t.delete}</button> : speech.state === 'downloading' ? <><button type="button" className="btn" onClick={stopDownload}>{t.stop}</button><SpeechProgress speech={speech} /></> : <MintButton id="getSpeech" onClick={() => set({ speechDialog: true })}>{speech.done ? t.resume : t.download}</MintButton>}</Row>;
+}
 function DataSection() {
   const folder = useStore(s => s.folder);
   return <><Row title={T.backup} description={T.backupHint}><div className="flex flex-wrap gap-2"><button type="button" id="saveBackup" className="btn" onClick={saveBackup}>{T.backupSave}</button><button type="button" id="loadBackup" className="btn" onClick={loadBackup}>{T.backupLoad}</button></div></Row>
-    <Row title={T.projectsFolder} description={<span className="selectable">{folder}</span>}><button type="button" className="btn" onClick={projectsFolder}>{T.openFolder}</button></Row></>;
+    <Row title={T.projectsFolder} description={<span className="selectable">{folder}</span>}><button type="button" className="btn" onClick={projectsFolder}>{T.openFolder}</button></Row><SpeechModel /></>;
 }
 function Team() {
   const mode = useStore(s => s.settings.mode), models = useStore(s => s.models), teamModel = useStore(s => s.settings.teamModel), agents = useStore(s => s.agents), roles = useStore(s => s.roles), list = Object.keys(agents).filter(k => !agents[k].deleted), packed = list.filter(k => agents[k].custom).length >= 6;
