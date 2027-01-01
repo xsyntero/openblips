@@ -38,14 +38,14 @@ export class SkillLibrary {
     this.own.clear(); let list = []; try { list = fs.readdirSync(this.folder, { withFileTypes: true }); } catch { return; }
     for (const e of list) if (e.isDirectory() && /^m-[a-z0-9]{4,12}$/.test(e.name)) try {
       const where = path.join(this.folder, e.name), files = index(where), mainFile = files.find(p => MAIN_FILE.test(p)), d = parseSkill(fs.readFileSync(path.join(where, mainFile), 'utf8')); let info = {}; try { info = readSkillInfo(JSON.parse(fs.readFileSync(path.join(where, '.info.json'), 'utf8'))); } catch {}
-      this.own.set(e.name, { id: e.name, name: (d.name ?? String(info.folder ?? e.name)).slice(0, 60), description: (d.description ?? '').slice(0, 500), addedAt: Number(info.addedAt) || 0, content: d.content, files: files.filter(p => p !== mainFile) });
+      this.own.set(e.name, { id: e.name, name: (d.name ?? String(info.folder ?? e.name)).slice(0, 60), description: (d.description ?? '').slice(0, 500), source: info.source ?? null, addedAt: Number(info.addedAt) || 0, content: d.content, files: files.filter(p => p !== mainFile) });
     } catch (x) { this.log('skill skipped', e.name, x.message); }
   }
-  /** The user's own skills, without content. */
-  list() { return [...this.own.values()].sort((a, b) => a.addedAt - b.addedAt).map(({ id, name, description: describe, files }) => ({ id, name, description: describe, files: files.length })); }
+  /** The user's own skills, without content. `source`: the GitHub repository it came from, or null for a folder on the disk. */
+  list() { return [...this.own.values()].sort((a, b) => a.addedAt - b.addedAt).map(({ id, name, description: describe, files, source }) => ({ id, name, description: describe, files: files.length, source: source?.repo ?? null })); }
   known() { return [...Object.keys(BUILT_IN), ...this.own.keys()]; }
   /** Name and description for the agent. */
-  description(id) { const m = this.own.get(id); return m ? { name: m.name, description: m.description || 'The user added this skill without a description.', custom: true } : Object.hasOwn(BUILT_IN, id) ? { name: id, description: BUILT_IN[id].description, custom: false } : null; }
+  description(id) { const m = this.own.get(id); return m ? { name: m.name, description: m.description || 'The user added this skill without a description.', custom: true, fromWeb: !!m.source } : Object.hasOwn(BUILT_IN, id) ? { name: id, description: BUILT_IN[id].description, custom: false } : null; }
   files(id) { return this.own.get(id)?.files ?? []; }
   /** The content of a skill or of one of its files. Only what is in the index, so the path cannot leave the folder. */
   text(id, file = null) {
@@ -53,19 +53,27 @@ export class SkillLibrary {
     const p = this.files(id).find(x => x === String(file).replaceAll('\\', '/').replace(/^\.\//, '')); if (!p) return null;
     try { const b = fs.readFileSync(path.join(this.folder, id, p)); return b.includes(0) ? null : b.toString('utf8').slice(0, MAX_READ); } catch { return null; }
   }
-  /** Copies a skill from the user's folder. The original is not touched. */
-  add(source) {
+  /** Copies a skill from the user's folder. The original is not touched. `origin`: { repo, path, commit, license } of a skill from GitHub. */
+  add(source, origin = null) {
     if (this.own.size >= MAX_OWN) return { reason: 'tooMany' };
     let files, target = null; try {
       files = index(source); const mainFile = files.find(p => MAIN_FILE.test(p)); if (!mainFile) return { reason: 'fileMissing' };
       if (!parseSkill(fs.readFileSync(path.join(source, mainFile), 'utf8')).content) return { reason: 'empty' };
       let id; do id = `m-${Math.random().toString(36).slice(2, 8).padEnd(6, '0')}`; while (fs.existsSync(path.join(this.folder, id)));
       target = path.join(this.folder, id); for (const p of files) { const d = path.join(target, p); fs.mkdirSync(path.dirname(d), { recursive: true }); fs.copyFileSync(path.join(source, p), d); }
-      fs.writeFileSync(path.join(target, '.info.json'), JSON.stringify({ folder: path.basename(source), addedAt: Date.now() })); this.load(); return this.own.has(id) ? { id } : { reason: 'error' };
+      fs.writeFileSync(path.join(target, '.info.json'), JSON.stringify({ folder: origin ? path.posix.basename(origin.path || origin.repo) : path.basename(source), addedAt: Date.now(), ...(origin && { source: origin }) })); this.load(); return this.own.has(id) ? { id } : { reason: 'error' };
     } catch (e) {
       if (e.reason) return { reason: e.reason }; if (!files) return { reason: 'fileMissing' };
       this.log('skill not added', e.message); if (target) try { this.stash(path.basename(target)); } catch {} return { reason: 'error' };
     }
+  }
+  /** Adds a downloaded skill: path → bytes. The files wait in a temporary folder until all of them are there. */
+  addDownloaded(files, origin) {
+    let tmp = null; try {
+      fs.mkdirSync(this.folder, { recursive: true }); tmp = fs.mkdtempSync(path.join(this.folder, '_download-'));
+      for (const [p, b] of files) { const d = path.resolve(tmp, p); if (!d.startsWith(tmp + path.sep)) return { reason: 'error' }; fs.mkdirSync(path.dirname(d), { recursive: true }); fs.writeFileSync(d, b); }
+      return this.add(tmp, origin);
+    } catch (e) { this.log('downloaded skill not saved', e.message); return { reason: 'error' }; } finally { if (tmp) try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {} }
   }
   /** The user's own skills for a settings backup, with the content of their files. */
   pack() { return [...this.own.keys()].map(id => { const where = path.join(this.folder, id); return { id, files: Object.fromEntries([...index(where), '.info.json'].filter(p => fs.existsSync(path.join(where, p))).map(p => [p, fs.readFileSync(path.join(where, p)).toString('base64')])) }; }); }

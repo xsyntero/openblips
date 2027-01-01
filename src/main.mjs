@@ -1,5 +1,5 @@
 // The main process: the window, project folders and the link between the interface and the team engine.
-import { app, BrowserWindow, ipcMain, powerSaveBlocker, protocol, screen, session, shell, nativeTheme, dialog, Notification } from 'electron';
+import { app, BrowserWindow, ipcMain, powerSaveBlocker, protocol, screen, session, shell, nativeTheme, dialog, net, Notification } from 'electron';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs';
@@ -20,6 +20,7 @@ import { dueRoutines } from './routines.mjs';
 import { saveZip } from './zip.mjs';
 import { Agents, MODES } from './agents.mjs';
 import { SkillLibrary } from './skills.mjs';
+import { findSkills, downloadSkill } from './github-skill.mjs';
 import { Models } from './models.mjs';
 import { gather, accept, conversation } from './settings-backup.mjs';
 import { resumeDelay } from './update-schedule.mjs';
@@ -56,7 +57,7 @@ function serve(s) {
 }
 
 const BACKDROP = () => (nativeTheme.shouldUseDarkColors ? '#111013' : '#efedf3'), SCREEN = () => (nativeTheme.shouldUseDarkColors ? '#1c1b1e' : '#ffffff'), TITLE_BAR = () => ({ color: '#00000000', symbolColor: nativeTheme.shouldUseDarkColors ? '#a9a6ae' : '#1b1a1f', height: Math.round(52 * settings.size) });
-let win, claude = null, closing = false, install = null, newVersion = null;
+let foundSkills = null, win, claude = null, closing = false, install = null, newVersion = null;
 const logLine = (...t) => { const l = `${new Date().toISOString().slice(11, 19)} ${t.join(' ')}`; console.log(l); fs.promises.appendFile(path.join(ROOT, 'dziennik.log'), `${l}\n`).catch(() => {}); };
 fs.mkdirSync(PROJECTS, { recursive: true });
 try { const d = path.join(ROOT, 'dziennik.log'); if (fs.statSync(d).size > 2e6) fs.renameSync(d, `${d}.stary`); } catch {}
@@ -344,6 +345,13 @@ app.whenReady().then(() => {
       const w = skillLibrary.add(filePaths[0]), r = agents.roles()[String(k)]; if (w.id && r) agents.change(String(k), { skillIds: [...r.skillIds, w.id] });
       return { ...w, skills: skillLibrary.list(), agents: agents.forWindow() };
     },
+    /** Skills behind a GitHub link. What was found stays here, so the window can only pick one of them. */
+    findWebSkills: async link => { try { foundSkills = await findSkills(link, net.fetch); return { repo: foundSkills.repo, skills: foundSkills.skills.map(({ path: p, name, description, content, license, programs, tooLarge, files }) => ({ path: p, name, description, content, license, programs, tooLarge, files: files.length })) }; } catch (e) { if (!e.reason) logLine('skill link not checked', e.message); return { reason: e.reason ?? 'error', when: e.when ?? null }; } },
+    addWebSkill: async (k, p) => {
+      const f = foundSkills, x = f?.skills.find(s => s.path === p); if (!x) return { reason: 'error' }; let w; try { w = skillLibrary.addDownloaded(await downloadSkill(f, x, net.fetch), { repo: f.repo, path: x.path, commit: f.commit, license: x.license }); } catch (e) { if (!e.reason) logLine('skill not downloaded', e.message); return { reason: e.reason ?? 'error', when: e.when ?? null }; }
+      const r = agents.roles()[String(k)]; if (w.id && r) agents.change(String(k), { skillIds: [...r.skillIds, w.id] }); return { ...w, skills: skillLibrary.list(), agents: agents.forWindow() };
+    },
+    seeWebSkill: p => { if (foundSkills?.skills.some(s => s.path === p)) shell.openExternal(`https://github.com/${foundSkills.repo}/tree/${foundSkills.commit}/${p.split('/').map(encodeURIComponent).join('/')}`); },
     deleteSkill: id => { skillLibrary.remove(String(id)); return { skills: skillLibrary.list(), agents: agents.forWindow() }; },
     skillContent: id => skillLibrary.text(String(id)),
     /** Agents with the overrides of one project. For a project that does not exist yet the window passes the overrides themselves. */

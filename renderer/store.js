@@ -1,7 +1,7 @@
 // The state of the window and the connection with the main process. Components only read the state and call actions.
 import { useSyncExternalStore } from 'react';
 import { MotionGlobalConfig } from 'motion/react';
-import { T, setLanguage, setNames, setClock } from './text.js';
+import { T, setLanguage, setNames, setClock, timeOf } from './text.js';
 import { COLORS } from '../src/appearance.mjs';
 import { modelName } from '../src/model-names.mjs';
 import { prepare } from './photos.js';
@@ -92,6 +92,12 @@ export async function changeTeamModel(m) { const r = await api.teamModel(m); set
 export const agentInstructions = (k, inProject) => api.instructions(k, inProject ? s.active : null), skillContent = id => api.skillContent(id);
 /** Copies a skill from the user's folder and turns it on for the agent whose screen asked for it. */
 export async function addSkill(k) { const r = await api.addSkill(k); if (!r) return; set({ skills: r.skills }); await acceptAgents(r.agents); notify(r.id ? T.skillAdded : T.skillError[r.reason] ?? T.skillError.error); }
+const webSkillError = r => (r.reason === 'limited' ? T.webSkillError.limited(r.when ? timeOf(r.when) : null) : T.webSkillError[r.reason] ?? T.webSkillError.error);
+/** The skills behind a GitHub link, or `error`: what to tell the user. */
+export async function findWebSkills(link) { const r = await api.findWebSkills(link); return r.reason ? { error: webSkillError(r) } : r; }
+/** Downloads one of the skills just found and turns it on for the agent. Returns what went wrong, or null. */
+export async function addWebSkill(k, path) { const r = await api.addWebSkill(k, path); if (!r.id) return webSkillError(r); set({ skills: r.skills }); await acceptAgents(r.agents); notify(T.skillAdded); return null; }
+export const seeWebSkill = path => api.seeWebSkill(path);
 export async function deleteSkill({ id, name }) { const r = await api.deleteSkill(id); set({ skills: r.skills }); await acceptAgents(r.agents); notify(T.skillDeleted(name)); }
 export async function saveBackup() { const r = await api.saveBackup(); if (r !== null) notify(r ? T.backupSaved : T.backupError); }
 export async function loadBackup() {

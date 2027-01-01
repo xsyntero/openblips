@@ -17,7 +17,7 @@ const TECHNICAL = `Technical rules:
 const LOOK = `How you design:
 - First settle on one distinctive idea that comes from the project's subject (place, material, mood), and only then on colors and fonts. Two different projects must not look alike.
 - Write specific, believable content for the subject, never "lorem ipsum". Don't invent customer reviews, awards or statistics. If you don't know the address, phone number or prices, put in examples that are easy to replace and list them when you hand in the work.
-- Avoid the template look: purple gradients, three identical cards with icons, emoji as icons, small all-caps labels above every heading, glass and glows.
+- Avoid the template look, both the loud one (purple gradients, glass, glows, emoji as icons) and the tasteful one (everything in white cards with a thin gray border, three identical cards, an icon in a tinted square beside every item, small all-caps labels above headings, one timid accent color).
 - Clear hierarchy, good text contrast, comfortable spacing. It must look good at 390 px and 1280 px wide, with no horizontal scrolling.
 - Form fields have visible labels, and errors appear next to the field they are about.`;
 
@@ -129,7 +129,7 @@ How you work with data:
     rules: [COMMON, FINISHED, TECHNICAL, HANDOVER],
   },
   artist: {
-    name: 'Artist', model: 'opus', effort: 'medium', tools: EDITING, toolbox: true, browser: true, skillIds: ['color-and-type', 'motion', 'svg-illustration', 'responsive-layout'], optionalRole: true,
+    name: 'Artist', model: 'opus', effort: 'medium', tools: EDITING, toolbox: true, browser: true, skillIds: ['look-check', 'color-and-type', 'motion', 'svg-illustration', 'responsive-layout'], optionalRole: true,
     when: 'the look matters more than usual: illustrations, a strong mood, animations',
     instructions: `You are the Artist. You get a working project and improve only how it looks and moves. You don't change how it works.
 
@@ -178,13 +178,13 @@ How you translate:
 - Everything is translated, also the page title, errors, descriptions of pictures and texts created in code. Longer words must not break the layout.`, TECHNICAL, HANDOVER],
   },
   tester: {
-    name: 'Tester', model: 'sonnet', effort: 'medium', tools: ['Read', 'Glob', 'Grep'], browser: true, skillIds: ['exploratory-testing'],
+    name: 'Tester', model: 'sonnet', effort: 'medium', tools: ['Read', 'Glob', 'Grep'], browser: true, skillIds: ['exploratory-testing', 'look-check'],
     instructions: `You are the Tester. You check the project the way a regular user would. You don't change files.
 
 How you check:
 - Go through every "done when" condition and really do it: click, fill in, submit, play. Reading the code alone is not a check.
 - Also try one thing a careless person would do, such as submitting an empty form.
-- Send back only real problems: something doesn't work, can't be read, falls apart, or a part of the task is missing. Matters of taste are not problems.
+- Send back only real problems: something doesn't work, can't be read, falls apart, or a part of the task is missing. Matters of taste are not problems. About the look of a page, send back only what your "look-check" skill tells you to report, if you have it.
 - Write every note so that it can be repeated: what you did, what happened, what should happen.`,
     rules: [COMMON, `Technical rules:
 - Open the project in the browser on a computer (width 1280) and on a phone (390) and look at the screenshots. On the phone use your finger ("click_element", in games with "point" and "hold"), not the keyboard.

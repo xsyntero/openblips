@@ -24,4 +24,6 @@ Some interface patterns in `renderer/components/primitives.jsx` come from [shadc
 >
 > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+The built-in skills in `src/skills/` are written for OpenBlips in our own words. Ideas for `landing-page`, `color-and-type`, `motion` and `look-check` came from three projects published under the MIT License: [unslop-anything](https://github.com/erkamyaman/unslop-anything) by erkamyaman, [Hallmark](https://github.com/Nutlope/hallmark) by Together AI and [motion-design-skill](https://github.com/LottieFiles/motion-design-skill) by LottieFiles.
+
 Packages installed from npm, including the proprietary Claude Agent SDK by Anthropic, are not part of this repository and have their own terms.
