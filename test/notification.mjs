@@ -10,6 +10,6 @@ try {
   await js(`document.querySelector('.project-row').click()`); await sleep(1200); await screenshot('old-project'); console.log('before: returns', await js(`document.querySelectorAll('.version').length`));
   await js(`document.getElementById('field').value = 'Reply with one word: ready. Do not change anything.'; document.getElementById('composer').requestSubmit()`);
   execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -Name W -Namespace U -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int n);'; $h = (Get-Process -Id ${p.pid}).MainWindowHandle; [U.W]::ShowWindow($h, 6)`]);
-  for (let i = 0; i < 100 && !/notification (shown|failed)/.test(log()); i++) await sleep(500); await sleep(1500); console.log(log().split('\n').filter(l => /notification/.test(l)).join('\n') || 'BRAK POWIADOMIENIA'); console.log('answer:', await js(`[...document.querySelectorAll('.entries > li')].at(-1).innerText.replace(/\\s+/g, ' ')`));
+  for (let i = 0; i < 100 && !/notification (shown|failed)/.test(log()); i++) await sleep(500); await sleep(1500); console.log(log().split('\n').filter(l => /notification/.test(l)).join('\n') || 'NO NOTIFICATION'); console.log('answer:', await js(`[...document.querySelectorAll('.entries > li')].at(-1).innerText.replace(/\\s+/g, ' ')`));
 } catch (e) { console.log('ERROR', e.message); }
 js('window.close()').catch(() => {}); await sleep(4000); console.log('closed:', p.exitCode ?? 'no, killing it'); p.kill(); process.exit(0);

@@ -1,6 +1,6 @@
 {
   "name": "openblips",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "private": true,
   "description": "A team of AI agents that builds websites and games with you",
   "type": "module",

@@ -31,11 +31,11 @@ if (git('status', '--porcelain')) stop('there are changes that are not committed
 git('fetch', '-q', 'origin');
 if (git('rev-parse', 'HEAD') !== git('rev-parse', 'origin/main')) stop('the code on GitHub differs from the code on disk. Run git push.');
 
-if (!exists('done')) execSync('npm run dist', { cwd: HERE, stdio: 'inherit' });
+if (!exists('ready')) execSync('npm run dist', { cwd: HERE, stdio: 'inherit' });
 const release = path.join(HERE, option('folder') ?? directories.output), yml = path.join(release, 'latest.yml');
 if (!fs.existsSync(yml)) stop(`missing file ${yml}.`);
 const ymlDescription = fs.readFileSync(yml, 'utf8'), field = n => ymlDescription.match(new RegExp(`^${n}: (.+)$`, 'm'))?.[1].replace(/^'|'$/g, '');
-if (field('version') !== version) stop(`latest.yml describes version ${field('version')}, a w package.json jest ${version}.`);
+if (field('version') !== version) stop(`latest.yml describes version ${field('version')}, but package.json has ${version}.`);
 const installer = path.join(release, field('path'));
 if (!fs.existsSync(installer)) stop(`missing installer ${installer}.`);
 if (createHash('sha512').update(fs.readFileSync(installer)).digest('base64') !== field('sha512')) stop('the checksum of the installer does not match latest.yml.');

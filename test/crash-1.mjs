@@ -11,5 +11,5 @@ export default async ({ js, screenshot, waitFor, sendMessage, click, sleep }) =>
   if (await js(`!!document.querySelector('.card form')`)) await click('.card form button[type=submit]');
   await waitFor(start, 60000); await js(`${start}.click()`); await waitFor(`document.querySelector('.handover')`, 60000); await waitFor(`document.querySelector('.steps .current')`, 60000);
   await screenshot('before-crash'); await sleep(700);
-  console.log('AWARIA'); app.exit(1); await sleep(5000);
+  console.log('CRASH'); app.exit(1); await sleep(5000);
 };
