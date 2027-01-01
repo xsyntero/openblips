@@ -213,7 +213,7 @@ The app is in English and Polish. The agents reply in the language you write to 
 
 ## Run it from source
 
-You need Windows, [Node.js](https://nodejs.org) 22.12 or newer and Claude Code.
+You need Windows, [Node.js](https://nodejs.org) 22.18 or newer and Claude Code.
 
 ```
 git clone https://github.com/OpenBlips/openblips.git
@@ -234,7 +234,7 @@ The first start downloads Electron. `npm run build` builds the window and the re
 | [`test/`](test) | Tests. Some run on their own, such as `node test/versions.ts`. Others drive the real window, and a few use your Claude limit. |
 | [`scripts/`](scripts) | Release script and asset collector |
 
-It's an Electron app built on the [Claude Agent SDK](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk), and it runs the Claude Code installed on your computer. The code, its comments and the agents' instructions are in English. A few names on disk, such as the `rozmowy` folder, stay Polish so that projects made with older versions still open.
+It's an Electron app written in TypeScript and built on the [Claude Agent SDK](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk), and it runs the Claude Code installed on your computer. The code, its comments and the agents' instructions are in English. A few names on disk, such as the `rozmowy` folder, stay Polish so that projects made with older versions still open.
 
 ## Report a problem or suggest something
 
