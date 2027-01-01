@@ -1,0 +1,1 @@
+{ "extends": "../tsconfig.base.json", "compilerOptions": { "types": ["node"] }, "include": ["*.ts", "shared/*.ts", "window/*.ts"], "references": [{ "path": "./page" }] }

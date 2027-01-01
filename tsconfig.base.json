@@ -1,0 +1,10 @@
+{
+  // Shared by every part of the code. Node and Electron run the .ts files as they are, so only syntax that can simply be erased is allowed.
+  "compilerOptions": {
+    "target": "esnext", "module": "nodenext", "lib": ["esnext"], "types": [],
+    "strict": true, "noUncheckedIndexedAccess": true, "exactOptionalPropertyTypes": true, "noImplicitReturns": true, "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true, "noUnusedLocals": true, "noUnusedParameters": true, "allowUnreachableCode": false,
+    "erasableSyntaxOnly": true, "verbatimModuleSyntax": true, "allowImportingTsExtensions": true, "skipLibCheck": true,
+    "composite": true, "emitDeclarationOnly": true, "rootDir": "${configDir}/..", "outDir": "${configDir}/../.types"
+  }
+}
