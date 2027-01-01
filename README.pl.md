@@ -30,14 +30,14 @@ Aplikacja jest po polsku i po angielsku. Polski włącza się sam, gdy Windows j
 
 - **Widzisz, kto co robi.** Każdy agent ma twarz, zajęcie i status. Gdy kończy, przekazuje następnemu zadanie na piśmie, a Ty możesz je przeczytać.
 - **Ktoś sprawdza wynik.** Tester otwiera projekt w prawdziwej przeglądarce, klika, pisze i gra, w rozmiarze komputera i telefonu. Usterki wracają do poprawy, zanim dostaniesz wynik.
-- **Każdy agent ma dobrany model.** Mocniejsze modele Claude budują, lżejszy testuje. Możesz to zmienić u każdego agenta.
-- **Dostajesz zwykłe pliki.** HTML, CSS i JavaScript w folderze na dysku. Otworzysz je bez OpenBlips i bez internetu.
+- **Każdy agent ma dobrany model.** Mocniejsze modele Claude budują, lżejszy testuje. Możesz to zmienić u każdego agenta, z dokładną wersją.
+- **Dostajesz zwykłe pliki.** Strony, pliki tekstowe albo skrypty w folderze na dysku. Otworzysz je bez OpenBlips i bez internetu.
 
 ## Jak to działa
 
 ![Piszesz do Planisty, który przekazuje zadanie Budowniczemu albo Programiście, potem pracuje Grafik, a na końcu Tester. Tester odsyła usterki albo zatwierdza wynik.](images/flow.pl.svg)
 
-1. **Napisz, co chcesz zrobić.** Wystarczy „strona o moich roślinach”. Możesz dodać do 8 własnych zdjęć naraz.
+1. **Napisz, co chcesz zrobić.** Wystarczy „strona o moich roślinach”. Możesz dodać do 8 własnych zdjęć naraz oraz pliki tekstowe, CSV i PDF.
 2. **Odpowiedz na kilka pytań.** Planista pyta o nastrój, odbiorców i to, co najważniejsze. Gotowe odpowiedzi wystarczy kliknąć, a wybór możesz też zostawić jemu.
 3. **Zatwierdź zespół.** Planista proponuje, kto zajmie się projektem. Zacznij od razu albo zmień skład.
 4. **Patrz, jak praca krąży.** Każde przekazanie widać w rozmowie: jest zadanie i lista warunków, które trzeba spełnić.
@@ -54,16 +54,30 @@ Razem z wynikiem dostajesz listę tego, co zespół sprawdził i czego sprawdzi�
 | | Agent | Co robi | Model |
 |:-:|---|---|---|
 | <img src="images/team/planner.svg" width="56" alt=""> | **Planista** | Rozmawia z Tobą, układa plan i rozdaje zadania. Tylko on zadaje Ci pytania. | Claude Opus |
+| <img src="images/team/researcher.svg" width="56" alt=""> | **Badacz** | Szuka w internecie faktów, zanim zacznie się budowa. | Claude Sonnet |
 | <img src="images/team/builder.svg" width="56" alt=""> | **Budowniczy** | Tworzy strony i wszystko, co nie jest grą. | Claude Opus |
 | <img src="images/team/coder.svg" width="56" alt=""> | **Programista** | Pisze gry: zasady, sterowanie i poziomy. | Claude Opus |
+| <img src="images/team/analyst.svg" width="56" alt=""> | **Analityk** | Liczy, porządkuje dane i pokazuje je na wykresach. | Claude Opus |
+| <img src="images/team/toolmaker.svg" width="56" alt=""> | **Narzędziowiec** | Robi małe programy i skrypty na Twój komputer. | Claude Opus |
 | <img src="images/team/artist.svg" width="56" alt=""> | **Grafik** | Ogląda projekt na ekranie i poprawia kolory, rysunki i animacje. | Claude Opus |
+| <img src="images/team/sound-designer.svg" width="56" alt=""> | **Dźwiękowiec** | Dodaje dźwięki i spokojną muzykę tworzone w kodzie. | Claude Opus |
+| <img src="images/team/editor.svg" width="56" alt=""> | **Redaktor** | Poprawia teksty, żeby brzmiały naturalnie. | Claude Opus |
+| <img src="images/team/translator.svg" width="56" alt=""> | **Tłumacz** | Dodaje inne wersje językowe i przełącznik języka. | Claude Opus |
 | <img src="images/team/tester.svg" width="56" alt=""> | **Tester** | Używa projektu jak zwykła osoba i odsyła usterki. | Claude Sonnet |
 
-Skład zależy od projektu. Stronę robią Planista, Budowniczy i Tester, a Grafika możesz dołączyć. Grę robią Planista, Programista, Grafik i Tester. Inne rzeczy działające w przeglądarce, na przykład kalkulator albo quiz, dostaje zespół ogólny, więc wynik może być słabszy.
+Skład zależy od projektu. Stronę robią Planista, Budowniczy i Tester, a Grafika możesz dołączyć. Grę robią Planista, Programista, Grafik i Tester. Mały program na Windowsa robią Planista, Narzędziowiec i Tester. Do wszystkiego innego, na przykład planu treningów, Planista sam układa zespół i może dodać agentów tylko do tego projektu. Wynik bywa wtedy słabszy niż przy stronach i grach. Badacz, Analityk, Dźwiękowiec, Redaktor i Tłumacz dołączają, gdy projekt ich potrzebuje.
 
-Zalecany zespół działa bez żadnych ustawień. W **Ustawieniach** zmienisz imię, wygląd i model każdego agenta, dasz mu stałe wskazówki (na przykład „dodawaj mój podpis na dole strony”) i dodasz do sześciu własnych agentów.
+Zalecany zespół działa bez żadnych ustawień. W **Ustawieniach** możesz więcej:
 
-![Edycja agenta: imię, kolor, głowa, stałe wskazówki i model](images/agent.png)
+- **Zmień agenta:** imię, wygląd, model Claude, czas na myślenie i dostęp.
+- **Przeczytaj i popraw jego instrukcję i skille.** Widzisz dokładnie, co agent dostaje. Możesz napisać własny skill albo dodać go z folderu i w każdej chwili wrócić do naszej wersji.
+- **Zobacz, co pamięta.** Gdy napiszesz „zawsze” albo „nigdy”, zespół zapisuje to na następne projekty. Każdą notatkę widać i można ją skasować.
+- **Daj stałe wskazówki**, na przykład „dodawaj mój podpis na dole strony”.
+- **Dodaj do sześciu własnych agentów.**
+
+Model zmienisz też przy polu wiadomości, dla całego zespołu albo jednego agenta, tylko w tym projekcie.
+
+![Ekran Grafika: co umie, imię, kolor i głowa, a w zakładkach instrukcja, skille, pamięć, model i dostęp](images/agent.png)
 
 ## Co możesz zrobić
 
@@ -78,6 +92,8 @@ Zalecany zespół działa bez żadnych ustawień. W **Ustawieniach** zmienisz im
 </tr>
 </table>
 
+Powstaną tu też **małe programy na Windowsa**, które uruchamiasz dwuklikiem, i **zwykłe pliki**, takie jak plany i listy. Masz już stronę w folderze? Wybierz **Otwórz istniejący folder**. Zespół pracuje na kopii, a Twoje pliki zostają bez zmian.
+
 Na razie nie powstaną tu sklepy internetowe, konta użytkowników, aplikacje na telefon ani nic, co potrzebuje serwera lub bazy danych.
 
 ## Gdy pierwsza wersja jest gotowa
@@ -88,6 +104,8 @@ Na razie nie powstaną tu sklepy internetowe, konta użytkowników, aplikacje na
 - **Zobacz projekt jak na telefonie.** Podgląd ma szerokość komputera i telefonu.
 - **Zapytaj, co dalej.** Planista podsuwa kilka następnych kroków.
 - **Zajmij się czymś innym.** Windows da znać, gdy zespół skończy albo o coś zapyta.
+- **Ustaw rutynę.** To wiadomość, która sama wychodzi do zespołu o stałej porze, na przykład w każdy poniedziałek o 9. Działa tylko przy otwartej aplikacji. Gdy pora minęła, aplikacja najpierw pyta.
+- **Szukaj i przypinaj.** Szukanie obejmuje nazwy projektów i rozmowy, a najważniejsze projekty przypniesz na górze.
 - **Zabierz projekt ze sobą.** Zapisz go jako ZIP, żeby wysłać komuś albo wrzucić na dowolny hosting.
 
 ![Kliknięcie nagłówka strony, żeby go zmienić](images/point.png)
@@ -115,11 +133,14 @@ Potem:
 |---|---|
 | **Pliki w folderze projektu** | Agenci czytają je i zmieniają swobodnie. |
 | **Pliki poza nim** | Agent musi zapytać, a Ty pozwalasz albo nie. |
-| **Polecenia i programy** | Agenci nie mają narzędzia, które by je uruchamiało. |
+| **Polecenia i programy** | Uruchamiają je tylko agenci, którzy tego potrzebują, na przykład Narzędziowiec. Przed poleceniem, które wygląda na ryzykowne, aplikacja pyta Ciebie. To ostrzeżenie, a nie gwarancja. |
+| **Internet** | Szukają w nim tylko agenci, którzy tego potrzebują, na przykład Badacz. Możesz to wyłączyć dla wszystkich. |
 | **Twoje konto Claude** | Logujesz się przez Claude Code. OpenBlips nie widzi Twojego hasła. |
-| **Do Anthropic** | Trafiają Twoje wiadomości, zdjęcia i pliki projektu, przez Claude Code, z Twojego konta. |
+| **Do Anthropic** | Trafiają Twoje wiadomości, załączniki i pliki projektu, przez Claude Code, z Twojego konta. |
 | **Do GitHuba** | Trafia pytanie o nową wersję aplikacji i jej pobranie. |
 | **Do nas** | Nic. OpenBlips nie ma własnych kont, serwera ani statystyk. |
+
+Chcesz zatwierdzać wszystko? W **Ustawieniach**, w dziale **Praca**, wybierz dostęp **Pytaj za każdym razem**.
 
 Projekty leżą w `Dokumenty\OpenBlips`. Dodane zdjęcia aplikacja zmniejsza i usuwa z nich ukryte dane, takie jak miejsce zrobienia. Usunięte projekty trafiają do archiwum i możesz je przywrócić.
 

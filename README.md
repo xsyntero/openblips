@@ -4,7 +4,7 @@
 
 # OpenBlips
 
-**A team of AI agents that builds websites and games with you, on your own computer.**
+**A team of AI agents that builds websites, games and small programs with you, on your own computer.**
 
 You write one sentence. The agents ask, plan, build, polish and test, and you watch them hand the work to each other.
 
@@ -28,14 +28,14 @@ OpenBlips is made for people who have an idea and don't write code. There is no 
 
 - **You see who does what.** Every agent has a face, a job and a status. When one finishes, they pass a written task to the next, and you can read it.
 - **Somebody checks the work.** The Tester opens the project in a real browser, clicks, types and plays, at computer and phone size. Problems go back to be fixed before you get the result.
-- **Each agent gets the right model.** Stronger Claude models build, a lighter one tests. You can change that for every agent.
-- **You get ordinary files.** HTML, CSS and JavaScript in a folder on your computer. They open without OpenBlips and without internet.
+- **Each agent gets the right model.** Stronger Claude models build, a lighter one tests. You can change that for every agent, down to the exact version.
+- **You get ordinary files.** Web pages, text files or scripts in a folder on your computer. They open without OpenBlips and without internet.
 
 ## How it works
 
 ![You write to the Planner, who hands the task to the Builder or the Coder, then the Artist, then the Tester. The Tester sends problems back or approves the result.](images/flow.svg)
 
-1. **Write what you want.** "A website about my plants" is enough. You can add up to 8 of your own photos.
+1. **Write what you want.** "A website about my plants" is enough. You can add up to 8 of your own photos, and text, CSV or PDF files.
 2. **Answer a few questions.** The Planner asks about the mood, who it's for and what matters most, with ready answers to click. Not sure? Pick **Choose for me**.
 3. **Accept the team.** The Planner suggests who should work on this project. Start right away, or change the line-up.
 4. **Watch the work move.** Each handoff appears in the conversation with the task and a list of what must be true when it's done.
@@ -52,9 +52,15 @@ The result comes with a list of what was checked and what the team couldn't chec
 | | Agent | What they do | Model |
 |:-:|---|---|---|
 | <img src="images/team/planner.svg" width="56" alt=""> | **Planner** | Talks with you, makes the plan and hands out tasks. The only one who asks you questions. | Claude Opus |
+| <img src="images/team/researcher.svg" width="56" alt=""> | **Researcher** | Finds facts on the internet before building starts. | Claude Sonnet |
 | <img src="images/team/builder.svg" width="56" alt=""> | **Builder** | Builds websites and everything that isn't a game. | Claude Opus |
 | <img src="images/team/coder.svg" width="56" alt=""> | **Coder** | Writes games: rules, controls and levels. | Claude Opus |
+| <img src="images/team/analyst.svg" width="56" alt=""> | **Analyst** | Counts, tidies up data and shows it on charts. | Claude Opus |
+| <img src="images/team/toolmaker.svg" width="56" alt=""> | **Toolmaker** | Makes small programs and scripts for your computer. | Claude Opus |
 | <img src="images/team/artist.svg" width="56" alt=""> | **Artist** | Looks at the project on screen and improves colors, drawings and animations. | Claude Opus |
+| <img src="images/team/sound-designer.svg" width="56" alt=""> | **Sound Designer** | Adds sounds and quiet music made in code. | Claude Opus |
+| <img src="images/team/editor.svg" width="56" alt=""> | **Editor** | Improves the texts so they sound natural. | Claude Opus |
+| <img src="images/team/translator.svg" width="56" alt=""> | **Translator** | Adds other languages and a language switch. | Claude Opus |
 | <img src="images/team/tester.svg" width="56" alt=""> | **Tester** | Uses the project like a regular person and sends problems back. | Claude Sonnet |
 
 The team depends on the project:
@@ -63,18 +69,24 @@ The team depends on the project:
 |---|---|
 | A website | Planner, Builder, Tester. You can add the Artist. |
 | A game | Planner, Coder, Artist, Tester |
-| Something else for the browser, such as a calculator or a quiz | Planner, Builder, Tester. This is a general team, so results can be weaker. |
+| A small program for Windows, such as a file renamer | Planner, Toolmaker, Tester |
+| Something else, such as a training plan or a calculator | A team the Planner puts together for this project. It can include agents made just for it. Results can be weaker than for websites and games. |
+
+The Researcher, Analyst, Sound Designer, Editor and Translator join when a project needs them.
 
 ### Make it your own
 
 The recommended team works without any setup. When you want more, open **Settings**, then **Team**:
 
-- **Change an agent:** name, color, head, Claude model and how long they think.
+- **Change an agent:** name, color, head, Claude model, how long they think and what they have access to.
+- **Read and edit their instructions and skills.** You see exactly what each agent is told. You can write your own skill or add one from a folder, and go back to ours at any time.
+- **See what they remember.** When you write "always" or "never", the team notes it for later projects. Every note is visible and can be deleted.
 - **Give lasting instructions**, such as "add my signature at the bottom of every page". The agent gets them in every project.
-- **Add up to six agents of your own.** Describe the job in everyday words. There are examples to start from: an Editor, a Sound designer and a Translator.
+- **Add up to six agents of your own.** Describe the job in everyday words. There are examples to start from.
 - **Choose how thoroughly the team works:** Light, Recommended or Thorough.
+- **Pick the model next to the message box**, for the whole team or one agent, only in this project.
 
-![Editing an agent: name, color, head, lasting instructions and model](images/agent.png)
+![The Artist's screen: what they can do, name, color and head, with tabs for instructions, skills, memory, model and access](images/agent.png)
 
 ## What you can make
 
@@ -91,6 +103,8 @@ The recommended team works without any setup. When you want more, open **Setting
 
 Good first ideas: *a quiz about planets for kids*, *a gallery of my mountain photos*, *a game about dodging meteors*, *a study timer with breaks*.
 
+It also makes **small programs for Windows** that start with a double click, and **plain files** such as plans and lists. Already have a website in a folder? Choose **Open an existing folder**. The team works on a copy, and your files stay as they are.
+
 What it doesn't make yet: online shops, user accounts, anything that needs a server or a database, and mobile apps.
 
 ## After the first version
@@ -101,6 +115,8 @@ What it doesn't make yet: online shops, user accounts, anything that needs a ser
 - **See it as a phone.** Switch the preview between computer and phone width.
 - **Ask what's next.** The Planner suggests a few next steps for your project.
 - **Do something else meanwhile.** Windows tells you when the team is done or has a question.
+- **Set a routine.** A message that goes to the team at a set time, for example every Monday at 9. It works only while the app is open. If the time has passed, the app asks first.
+- **Find things quickly.** Search project names and conversations, and pin the projects you use most.
 - **Take it with you.** Save the project as a ZIP to send it to someone or put it on any web hosting.
 
 ![Clicking the heading of the website to change it](images/point.png)
@@ -127,12 +143,15 @@ Then:
 | | What happens |
 |---|---|
 | **Files in the project folder** | Agents read and change them freely. |
-| **Files anywhere else** | An agent has to ask, and you choose **Allow** or **Don't allow**. |
-| **Commands and programs** | Agents have no tool for running them. |
+| **Files anywhere else** | An agent has to ask, and you decide. |
+| **Commands and programs** | Only agents who need them, such as the Toolmaker, can run them. OpenBlips asks you before commands it recognizes as risky. That is a warning, not a guarantee. |
+| **The internet** | Agents who need it, such as the Researcher, can search and read pages. You can turn this off for everyone. |
 | **Your Claude account** | You sign in through Claude Code. OpenBlips never sees your password. |
-| **Sent to Anthropic** | Your messages, photos and project files, through Claude Code, under your own account. |
+| **Sent to Anthropic** | Your messages, attachments and project files, through Claude Code, under your own account. |
 | **Sent to GitHub** | A check for new versions of the app, and the download. |
 | **Sent to us** | Nothing. OpenBlips has no account, no server and no analytics of its own. |
+
+Want to approve everything yourself? In **Settings**, then **Work**, set access to **Ask every time**.
 
 Projects live in `Documents\OpenBlips`. Photos you add are made smaller, and hidden details such as the place where they were taken are removed. Deleted projects go to an archive, and you can restore them.
 
