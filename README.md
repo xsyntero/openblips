@@ -8,9 +8,9 @@
 
 You write one sentence. The agents ask, plan, build, polish and test, and you watch them hand the work to each other.
 
-<a href="https://github.com/xsyntero/openblips/releases/latest"><img src="images/download.svg" height="52" alt="Download for Windows"></a>
+<a href="https://github.com/OpenBlips/openblips/releases/latest"><img src="images/download.svg" height="52" alt="Download for Windows"></a>
 
-[![Latest release](https://img.shields.io/github/v/release/xsyntero/openblips?label=release&color=f2a93b)](https://github.com/xsyntero/openblips/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/OpenBlips/openblips?label=release&color=f2a93b)](https://github.com/OpenBlips/openblips/releases/latest)
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-4a90e2)
 [![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial-2fb67c)](LICENSE.md)
 
@@ -134,7 +134,7 @@ You need:
 
 Then:
 
-1. Open the [latest release](https://github.com/xsyntero/openblips/releases/latest) and download the `OpenBlips-Setup` file.
+1. Open the [latest release](https://github.com/OpenBlips/openblips/releases/latest) and download the `OpenBlips-Setup` file.
 2. Run it. Windows may show "Windows protected your PC", because the installer isn't signed yet. Choose **More info**, then **Run anyway**.
 3. On the first start the app introduces the team and checks that Claude is connected.
 4. Write what you want to build.
@@ -219,7 +219,7 @@ The app is in English and Polish. The agents reply in the language you write to 
 You need Windows, [Node.js](https://nodejs.org) 22.12 or newer and Claude Code.
 
 ```
-git clone https://github.com/xsyntero/openblips.git
+git clone https://github.com/OpenBlips/openblips.git
 cd openblips
 npm install --include=optional
 npm run build
@@ -240,7 +240,7 @@ It's an Electron app built on the [Claude Agent SDK](https://www.npmjs.com/packa
 
 ## Report a problem or suggest something
 
-This is an early version, and some things will break. [Open an issue](https://github.com/xsyntero/openblips/issues) and write what you asked for, what happened and which version you have (**Settings**, then **About**). Leave out private details, because issues are public.
+This is an early version, and some things will break. [Open an issue](https://github.com/OpenBlips/openblips/issues) and write what you asked for, what happened and which version you have (**Settings**, then **About**). Leave out private details, because issues are public.
 
 Want to send code? Please open an issue first, so we can agree on the change.
 
@@ -248,7 +248,7 @@ Want to send code? Please open an issue first, so we can agree on the change.
 
 The source code is public under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). You can use, change and share OpenBlips for free for noncommercial purposes, such as hobby projects, learning, schools and charities. This is not an open source license, because it doesn't allow commercial use.
 
-Want to use OpenBlips at work or for your business? You need a separate license. [Open an issue](https://github.com/xsyntero/openblips/issues) and ask.
+Want to use OpenBlips at work or for your business? You need a separate license. [Open an issue](https://github.com/OpenBlips/openblips/issues) and ask.
 
 Fonts, icons and libraries from other authors keep their own licenses, listed in [NOTICE.md](NOTICE.md).
 

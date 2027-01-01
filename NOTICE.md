@@ -1,4 +1,4 @@
-Required Notice: Copyright 2026 xsyntero (https://github.com/xsyntero/openblips)
+Required Notice: Copyright 2026 xsyntero (https://github.com/OpenBlips/openblips)
 
 # What the license covers
 
