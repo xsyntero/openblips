@@ -198,7 +198,8 @@ function acceptLanguage(language, z = {}) { setLanguage(language); const agents 
 /** Changing the language draws the window again, so the unsent text has to be carried over. */
 export async function changeLanguage(choice) { const t = field()?.value, j = await api.language(choice); acceptLanguage(j); requestAnimationFrame(() => { if (field() && t) field().value = t; }); }
 export async function start() {
-  const [r, lateRoutines, speech] = await Promise.all([api.start(), api.lateRoutines(), api.speech()]), projects = Object.fromEntries(r.projects.map(p => [p.id, p]));
+  // Routines and the speech model are asked for last: start() can take seconds, and a state read earlier would cover a newer one that came in the meantime.
+  const r = await api.start(), [lateRoutines, speech] = await Promise.all([api.lateRoutines(), api.speech()]), projects = Object.fromEntries(r.projects.map(p => [p.id, p]));
   s = { ...s, settings: r.settings, skills: r.skills }; motion(); setClock(r.settings.clock); acceptLanguage(r.language, { models: r.models, agents: r.agents });
   set({ done: true, lateRoutines, speech, newVersion: r.newVersion, folder: r.folder, version: r.version, claude: r.claude, intro: !r.settings.welcomed && !r.projects.length, projects, ...(r.restored?.fresh && r.restored.succeeded && { update: 'done', updateTo: r.version }) });
   for (const d of r.restored?.drafts ?? []) drafts.set(d.id, { text: d.text, photos: d.photos.map((z, i) => ({ ...z, id: `p${i}` })) });
