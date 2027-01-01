@@ -15,7 +15,7 @@ const PAGES = { en: '/', pl: '/pl/' };
 /** The last two are low laptop screens. */
 const SIZES = [[320, 700], [375, 812], [768, 1024], [1440, 900], [1920, 1080], [1366, 768], [1280, 720]];
 const AT_ONCE = 4;
-const SECTIONS = ['relay', 'play', 'team', 'privacy', 'install', 'faq', 'finale'];
+const SECTIONS = ['relay', 'films', 'team', 'privacy', 'install', 'faq', 'finale'];
 
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'site-check-'));
 app.setPath('userData', profile);
@@ -50,9 +50,9 @@ const FACTS = `(() => {
     sideways: document.documentElement.scrollWidth - innerWidth,
     h1: document.querySelectorAll('h1').length,
     lang: document.documentElement.lang,
-    downloads: [...document.querySelectorAll('.hero-buttons a:first-child, .finale-button a')].map(a => a.href),
+    downloads: [...document.querySelectorAll('.hero-buttons a:first-child, .films-button a, .finale-button a')].map(a => a.href),
     buttonBottom: Math.round(button.bottom), height: innerHeight,
-    frames: document.querySelectorAll('iframe').length,
+    films: document.querySelectorAll('video').length,
     deadLinks: [...document.querySelectorAll('a[href^="#"]')].map(a => a.hash.slice(1)).filter(id => !ids.has(id)),
   };
 })()`;
@@ -64,9 +64,9 @@ const normal = async (lang, size) => {
   expect(facts.sideways <= 0, `${facts.sideways} px too wide`);
   expect(facts.h1 === 1, `${facts.h1} h1`);
   expect(facts.lang === lang, `lang=${facts.lang}`);
-  expect(facts.downloads.length === 2 && facts.downloads.every(href => href === RELEASES), `download links: ${facts.downloads}`);
+  expect(facts.downloads.length === 3 && facts.downloads.every(href => href === RELEASES), `download links: ${facts.downloads}`);
   expect(facts.buttonBottom < facts.height, `the download button ends at ${facts.buttonBottom} of ${facts.height} px`);
-  expect(facts.frames === 0, 'the game loads before a click');
+  expect(facts.films === 0, 'a film loads before its turn');
   expect(!facts.deadLinks.length, `links to nowhere: ${facts.deadLinks}`);
   await page.run(`${axe};0`);
   problems.push(...await page.run(AXE), ...page.errors);

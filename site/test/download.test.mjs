@@ -17,7 +17,7 @@ test('installerUrl returns the address of the newest installer', async () => {
   let asked;
   const url = await installerUrl({ fetch: async address => { asked = address; return { ok: true, status: 200, json: async () => ({ assets: [INSTALLER] }) }; } });
   assert.equal(url, 'U');
-  assert.equal(asked, 'https://api.github.com/repos/xsyntero/openblips/releases/latest');
+  assert.equal(asked, 'https://api.github.com/repos/OpenBlips/openblips/releases/latest');
 });
 
 test('installerUrl falls back to the releases page and never throws', async () => {

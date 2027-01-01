@@ -1,6 +1,7 @@
 // The real run that made Snail Mail, in five steps. The English texts come from the saved conversation (test/snail-mail-source.json),
-// shortened in places but never extended. The Polish ones are translations. The code is from public/made/snail-mail/game.js.
+// shortened in places but never extended. The Polish ones are translations. The code is from the game itself (test/snail-mail-game.js.txt).
 import { useEffect, useState } from 'react';
+import { MINT } from './brand.js';
 import { glue } from './copy.js';
 import { colorOf } from './looks.js';
 
@@ -70,7 +71,7 @@ export const STEPS = [
     },
   },
   {
-    id: 'done', role: null, light: '#d8d3e0', sheet: 'checks', mood: 'done',
+    id: 'done', role: null, light: MINT, sheet: 'checks', mood: 'done',
     doing: { en: 'Done', pl: 'Gotowe' },
     quote: {
       source: 'Snail Mail is ready to play: all three gardens can be won, right through to the final message.',

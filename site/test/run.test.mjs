@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { COPY } from '../src/copy.js';
+import { MINT } from '../src/brand.js';
 import { colorOf } from '../src/looks.js';
 import { CHECKS, CODE_LINES, PLAN, PROMPT, STEPS } from '../src/run.js';
 
@@ -14,7 +14,7 @@ const words = s => s.toLowerCase().match(/[a-z0-9']+/g);
 test('the run has five steps with the right agents, lights and sheets', () => {
   assert.deepEqual(STEPS.map(s => s.role), ['planner', 'coder', 'artist', 'tester', null]);
   assert.deepEqual(STEPS.map(s => s.sheet), ['plan', 'code', 'game', 'checks', 'checks']);
-  for (const { role, light } of STEPS) assert.equal(light, role ? colorOf(role) : '#d8d3e0');
+  for (const { role, light } of STEPS) assert.equal(light, role ? colorOf(role) : MINT);
 });
 
 test('everything said on screen was really said', () => {
@@ -30,14 +30,10 @@ test('the quotes are the source with words left out, never added', () => {
   }
 });
 
-test('the notes about the game come from the saved conversation', () => {
-  for (const note of COPY.en.play.notes) assert.ok(SAVED.includes(note.replaceAll('’', "'")), note);
-});
-
 test('the code on screen is the real code of the game, in one piece', () => {
   assert.equal(CODE_LINES.length, 14);
   assert.match(CODE_LINES[0], /const SPEED/);
-  assert.ok(read('../public/made/snail-mail/game.js').replaceAll('\r\n', '\n').includes(CODE_LINES.join('\n')));
+  assert.ok(read('snail-mail-game.js.txt').replaceAll('\r\n', '\n').includes(CODE_LINES.join('\n')));
 });
 
 test('the saved conversation has no private data', () => {

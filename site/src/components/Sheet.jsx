@@ -10,6 +10,6 @@ export const Sheet = ({ stage, lang }) => <div className="sheet" data-stage={sta
     <ul>{PLAN[lang].map(line => <li key={line}>{line}</li>)}</ul>
   </div>
   <div className="sheet-code" aria-hidden="true">{CODE_LINES.map((line, i) => <span key={i} style={{ '--i': i }}>{line.replace(/^ {2}/, '') || ' '}</span>)}</div>
-  <div className="sheet-game" aria-hidden={stage < 3}><img src="/made/snail-mail.jpg" alt={COPY[lang].hero.gameAlt} width="1120" height="666" /></div>
+  <div className="sheet-game" aria-hidden={stage < 3}><img src="/made/snail-mail-1120.webp" srcSet="/made/snail-mail-800.webp 800w, /made/snail-mail-1120.webp 1120w" sizes="(min-width:1180px) 452px, (min-width:900px) 45vw, min(100vw, 640px)" alt={COPY[lang].hero.gameAlt} width="1120" height="666" /></div>
   <ul className="sheet-checks" aria-hidden={stage < 4}>{CHECKS[lang].map((check, i) => <li key={check} style={{ '--i': i }}><Tick /><span>{check}</span></li>)}</ul>
 </div>;

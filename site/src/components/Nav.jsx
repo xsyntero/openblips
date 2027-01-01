@@ -1,11 +1,11 @@
+import { REPOSITORY } from '../brand.js';
 import { LogoMark, Wordmark } from '../../../renderer/components/logo.jsx';
 
-export const REPOSITORY = 'https://github.com/xsyntero/openblips';
 export const pageOf = lang => lang === 'pl' ? '/pl/' : '/';
 export const otherLanguage = lang => lang === 'pl' ? 'en' : 'pl';
 
 /** The horizontal logo with the proportions from the brand kit: capitals stand on the line where the head ends. */
-export const Logo = () => <span className="flex items-end"><span className="-ml-[3px] mr-[2px] flex-none"><LogoMark size={31} /></span><span className="-mb-[4px] flex-none"><Wordmark h={18} /></span></span>;
+export const Logo = () => <span className="flex items-end"><span className="-ml-[3px] mr-[6px] flex-none"><LogoMark size={31} /></span><span className="-mb-[4px] flex-none"><Wordmark h={18} /></span></span>;
 
 const Item = ({ children, ...link }) => <a className="flex min-h-11 items-center rounded-full px-[14px] text-ink/85 transition-colors hover:text-ink" {...link}>{children}</a>;
 

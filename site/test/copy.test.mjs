@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { MINT } from '../src/brand.js';
 import { COPY } from '../src/copy.js';
 import { ROLES, colorOf, headOf } from '../src/looks.js';
 
@@ -32,4 +34,8 @@ test('there are eight questions and the headline is the approved one', () => {
   for (const t of Object.values(COPY)) assert.equal(t.faq.items.length, 8);
   assert.equal(COPY.en.hero.title, 'Write one sentence. The team does the rest.');
   assert.equal(COPY.pl.hero.title, 'Napisz jedno zdanie. Zespół zrobi resztę.');
+});
+
+test('mint is the color of the logo in the app', () => {
+  assert.ok(fs.readFileSync(new URL('../../renderer/components/logo.jsx', import.meta.url), 'utf8').includes(`mint: '${MINT}'`));
 });

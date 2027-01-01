@@ -1,6 +1,6 @@
 // Finding the installer. Its file name has the version in it, so there is no fixed link: GitHub is asked for the newest release.
-export const RELEASES = 'https://github.com/xsyntero/openblips/releases/latest';
-const API = 'https://api.github.com/repos/xsyntero/openblips/releases/latest';
+export const RELEASES = 'https://github.com/OpenBlips/openblips/releases/latest';
+const API = 'https://api.github.com/repos/OpenBlips/openblips/releases/latest';
 
 /** The address of the installer in a release from the GitHub API, or null when the release doesn't have one (yet). */
 export const pickInstaller = release => release?.assets?.find(a => /^OpenBlips-Setup-.+\.exe$/.test(a.name))?.browser_download_url ?? null;

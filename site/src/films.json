@@ -1,0 +1,158 @@
+{
+ "pl": {
+  "minutes": 9,
+  "team": {
+   "seconds": 34.0,
+   "cues": [
+    [
+     0,
+     "planner"
+    ],
+    [
+     13.72,
+     "builder"
+    ],
+    [
+     18.98,
+     "artist"
+    ],
+    [
+     21.0,
+     "tester"
+    ],
+    [
+     23.02,
+     "builder"
+    ],
+    [
+     25.04,
+     "tester"
+    ],
+    [
+     27.66,
+     "done"
+    ]
+   ]
+  },
+  "point": {
+   "seconds": 18.52,
+   "cues": [
+    [
+     0,
+     "done"
+    ],
+    [
+     8.37,
+     "planner"
+    ],
+    [
+     8.95,
+     "builder"
+    ],
+    [
+     10.87,
+     "artist"
+    ],
+    [
+     12.79,
+     "tester"
+    ],
+    [
+     14.49,
+     "done"
+    ]
+   ]
+  },
+  "agent": {
+   "seconds": 21.48,
+   "cues": [
+    [
+     0,
+     "planner"
+    ],
+    [
+     8.67,
+     "researcher"
+    ],
+    [
+     9.84,
+     "analyst"
+    ]
+   ]
+  }
+ },
+ "en": {
+  "minutes": 9,
+  "team": {
+   "seconds": 29.96,
+   "cues": [
+    [
+     0,
+     "planner"
+    ],
+    [
+     13.72,
+     "builder"
+    ],
+    [
+     18.98,
+     "artist"
+    ],
+    [
+     21.0,
+     "tester"
+    ],
+    [
+     23.63,
+     "done"
+    ]
+   ]
+  },
+  "point": {
+   "seconds": 18.52,
+   "cues": [
+    [
+     0,
+     "done"
+    ],
+    [
+     8.32,
+     "planner"
+    ],
+    [
+     8.95,
+     "builder"
+    ],
+    [
+     10.87,
+     "artist"
+    ],
+    [
+     12.79,
+     "tester"
+    ],
+    [
+     14.49,
+     "done"
+    ]
+   ]
+  },
+  "agent": {
+   "seconds": 21.48,
+   "cues": [
+    [
+     0,
+     "planner"
+    ],
+    [
+     8.69,
+     "researcher"
+    ],
+    [
+     10.21,
+     "analyst"
+    ]
+   ]
+  }
+ }
+}

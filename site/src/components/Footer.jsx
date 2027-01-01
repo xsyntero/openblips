@@ -1,4 +1,5 @@
-import { Logo, REPOSITORY, otherLanguage, pageOf } from './Nav.jsx';
+import { REPOSITORY } from '../brand.js';
+import { Logo, otherLanguage, pageOf } from './Nav.jsx';
 
 export const Footer = ({ t, nav, lang }) => <footer className="wrap grid gap-8 py-14 text-[.95rem] text-quiet">
   <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-6">

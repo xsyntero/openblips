@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { colorOf } from '../looks.js';
-import { CREW } from '../run.js';
+import { useMotion } from '../motion.js';
+import { CREW, STEPS } from '../run.js';
 import { AgentBlip } from './AgentBlip.jsx';
 import { Sheet } from './Sheet.jsx';
 
@@ -29,12 +30,10 @@ const useActive = ref => {
   return active;
 };
 
-const Antenna = () => <svg className="track-antenna" viewBox="46 2 28 36" aria-hidden="true"><path d="M48.6 37A7 7 0 0 0 55.6 30V23.54A5 5 0 0 0 53.84 19.73A9.5 9.5 0 1 1 66.16 19.73A5 5 0 0 0 64.4 23.54V30A7 7 0 0 0 71.4 37V38H48.6z" fill="var(--a)" /></svg>;
-
-/** Four agents as tracks. The screen of the open one shows the work at its stage, the others only have eyes.
+/** Four agents as tall heads, each with its sign above. The open one holds the work at its stage, the others look around.
  *  On a computer the section stays on the screen while scrolling opens one track after another. */
 export const Relay = ({ t, roles, lang }) => {
-  const pin = useRef(null), active = useActive(pin);
+  const pin = useRef(null), active = useActive(pin), { seen } = useMotion(pin);
   const open = i => {
     const { top, height } = pin.current.getBoundingClientRect();
     scrollTo({ top: scrollY + top + (height - innerHeight) * (i + .5) / CREW.length, behavior: 'smooth' });
@@ -46,14 +45,14 @@ export const Relay = ({ t, roles, lang }) => {
     event.currentTarget.closest('ol').querySelectorAll('button')[to].focus({ preventScroll: true });
     open(to);
   };
-  return <section id="how" className="relay">
+  return <section id="how" className="relay" data-light={`${colorOf(CREW[active])} ${.2 + active * .2} .5 .8`}>
     <div className="relay-pin" ref={pin}>
       <div className="relay-stage">
         <h2 className="wrap">{t.title}</h2>
         <ol className="relay-tracks">{CREW.map((role, i) => <li key={role} className="track" data-role={role} data-open={i === active || undefined} style={{ '--a': colorOf(role) }}>
-          <Antenna />
-          <div className="track-screen" aria-hidden="true">
-            <div className="track-eyes"><AgentBlip role={role} size="100%" mood={i < active ? 'done' : 'waiting'} /></div>
+          <div className="track-sign" aria-hidden="true"><AgentBlip role={role} size="100%" mood={i === active ? STEPS[i].mood : 'waiting'} alive={i === active && seen} /></div>
+          <div className="track-face" aria-hidden="true">
+            <div className="track-eyes"><AgentBlip role={role} size="100%" mood={i < active ? 'done' : 'waiting'} gaze /></div>
             {/* Until its turn a track has the work as the previous agent left it. */}
             <div className="track-work"><Sheet stage={i <= active ? i + 1 : i} lang={lang} /></div>
           </div>

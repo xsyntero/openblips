@@ -12,7 +12,7 @@ const font = subset => assets.find(f => f.startsWith(`assets/onest-${subset}-wgh
 
 let over = false;
 for (const [page, fonts] of [['index.html', ['latin']], ['pl/index.html', ['latin', 'latin-ext']]]) {
-  const files = [[page, packed], ...assets.filter(f => /\.(css|js)$/.test(f)).map(f => [f, packed]), ...fonts.map(f => [font(f), plain]), ['made/snail-mail.jpg', plain]];
+  const files = [[page, packed], ...assets.filter(f => /\.(css|js)$/.test(f)).map(f => [f, packed]), ...fonts.map(f => [font(f), plain]), ['made/snail-mail-1120.webp', plain]];
   const sizes = files.map(([file, size]) => ({ file, KB: size(file) })), total = Math.round(sizes.reduce((sum, s) => sum + s.KB, 0) * 10) / 10;
   console.table(sizes);
   console.log(`${page}: ${total} KB of ${LIMIT} KB`);
