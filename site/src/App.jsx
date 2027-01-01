@@ -3,10 +3,11 @@ import { Nav } from './components/Nav.jsx';
 import { Hero } from './components/Hero.jsx';
 import { Relay } from './components/Relay.jsx';
 import { Play } from './components/Play.jsx';
+import { Team } from './components/Team.jsx';
 import { Footer } from './components/Footer.jsx';
 
 /** Sections still to be built: the id from the menu and the key in copy.js. */
-const WAITING = [['team', 'team'], ['privacy', 'privacy'], ['install', 'install'], ['questions', 'faq'], ['start', 'finale']];
+const WAITING = [['privacy', 'privacy'], ['install', 'install'], ['questions', 'faq'], ['start', 'finale']];
 
 export const App = ({ lang }) => {
   const t = COPY[lang];
@@ -16,6 +17,7 @@ export const App = ({ lang }) => {
       <Hero t={t} lang={lang} />
       <Relay t={t.relay} roles={t.team.roles} lang={lang} />
       <Play t={t.play} lang={lang} />
+      <Team t={t.team} />
       {WAITING.map(([id, key]) => <section key={id} id={id} className="wrap py-24"><h2>{t[key].title}</h2></section>)}
     </main>
     <Footer t={t.footer} nav={t.nav} lang={lang} />
