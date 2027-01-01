@@ -88,25 +88,58 @@
 @keyframes dot{0%,60%,100%{opacity:.3}30%{opacity:1}}
 .rise{animation:rise .28s cubic-bezier(.2,.8,.3,1)}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}}
-/* Blips: the antenna transmits when the agent is working or waiting for you */
+/* Blips. The sign above the head says what the agent is doing, and every head has its own way of moving at work (data-busy). Without motion the signs stay readable. */
 .blip{display:block;overflow:visible}
-.blip-wave{fill:none;stroke:var(--a);stroke-width:3;opacity:0;transform-box:fill-box;transform-origin:center}
-.blip-body,.blip-eyes{transform-box:fill-box;transform-origin:50% 100%}.blip-eyes{transform-origin:center}
-.blip[data-mood=writes] .blip-eyes{transform:translateY(4px)}.blip[data-mood=thinking] .blip-eyes{transform:translate(4px,-5px)}
-.blip[data-alive] .blip-wave{animation:wave 1.8s ease-out infinite}
-.blip[data-alive] .blip-eyes{animation:blink 4.2s infinite}
-.blip[data-alive][data-mood=writes] .blip-eyes{animation:typing 1.1s steps(1) infinite}
-.blip[data-alive][data-mood=looks] .blip-eyes{animation:looking 2.6s cubic-bezier(.6,0,.3,1) infinite}
-.blip[data-alive][data-mood=thinking] .blip-eyes{animation:thinking 3.2s ease-in-out infinite}
-.blip[data-alive][data-mood=asks] .blip-body{animation:hop 1.8s cubic-bezier(.3,.7,.4,1) infinite}
-.blip[data-alive][data-mood=party] .blip-body{animation:hop .7s cubic-bezier(.3,.7,.4,1) infinite}
-.blip[data-alive][data-mood=done] :is(.blip-wave,.blip-eyes){animation:none}.blip[data-alive][data-mood=done] .blip-body{animation:hop .7s cubic-bezier(.3,.7,.4,1) 2}
-@keyframes wave{0%{opacity:.9;transform:scale(1)}70%,100%{opacity:0;transform:scale(2.5)}}
-@keyframes blink{0%,94%,100%{transform:none}97%{transform:scaleY(.1)}}
-@keyframes typing{0%,100%{transform:translate(-4px,4px)}25%{transform:translate(0,4px)}50%{transform:translate(4px,4px)}75%{transform:translate(1px,5px)}}
-@keyframes looking{0%,100%{transform:translateX(-7px)}45%,55%{transform:translateX(7px)}}
-@keyframes thinking{0%,100%{transform:translate(4px,-5px)}50%{transform:translate(-4px,-5px)}}
-@keyframes hop{0%,45%,100%{transform:none}15%{transform:translateY(-9px) rotate(-3deg)}30%{transform:scaleY(.95)}}
+:is(.blip-body,.blip-eyes,.blip-eye,.blip-sign,.blip-pop,.blip-moves,.blip-dot,.blip-dot circle){transform-box:fill-box;transform-origin:center}.blip-body{transform-origin:50% 100%}
+.blip-dot{transition:transform .38s cubic-bezier(.3,1.5,.5,1)}
+.blip[data-mood=writes] .blip-dot{transform:translateX(var(--x)) scale(.86)}
+/* A thin sign needs more contrast than the head: it takes the text shade of the color. */
+.blip-pop{--a:var(--at);animation:blip-pop .34s cubic-bezier(.3,1.5,.5,1)}
+.blip[data-alive]:not([data-busy]) .blip-eyes{animation:blip-blink 4.2s infinite}
+.blip[data-alive][data-mood=waiting] .blip-sign{animation:blip-bob 2.6s ease-in-out infinite}
+.blip[data-alive][data-mood=writes] .blip-dot circle{animation:blip-dot 1.1s ease-in-out infinite}
+.blip[data-alive][data-mood=writes] .blip-dot:nth-child(2) circle{animation-delay:.16s}.blip[data-alive][data-mood=writes] .blip-dot:nth-child(3) circle{animation-delay:.32s}
+.blip[data-alive][data-mood=looks] .blip-moves{animation:blip-glass 2.6s cubic-bezier(.7,0,.3,1) infinite}
+.blip[data-alive][data-mood=thinking] .blip-moves{animation:blip-puff 2s ease-in-out infinite}
+.blip[data-alive][data-mood=working] .blip-moves{animation:blip-turn 3s linear infinite}
+.blip[data-alive][data-mood=thinking] .second{animation-delay:-.5s}
+.blip[data-alive][data-mood=asks] .blip-body{animation:blip-hop 1.8s cubic-bezier(.3,.7,.4,1) infinite}.blip[data-alive][data-mood=asks] .blip-sign{animation:blip-hop-sign 1.8s cubic-bezier(.3,.7,.4,1) infinite}
+.blip[data-alive][data-mood=party] .blip-body{animation:blip-hop .8s cubic-bezier(.3,.7,.4,1) infinite}.blip[data-alive][data-mood=party] .blip-sign{animation:blip-hop-sign .8s cubic-bezier(.3,.7,.4,1) infinite}
+.blip[data-alive]:is([data-mood=done],[data-mood=party]) .blip-eyes{animation:none}
+.blip[data-alive][data-mood=done] .blip-body{animation:blip-hop .8s cubic-bezier(.3,.7,.4,1) 2}.blip[data-alive][data-mood=done] .blip-sign{animation:blip-hop-sign .8s cubic-bezier(.3,.7,.4,1) 2}
+.blip[data-busy][data-head=soft] .blip-eyes{animation:blip-plan 4s cubic-bezier(.6,0,.3,1) infinite}.blip[data-busy][data-head=soft] .blip-body{animation:blip-lean 4s cubic-bezier(.6,0,.3,1) infinite}
+.blip[data-busy][data-head=box] .blip-body{animation:blip-stomp .9s cubic-bezier(.4,0,.4,1) infinite}.blip[data-busy][data-head=box] .blip-sign{animation:blip-stomp-sign .9s cubic-bezier(.4,0,.4,1) infinite}
+.blip[data-busy][data-head=ball] .blip-eyes{animation:blip-type .9s steps(1) infinite}.blip[data-busy][data-head=ball] .blip-body{animation:blip-tap .225s ease-in-out infinite alternate}
+.blip[data-busy][data-head=balloon] .blip-body{animation:blip-sway 2.4s ease-in-out infinite}
+.blip[data-busy]:is([data-head=crystal],[data-head=cloud]) .blip-eyes{animation:blip-scan 2.6s cubic-bezier(.7,0,.3,1) infinite}.blip[data-busy][data-head=cloud] .blip-body{animation:blip-peek 2.6s cubic-bezier(.7,0,.3,1) infinite}
+.blip[data-busy][data-head=cone] .blip-eye{transform-origin:50% 100%;animation:blip-bars 1.1s ease-in-out infinite alternate}.blip[data-busy][data-head=cone] .blip-eye:last-child{animation-delay:-1.1s}
+.blip[data-busy][data-head=house] .blip-body{animation:blip-beat .6s ease-out infinite}
+.blip[data-busy][data-head=capsule] .blip-eyes{animation:blip-read 3s linear infinite}
+.blip[data-busy][data-head=bucket] .blip-body{animation:blip-tilt 2.4s cubic-bezier(.5,0,.2,1) infinite}
+.blip[data-busy][data-head=ears] .blip-eye{animation:blip-screw 1.6s cubic-bezier(.6,0,.2,1) infinite}
+@keyframes blip-pop{from{transform:scale(0);opacity:0}}
+@keyframes blip-blink{0%,94%,100%{transform:none}97%{transform:scaleY(.1)}}
+@keyframes blip-bob{50%{transform:translateY(-9px)}}
+@keyframes blip-dot{0%,55%,100%{transform:none;opacity:.55}25%{transform:translateY(-17px);opacity:1}}
+@keyframes blip-glass{0%,20%,100%{transform:translateX(-22px)}50%,70%{transform:translateX(22px)}}
+@keyframes blip-puff{0%,100%{transform:scale(.94)}50%{transform:translateY(-4px) scale(1.05)}}
+@keyframes blip-turn{to{transform:rotate(360deg)}}
+@keyframes blip-hop{0%,50%,100%{transform:none}8%{transform:scale(1.05,.93)}24%{transform:translateY(-9px) scale(.97,1.03)}42%{transform:scale(1.05,.94)}}
+@keyframes blip-hop-sign{0%,55%,100%{transform:none}28%{transform:translateY(-30px)}44%{transform:translateY(5px)}}
+@keyframes blip-plan{0%,20%,100%{transform:translate(-7px,-6px)}35%,55%{transform:translate(7px,-6px)}70%,85%{transform:translate(0,3px)}}
+@keyframes blip-lean{0%,20%,100%{transform:rotate(-3deg)}35%,55%{transform:rotate(3deg)}70%,85%{transform:none}}
+@keyframes blip-stomp{0%,100%{transform:scale(1.05,.91)}45%{transform:translateY(-4px) scale(.98,1.02)}}
+@keyframes blip-stomp-sign{0%,100%{transform:translateY(8px)}50%{transform:translateY(-16px)}}
+@keyframes blip-type{0%{transform:translate(-5px,3px)}25%{transform:translate(1px,5px)}50%{transform:translate(5px,3px)}75%{transform:translate(-1px,5px)}}
+@keyframes blip-tap{to{transform:scale(1.02,.965)}}
+@keyframes blip-sway{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+@keyframes blip-scan{0%,20%,100%{transform:translateX(-6px)}50%,70%{transform:translateX(6px)}}
+@keyframes blip-peek{0%,20%,100%{transform:rotate(-5deg)}50%,70%{transform:rotate(5deg)}}
+@keyframes blip-bars{from{transform:scaleY(.75)}to{transform:scaleY(1.2)}}
+@keyframes blip-beat{0%{transform:scale(1.07,.93)}60%,100%{transform:none}}
+@keyframes blip-read{0%,100%{transform:translate(-10px,-5px)}44%{transform:translate(10px,-5px)}50%{transform:translate(-10px,5px)}94%{transform:translate(10px,5px)}}
+@keyframes blip-tilt{0%,35%,100%{transform:rotate(-8deg)}50%,85%{transform:rotate(8deg)}}
+@keyframes blip-screw{0%,15%{transform:none}70%,100%{transform:rotate(90deg)}}
 .modal{animation:modal .16s cubic-bezier(.2,.8,.3,1)}
 @keyframes modal{from{opacity:0;scale:.97}}
 .still *,.still *::before,.still *::after{animation:none!important;transition:none!important}
@@ -130,7 +163,6 @@ textarea#field{field-sizing:content}
 .update-scene:not([data-done]) [data-i="3"] .blip .blip-eyes{transform:translate(-6px,-5px)}
 .update-scene:not([data-done]) [data-i="1"] .blip .blip-eyes{animation:look-1 4.8s infinite linear}
 .update-scene:not([data-done]) [data-i="2"] .blip .blip-eyes{animation:look-2 4.8s infinite linear}
-.update-scene .blip .blip-wave{animation:none}
 .update-scene[data-done] .update-parcel{display:none}.update-scene[data-done] .update-blip{animation:none}
 @keyframes parcel-x{0%,4%{transform:none}15%,20%{transform:translateX(102px)}31%,37%{transform:translateX(204px)}48%,54%{transform:translateX(306px)}65%,70%{transform:translateX(204px)}81%,87%{transform:translateX(102px)}98%,100%{transform:none}}
 @keyframes parcel-y{0%,22%{transform:none;animation-timing-function:cubic-bezier(.2,.7,.4,1)}56%{transform:translateY(-26px) rotate(6deg);animation-timing-function:cubic-bezier(.6,0,.8,.3)}90%{transform:none}95%{transform:translateY(3px)}100%{transform:none}}

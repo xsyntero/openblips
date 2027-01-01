@@ -16,7 +16,7 @@ export function Picture({ phase, toVersion: target }) {
     <div className="update-scene relative mx-auto flex w-[392px] justify-between" data-done={done || undefined} style={{ '--clock': clock }} aria-hidden="true">
       <span className="update-parcel"><span className="grid size-10 place-items-center rounded-xl bg-solid text-on-solid shadow-[0_4px_12px_-2px_rgb(0_0_0/.35)]"><Package size={22} strokeWidth={2} /></span></span>
       {done && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 380, damping: 18 }} className="absolute -top-14 left-1/2 -ml-6 grid size-12 place-items-center rounded-full bg-good text-surface"><Check size={27} strokeWidth={3} /></motion.span>}
-      {WHO.map((k, i) => <span key={k} className="update-blip" data-i={i}><Face k={k} size={86} state="working" celebrating={done} /></span>)}
+      {WHO.map((k, i) => <span key={k} className="update-blip" data-i={i}><Face k={k} size={86} state="waiting" celebrating={done} /></span>)}
     </div>
     <h2 className="mt-9 text-[26px] leading-tight font-semibold tracking-[-.025em]">{done ? T.update.done : phase === 'manually' ? T.update.manualTitle : T.update.running}</h2>
     <p className="mt-2 min-h-12 text-[15.5px] text-quiet text-balance">{done ? T.update.doneHint(target) : phase === 'long' ? T.update.long : phase === 'manually' ? T.update.manually : T.update.runningHint}</p>
