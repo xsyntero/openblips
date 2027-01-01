@@ -10,6 +10,8 @@ const HERE = path.join(import.meta.dirname, '..'), json = p => JSON.parse(fs.rea
 const option = n => process.argv.find(a => a.startsWith(`--${n}=`))?.slice(n.length + 3), exists = n => process.argv.includes(`--${n}`);
 const stop = t => { console.error(`\nNot releasing: ${t}`); process.exit(1); };
 const gh = (...a) => execFileSync('gh', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+/** Everything gh said, without the stack of this script. */
+const message = e => [`gh ended with code ${e.status ?? e.code}.`, e.stderr, e.stdout].map(x => String(x ?? '').trim()).filter(Boolean).join('\n');
 const newer = (a, b) => { const [x, y] = [a, b].map(w => w.split('.').map(Number)); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
 
 const { version } = json('package.json'), { publish, directories } = json('electron-builder.json'), tag = `v${version}`;
@@ -43,6 +45,8 @@ console.log(`\nVersion ${version}: ${path.basename(installer)}, ${Math.round(fs.
 if (exists('check')) { console.log('This was only a check, nothing was published.'); process.exit(0); }
 
 // A draft first: apps see the release only once both files are in place.
-gh('release', 'create', tag, installer, yml, '-R', repo, '--draft', '--title', version, '--notes', option('notes') ?? `Version ${version}`);
-gh('release', 'edit', tag, '-R', repo, '--draft=false', '--latest');
+try { gh('release', 'create', tag, installer, yml, '-R', repo, '--draft', '--title', version, '--notes', option('notes') ?? `Version ${version}`); }
+catch (e) { stop(`the draft was not finished, the apps don't see it. ${message(e)}\nLook at https://github.com/${repo}/releases before the next try.`); }
+try { gh('release', 'edit', tag, '-R', repo, '--draft=false', '--latest'); }
+catch (e) { stop(`the draft ${tag} has both files, but it was not published. ${message(e)}\nCheck the draft, then publish it: gh release edit ${tag} -R ${repo} --draft=false --latest`); }
 console.log(`Released: https://github.com/${repo}/releases/tag/${tag}`);
