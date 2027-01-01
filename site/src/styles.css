@@ -217,6 +217,49 @@
     .track-words p{max-width:40vw;font-size:1rem}
   }
 }
+
+/* What they made: the game and a website. */
+.play{padding-block:clamp(64px,8vw,112px)}
+.play-stage{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:14px 20px;margin-top:clamp(28px,3.6vw,52px)}
+/* The sentence the game was made from, as it stands in the app. */
+.play-prompt{width:fit-content;padding:12px 20px;border-radius:22px 22px 22px 6px;background:#35323b;font-size:1.0625rem;line-height:1.4;text-wrap:pretty}
+.play-frame{grid-column:1/-1;grid-row:2;aspect-ratio:1120/666;border-radius:28px;overflow:hidden;background:#d0e8ea}
+.play-frame a{position:relative;display:block;height:100%;border-radius:inherit;outline-offset:-6px;outline-color:var(--color-dark)}
+.play-frame img{width:100%;height:100%;object-fit:cover}
+/* On the grass, in line with the title of the game. */
+.play-frame .pill{position:absolute;left:6.9%;bottom:6.5%;min-height:54px;padding:6px 32px;font-size:1.1875rem}
+.play-frame a:hover .pill{background:#000}
+.play-game{display:block;width:100%;height:100%;border:0}
+.play-stop{min-height:48px;padding:6px 20px;border-radius:99px;background:rgb(255 255 255/.12);font-weight:600;transition:background-color .15s}
+.play-stop:hover{background:rgb(255 255 255/.2)}
+.play-notes{margin-top:40px}
+.play-notes h3{display:flex;align-items:center;gap:12px;font-size:1.25rem;font-weight:600;letter-spacing:-.02em;line-height:1.25}
+.play-notes li{margin-top:16px;line-height:1.5;color:#d4d0da;text-wrap:pretty}
+.play-plants{display:grid;gap:22px;margin-top:clamp(64px,8vw,112px);border-radius:24px}
+.play-plants img{width:100%;height:auto;border-radius:24px}
+.play-plants strong{display:block;margin-bottom:10px;font-weight:700;font-size:clamp(1.5rem,1.2rem + 1.3vw,2.125rem);line-height:1.15;letter-spacing:-.03em;text-wrap:balance}
+.play-plants:hover .text-link{text-decoration-color:currentColor}
+.play-not-yet{max-width:36em;margin-top:clamp(40px,5vw,64px);color:var(--color-quiet);text-wrap:pretty}
+.play-window{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--color-night);color:var(--color-ink);overscroll-behavior:contain}
+.play-window[open]{display:flex;flex-direction:column}
+.play-window .play-game{flex:1;min-height:0}
+.play-window .play-stop{order:-1;align-self:flex-end;min-height:44px;margin:6px 10px}
+/* On a phone the button would cover the picture, so it stands under it. */
+@media (max-width:639px){
+  .play-frame{aspect-ratio:auto;border-radius:0;overflow:visible;background:none}
+  .play-frame a{outline-offset:4px;outline-color:var(--color-ink)}
+  .play-frame img{height:auto;border-radius:24px}
+  .play-frame .pill,.play-frame a:hover .pill{position:static;width:100%;min-height:58px;margin-top:14px;background:var(--color-ink);color:#1a191c}
+}
+@media (min-width:1200px){.play-frame .pill{min-height:68px;padding:8px 42px;font-size:1.3125rem}}
+@media (min-width:900px){
+  .play{display:grid;grid-template-columns:minmax(0,1fr) clamp(240px,23vw,300px);column-gap:clamp(32px,4.4vw,64px)}
+  .play>h2,.play-not-yet{grid-column:1/-1}
+  .play-notes{align-self:end;margin:0 0 10px}
+  .play-plants{grid-column:1/-1;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center;gap:clamp(32px,5vw,80px)}
+  .play-plants img{order:1}
+}
+
 }
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

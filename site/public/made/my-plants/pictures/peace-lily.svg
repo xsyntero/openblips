@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" viewBox="0 0 400 500">
+<defs>
+<path id="o" d="M0 0C-32-34-32-104 0-166C32-104 32-34 0 0Z"/>
+<path id="r" d="M0 0V-166C32-104 32-34 0 0Z"/>
+<path id="v" d="M0 0V-152M0-24Q-14-36-20-54M0-24Q14-36 20-54M0-58Q-13-70-18-88M0-58Q13-70 18-88M0-92Q-9-102-12-116M0-92Q9-102 12-116" fill="none" stroke="#B9D3A8" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+<g id="a"><use href="#o" fill="#3F7F5A"/><use href="#r" fill="#2F6B4C"/><use href="#v"/></g>
+<g id="b"><use href="#o" fill="#639F72"/><use href="#r" fill="#4B8D62"/><use href="#v"/></g>
+<g id="f"><path d="M0 4C-42-14-40-74 8-128C40-78 38-18 0 4Z" fill="#FFF" stroke="#BFD0C2" stroke-width="2.500" stroke-linejoin="round"/><path d="M0 2C18-30 20-80 8-126C40-78 38-18 0 2Z" fill="#E3ECE4"/><path d="M0-6L-3-60" stroke="#E2B95F" stroke-width="13" stroke-linecap="round"/><path d="M0-10L-3-60" stroke="#F3DA96" stroke-width="7" stroke-linecap="round" stroke-dasharray=".1 9"/></g>
+</defs>
+<g fill="none" stroke="#6BA173" stroke-width="6" stroke-linecap="round">
+<path d="M198 396C196 320 188 240 176 152"/><path d="M206 396C214 330 236 260 262 194"/><path d="M194 396C180 340 142 290 104 226"/>
+</g>
+<use href="#a" transform="translate(196 392) rotate(-20) scale(1.05 1.12)"/>
+<use href="#a" transform="translate(206 392) rotate(18) scale(1.05 1.15)"/>
+<use href="#b" transform="translate(200 392) rotate(-1) scale(1.1 1.18)"/>
+<use href="#a" transform="translate(188 394) rotate(-62) scale(1 1.04)"/>
+<use href="#a" transform="translate(212 394) rotate(60) scale(1 1.04)"/>
+<use href="#b" transform="translate(192 394) rotate(-42)"/>
+<use href="#b" transform="translate(208 394) rotate(40)"/>
+<use href="#b" transform="translate(184 398) rotate(-82) scale(.9 .84)"/>
+<use href="#b" transform="translate(216 398) rotate(81) scale(.9 .84)"/>
+<use href="#a" transform="translate(194 398) rotate(-14) scale(.95 .74)"/>
+<use href="#a" transform="translate(210 398) rotate(20) scale(.9 .68)"/>
+<use href="#f" transform="translate(176 156) rotate(-4)"/>
+<use href="#f" transform="translate(262 198) rotate(16) scale(.9)"/>
+<use href="#f" transform="translate(104 230) rotate(-24) scale(.8)"/>
+<path d="M136 384H264C270 430 262 472 248 494Q244 500 236 500H164Q156 500 152 494C138 472 130 430 136 384Z" fill="#DB8862"/>
+<path d="M226 384H264C270 430 262 472 248 494Q244 500 236 500H206C222 470 230 430 226 384Z" fill="#C77350"/>
+<path d="M135 384H265L266 396H134Z" fill="#EBA988"/>
+</svg>
