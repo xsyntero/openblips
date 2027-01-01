@@ -1,9 +1,11 @@
 // A price list in which the chosen plan unfolds. Adapted from "Changeable Pricing Section" by Watermelon UI.
 import { useState } from 'react'; import { AnimatePresence, motion } from 'motion/react'; import { Check } from 'lucide-react';
 import { island, textOf, useRoot } from './island.tsx'; import { word } from './shared.ts';
-const SPRING = { type: 'spring', bounce: .35, duration: .6 };
-function Pricing({ id, title, plans, first, month, year, per, note }) {
-  const root = useRoot(), [chosen, choose] = useState(first), [yearly, setYearly] = useState(false), plan = plans[chosen], both = plans.some(p => p.year);
+const SPRING = { type: 'spring', bounce: .35, duration: .6 } as const;
+interface Plan { name: string; about: string; month: string; year: string | undefined; badge: string | undefined; list: string[]; href: string | null | undefined; target: string | undefined; button: string; open: boolean }
+interface Props { id: string; title: string; plans: Plan[]; first: number; month: string; year: string; per: string | undefined; note: string | undefined }
+function Pricing({ id, title, plans, first, month, year, per, note }: Props) {
+  const root = useRoot(), [chosen, choose] = useState(first), [yearly, setYearly] = useState(false), plan = plans[chosen]!, both = plans.some(p => p.year);
   return <div className="panel"><div className="top"><h3 id={`${id}-t`}>{title}</h3>{both && <div role="radiogroup" aria-label={`${month} / ${year}`} className="switch">{[month, year].map((t, i) => <label key={t} className={yearly === !!i ? 'on' : ''}><input type="radio" name={`${id}-when`} className="gone" checked={yearly === !!i} onChange={() => setYearly(!!i)} />{yearly === !!i && <motion.span layoutId="thumb" transition={SPRING} className="thumb" />}<span>{t}</span></label>)}</div>}</div>
     <div role="radiogroup" aria-labelledby={`${id}-t`} className="plans">{plans.map((p, i) => { const on = i === chosen, price = yearly && p.year ? p.year : p.month; return <motion.div layout key={i} transition={SPRING} style={{ borderRadius: 18 }} className={`plan${on ? ' on' : ''}`}><motion.div layout="position" transition={SPRING}>
       <label className="row"><input type="radio" name={`${id}-plan`} className="gone" checked={on} onChange={() => choose(i)} /><span className="dot" aria-hidden="true">{on && <Check size={13} strokeWidth={3.5} />}</span><span className="name"><span className="title">{p.name}{p.badge && <span className="badge">{p.badge}</span>}</span>{p.about && <span className="about">{p.about}</span>}</span>
@@ -12,7 +14,7 @@ function Pricing({ id, title, plans, first, month, year, per, note }) {
     <div className="end">{note && <p>{note}</p>}{plan.href && <a href={plan.href} target={plan.target} rel={plan.target ? 'noopener' : undefined} className="go">{plan.button}<span className="gone">: {plan.name}</span></a>}</div></div>;
 }
 island('pricing', el => {
-  const plans = [...el.querySelectorAll('article')].map(a => { const price = a.querySelector('strong'), link = a.querySelector('a[href]'); return { name: textOf(a.querySelector('h2,h3,h4')), about: textOf(a.querySelector('p')), month: textOf(price), year: price?.dataset.year, badge: a.dataset.badge, list: [...a.querySelectorAll('li')].map(textOf), href: link?.getAttribute('href'), target: link?.target || undefined, button: textOf(link), open: a.hasAttribute('data-open') }; });
+  const plans = [...el.querySelectorAll('article')].map(a => { const price = a.querySelector('strong'), link = a.querySelector<HTMLAnchorElement>('a[href]'); return { name: textOf(a.querySelector('h2,h3,h4')), about: textOf(a.querySelector('p')), month: textOf(price), year: price?.dataset.year, badge: a.dataset.badge, list: [...a.querySelectorAll('li')].map(textOf), href: link?.getAttribute('href'), target: link?.target || undefined, button: textOf(link), open: a.hasAttribute('data-open') }; });
   if (plans.length < 2 || plans.some(p => !p.name || !p.month)) throw new Error('every plan is an <article> with a heading, a <strong> with the price, a <ul> and an <a>, and there are at least two plans');
   return { plans, first: Math.max(0, plans.findIndex(p => p.open)), title: el.dataset.title ?? '', month: word(el, 'month', 'Miesiąc', 'Monthly'), year: word(el, 'year', 'Rok', 'Yearly'), per: el.dataset.per, note: el.dataset.note };
 }, Pricing, `.panel{width:100%;max-width:500px;padding:8px;border-radius:26px;background:var(--panel);box-shadow:0 0 0 1px var(--line)}.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 14px}.fx .top h3{font-size:19px;font-weight:600;letter-spacing:-.02em}
