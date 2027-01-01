@@ -302,6 +302,41 @@
   .team-list h3{font-size:1.375rem}.team-list p{margin-top:4px;line-height:1.45}
 }
 
+
+/* The quiet part of the page: plain text in columns. */
+.privacy,.install,.faq{padding-block:clamp(64px,8vw,112px)}
+.privacy h3,.install h3{font-size:1.25rem;font-weight:600;letter-spacing:-.02em;line-height:1.3}
+.privacy-columns{display:grid;gap:48px;margin-top:clamp(32px,4vw,56px)}
+.privacy li,.install-needs li{margin-top:16px;line-height:1.5;color:#d4d0da;text-wrap:pretty}
+.install-columns{display:grid;gap:56px;margin-top:clamp(32px,4vw,56px)}
+.install ol{counter-reset:step;display:grid;gap:clamp(40px,4vw,56px)}
+.install ol>li{counter-increment:step;display:grid;grid-template-columns:clamp(40px,5vw,72px) minmax(0,1fr)}
+.install ol>li::before{content:counter(step);font-weight:700;font-size:clamp(2rem,1.6rem + 1.4vw,2.75rem);line-height:1;letter-spacing:-.03em}
+.install ol p{max-width:32em;padding-top:.2em;font-size:clamp(1.125rem,1.02rem + .45vw,1.375rem);line-height:1.4;text-wrap:pretty}
+.warning{display:grid;gap:14px;margin-top:24px;user-select:none}
+.warning>div{display:flex;flex-direction:column;align-items:flex-start;min-height:216px;padding:22px 24px;border-radius:6px;background:#0f5ea8;color:#fff;font-family:"Segoe UI",system-ui,sans-serif}
+.install .warning p{padding:0;margin-bottom:16px;font-size:1.25rem;line-height:1.25}
+.warning i{display:block;width:92%;height:8px;margin-bottom:9px;border-radius:9px;background:rgb(255 255 255/.3)}
+.warning i+i{width:58%;margin-bottom:16px}
+.warning span{position:relative}
+.warning-more{text-decoration:underline;text-underline-offset:3px}
+.warning-run{margin:auto 0 0 auto;padding:7px 22px;background:#fff;color:#10375c;font-weight:600}
+.warning-pointer{position:absolute;left:calc(100% - 14px);top:60%;width:22px;height:auto}
+.faq details{border-bottom:1px solid rgb(255 255 255/.14)}
+.faq summary{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:72px;padding:18px 0;font-weight:600;font-size:clamp(1.125rem,1.05rem + .3vw,1.3125rem);line-height:1.3;letter-spacing:-.015em;list-style:none;cursor:pointer;text-wrap:balance}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"";flex:none;width:18px;height:18px;background:linear-gradient(currentColor,currentColor) 50%/100% 2px no-repeat,linear-gradient(currentColor,currentColor) 50%/2px 100% no-repeat;opacity:.75}
+.faq details[open] summary::after{background-size:100% 2px,0 0}
+.faq details p{max-width:40em;padding:0 42px 26px 0;line-height:1.55;color:#d4d0da;text-wrap:pretty}
+.faq>div{margin-top:24px}
+@media (min-width:640px){.warning{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:900px){
+  .privacy-columns{grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(40px,6vw,96px)}
+  .install-columns{grid-template-columns:minmax(0,1fr) minmax(0,2.1fr);gap:clamp(40px,6vw,96px)}
+  .faq{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.1fr);gap:clamp(40px,6vw,96px)}
+  .faq>div{margin-top:-10px}
+}
+
 }
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
