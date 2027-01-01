@@ -9,5 +9,5 @@
   "electronFuses": { "runAsNode": false, "enableNodeOptionsEnvironmentVariable": false, "enableNodeCliInspectArguments": false, "enableEmbeddedAsarIntegrityValidation": true, "onlyLoadAppFromAsar": true },
   "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.ico" },
   "nsis": { "oneClick": true, "perMachine": false, "shortcutName": "OpenBlips", "uninstallDisplayName": "OpenBlips", "artifactName": "OpenBlips-Setup-${version}.${ext}", "installerLanguages": ["en_US", "pl_PL"], "deleteAppDataOnUninstall": false, "differentialPackage": false },
-  "publish": { "provider": "github", "owner": "xsyntero", "repo": "openblips" }
+  "publish": { "provider": "github", "owner": "OpenBlips", "repo": "openblips" }
 }

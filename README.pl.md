@@ -8,9 +8,9 @@
 
 Piszesz jedno zdanie. Agenci dopytują, planują, budują, dopracowują i testują, a Ty widzisz, jak przekazują sobie pracę.
 
-<a href="https://github.com/xsyntero/openblips/releases/latest"><img src="images/download.pl.svg" height="52" alt="Pobierz na Windowsa"></a>
+<a href="https://github.com/OpenBlips/openblips/releases/latest"><img src="images/download.pl.svg" height="52" alt="Pobierz na Windowsa"></a>
 
-[![Najnowsze wydanie](https://img.shields.io/github/v/release/xsyntero/openblips?label=wydanie&color=f2a93b)](https://github.com/xsyntero/openblips/releases/latest)
+[![Najnowsze wydanie](https://img.shields.io/github/v/release/OpenBlips/openblips?label=wydanie&color=f2a93b)](https://github.com/OpenBlips/openblips/releases/latest)
 ![Windows 10 i 11](https://img.shields.io/badge/Windows-10%20%7C%2011-4a90e2)
 [![Licencja: PolyForm Noncommercial](https://img.shields.io/badge/licencja-PolyForm%20Noncommercial-2fb67c)](LICENSE.md)
 
@@ -125,7 +125,7 @@ Potrzebujesz:
 
 Potem:
 
-1. Otwórz [najnowsze wydanie](https://github.com/xsyntero/openblips/releases/latest) i pobierz plik `OpenBlips-Setup`.
+1. Otwórz [najnowsze wydanie](https://github.com/OpenBlips/openblips/releases/latest) i pobierz plik `OpenBlips-Setup`.
 2. Uruchom go. Windows może pokazać ostrzeżenie, bo instalator nie jest jeszcze podpisany. Wybierz **Więcej informacji**, potem **Uruchom mimo to**.
 3. Przy pierwszym uruchomieniu aplikacja przedstawi zespół i sprawdzi połączenie z Claude.
 4. Napisz, co chcesz zrobić.
@@ -197,11 +197,11 @@ Na razie nie. Ta wersja działa tylko na Windowsie i tylko z Claude.
 
 Jak uruchomić aplikację z kodu, opisuje [angielskie README](README.md#run-it-from-source).
 
-To wczesna wersja i coś może się zepsuć. [Napisz zgłoszenie](https://github.com/xsyntero/openblips/issues): o co prosiłeś lub prosiłaś zespół, co się stało i jaką masz wersję. Zgłoszenia są publiczne, więc pomiń prywatne dane.
+To wczesna wersja i coś może się zepsuć. [Napisz zgłoszenie](https://github.com/OpenBlips/openblips/issues): o co prosiłeś lub prosiłaś zespół, co się stało i jaką masz wersję. Zgłoszenia są publiczne, więc pomiń prywatne dane.
 
 ## Licencja
 
-Kod jest jawny na licencji [PolyForm Noncommercial 1.0.0](LICENSE.md). Prywatnie, do nauki, w szkole i w organizacji charytatywnej używasz OpenBlips za darmo. To nie jest licencja open source, bo nie pozwala na użytek komercyjny. Do użytku w firmie potrzebujesz osobnej licencji: [napisz zgłoszenie](https://github.com/xsyntero/openblips/issues).
+Kod jest jawny na licencji [PolyForm Noncommercial 1.0.0](LICENSE.md). Prywatnie, do nauki, w szkole i w organizacji charytatywnej używasz OpenBlips za darmo. To nie jest licencja open source, bo nie pozwala na użytek komercyjny. Do użytku w firmie potrzebujesz osobnej licencji: [napisz zgłoszenie](https://github.com/OpenBlips/openblips/issues).
 
 Czcionki, ikony i biblioteki innych autorów mają własne licencje, wypisane w [NOTICE.md](NOTICE.md).
 

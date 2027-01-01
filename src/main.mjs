@@ -369,7 +369,7 @@ app.whenReady().then(() => {
     lineup: (id, list) => z(id)?.team.changeLineup(Array.isArray(list) ? list.map(String) : []) ?? false,
     checkForUpdates: async () => (newVersion ? 'ready' : install ? install.check() : 'off'),
     projectsFolder: () => shell.openPath(PROJECTS),
-    page: n => { const u = { claude: 'https://claude.com/claude-code', github: 'https://github.com/xsyntero/openblips', releases: 'https://github.com/xsyntero/openblips/releases', plans: 'https://claude.com/pricing' }[n]; if (u) shell.openExternal(u); },
+    page: n => { const u = { claude: 'https://claude.com/claude-code', github: 'https://github.com/OpenBlips/openblips', releases: 'https://github.com/OpenBlips/openblips/releases', plans: 'https://claude.com/pricing' }[n]; if (u) shell.openExternal(u); },
     create: (t, changes) => newProject(content(t) || T().newProject, changes),
     open: id => { const p = z(id); return p ? { state: p.team.state, entries: p.team.entries, thinking: p.team.thinking, agents: agentsOfProject(String(id)) } : null; },
     sendMessage: async (id, t, d) => {

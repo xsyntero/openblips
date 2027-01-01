@@ -38,7 +38,7 @@
   "productName": "OpenBlips",
   "author": "OpenBlips",
   "license": "SEE LICENSE IN LICENSE.md",
-  "homepage": "https://github.com/xsyntero/openblips",
+  "homepage": "https://github.com/OpenBlips/openblips",
   "overrides": {
     "electron-updater": {
       "semver": "7.8.6"
