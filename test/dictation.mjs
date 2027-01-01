@@ -1,6 +1,6 @@
 // Dictation without a window and without the real model: downloading, cutting long recordings and the life of the process. Run: node test/dictation.mjs
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import http from 'node:http'; import os from 'node:os'; import path from 'node:path'; import { createHash, randomBytes } from 'node:crypto'; import { EventEmitter } from 'node:events';
-import { Dictation, MODEL, RATE, MAX_SECONDS, split } from '../src/dictation.mjs'; import { LANGUAGES } from '../src/i18n.mjs';
+import { Dictation, MODEL, RATE, MAX_SECONDS, split, tidy } from '../src/dictation.mjs'; import { LANGUAGES } from '../src/i18n.mjs';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dictation-')), sleep = ms => new Promise(r => setTimeout(r, ms)), until = async (f, ms = 3000) => { const k = Date.now() + ms; while (!f()) { if (Date.now() > k) throw Error(`waited too long: ${f}`); await sleep(5); } };
 
 // The real list of files: a fixed revision, checksums and the size shown to the user.
@@ -41,12 +41,21 @@ const constant = split(sound([[100, .3]])); assert.equal(constant.reduce((n, x) 
 assert.equal(split(new Float32Array(70 * RATE)).reduce((n, x) => n + x.length, 0), 70 * RATE);
 console.log('OK cutting');
 
+/* ── dashes ── */
+for (const [heard, written] of [
+  ['stronę z menu- godzinami otwarcia', 'stronę z menu godzinami otwarcia'], ['kolor na ciemno-zielony i Jasno-niebieski', 'kolor na ciemnozielony i Jasnoniebieski'],
+  ['- Dodaj mapę - taką dużą -', 'Dodaj mapę taką dużą'], ['menu,- godziny', 'menu, godziny'], ['Tak. - Nie', 'Tak. Nie'], ['mapa -, a potem', 'mapa, a potem'], ['to jest -- no – gra—taka', 'to jest no gra taka'], ['dodaj - .mp4', 'dodaj .mp4'], ['-', ''], ['', ''],
+  ...['biało-czerwony e-mail przez Wi-Fi', 'a to-do list with drag-and-drop', 'GPT-5 i COVID-19', 'od 10-12 albo 10 - 12', '2020–2024', 'jest -5 stopni', '-5 stopni', 'plik .mp4, potem reszta.'].map(x => [x, x]),
+]) assert.equal(tidy(heard), written);
+console.log('OK dashes');
+
 /* ── the process ── */
 const ready = async o => { const all = [], x = make({ fork: folder => { const w = new EventEmitter(); Object.assign(w, { folder, got: [], kill() { if (!w.dead) { w.dead = true; setTimeout(() => w.emit('exit', 0), 5); } }, postMessage(m) { w.got.push(m); setTimeout(() => !w.dead && (o.answer ?? (() => w.emit('message', { id: m.id, text: `część ${w.got.length} ` })))(w, m), 5); } }); all.push(w); if (o.start !== false) setTimeout(() => o.start ? o.start(w) : w.emit('message', { ready: true }), 10); return w; }, ...o }); await x.d.download(); return { ...x, all }; };
 const speech = s => sound([[s, .3]]);
 { const { d, all } = await ready({ idle: 80 }); d.warmUp(); d.warmUp(); assert.equal(all.length, 1); assert.deepEqual(await d.recognize(speech(2)), { text: 'część 1' }); assert.equal(all.length, 1); assert.equal(all[0].folder, d.folder);
   assert.deepEqual(await d.recognize(speech(60)), { text: 'część 2 część 3 część 4' }); await until(() => all[0].dead); await sleep(20); assert.deepEqual(await d.recognize(speech(1)), { text: 'część 1' }, 'after a break the process starts again'); assert.equal(all.length, 2); d.close(); assert(all[1].dead); }
 { const { d, all } = await ready({}); const r = await Promise.all([d.recognize(speech(1)), d.recognize(speech(1))]); assert.deepEqual(r.map(x => x.text), ['część 1', 'część 2']); assert.equal(all.length, 1); d.close(); }
+{ const { d } = await ready({ answer: (w, m) => w.emit('message', { id: m.id, text: ' - menu- ' }) }); assert.deepEqual(await d.recognize(speech(60)), { text: 'menu menu menu' }, 'also where the parts meet'); d.close(); }
 { const { d, all } = await ready({ answer: w => { w.dead = true; w.emit('exit', 5); } }); assert.deepEqual(await d.recognize(speech(1)), { error: 'error' }, 'a crash does not hang the window'); assert.deepEqual(await d.recognize(speech(1)), { error: 'error' }); assert.equal(all.length, 2); }
 { const { d, all } = await ready({ start: w => w.emit('message', { fatal: 'bad model' }) }); d.warmUp(); assert.deepEqual(await d.recognize(speech(1)), { error: 'error' }); await until(() => all[0].dead); }
 { const { d, all } = await ready({ start: false, answerWithin: 60 }); assert.deepEqual(await d.recognize(speech(1)), { error: 'error' }, 'a process that never answers'); assert(all[0].dead); }

@@ -32,6 +32,16 @@ export function split(a) {
   out.push(a.subarray(start)); return out;
 }
 
+/** The model hears a pause as a dash ("menu- godzinami") and writes dark and light colours the wrong way ("ciemno-zielony"). Hyphens inside words, ranges and minus signs stay. */
+export function tidy(text) {
+  return text.replace(/(?<!\p{L})(ciemno|jasno)-(?=\p{L})/giu, '$1').replace(/(?:\s*[-–—])+\s*/g, (m, at, all) => {
+    const before = all[at - 1] ?? '', rest = all.slice(at + m.length), word = /[\p{L}\d]/u;
+    if (m === '-' && word.test(before) && word.test(rest[0] ?? '')) return m;
+    if (/^\d/.test(rest) && (/\d/.test(before) || /^\s+-$/.test(m) || (!before && m === '-'))) return m;
+    return !before || !rest || /^[,.!?;:)](?!\p{L})/u.test(rest) ? '' : ' ';
+  }).trim();
+}
+
 const sizeOf = f => { try { return fs.statSync(f).size; } catch { return 0; } };
 const checksum = async f => { const h = createHash('sha256'); for await (const b of fs.createReadStream(f, { highWaterMark: 1 << 20 })) h.update(b); return h.digest('hex'); };
 const problem = name => Object.assign(new Error(name), { code: name });
@@ -114,7 +124,7 @@ export class Dictation {
         w = this.#start(); clearTimeout(this.#clock); const texts = [], parts = split(samples), late = new Promise((_, fail) => { clock = setTimeout(() => fail(problem('late')), this.answerWithin); });
         await Promise.race([w.ready, late]);
         for (const [i, part] of parts.entries()) { clearTimeout(clock); const slow = new Promise((_, fail) => { clock = setTimeout(() => fail(problem('late')), this.answerWithin); }); texts.push(await Promise.race([new Promise((ok, fail) => { w.answers.set(i, { ok, fail }); w.process.postMessage({ id: i, samples: part.slice() }); }), slow])); }
-        this.log('dictation:', Math.round(samples.length / RATE), 's of speech in', Date.now() - t, 'ms'); return { text: texts.map(x => String(x).trim()).filter(Boolean).join(' ') };
+        this.log('dictation:', Math.round(samples.length / RATE), 's of speech in', Date.now() - t, 'ms'); return { text: tidy(texts.map(x => String(x).trim()).filter(Boolean).join(' ')) };
       } catch (e) { if (e.code === 'late') w.end('no answer'); else if (e.code !== 'error') this.log('dictation: error', e.message); return { error: 'error' }; } finally { clearTimeout(clock); if (this.#worker) this.#rest(); }
     };
     return this.#queue = this.#queue.then(work);
