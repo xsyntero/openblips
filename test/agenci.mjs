@@ -21,7 +21,7 @@ for (const [n, [glowa, ...imie]] of Object.entries(KOLORY)) for (const m of [0, 
   for (const t of [...tla, podMysza(okno, m), mieszaj(glowa, okno, MOC[m]), mieszaj(glowa, uniesione, MOC[m]), mieszaj(glowa, uniesione, KARTA), mieszaj(glowa, uniesione, POSWIATA)]) assert(kontrast(imie[m], t) >= 4.5, `${n} (${gdzie}) na ${t}: ${kontrast(imie[m], t).toFixed(2)}`);
   for (const t of [mieszaj(glowa, okno, MOC[m]), mieszaj(glowa, uniesione, KARTA), mieszaj(glowa, uniesione, POSWIATA)]) assert(kontrast(CICHY[m], t) >= 4.5, `cichy (${gdzie}) na barwie ${n} ${t}: ${kontrast(CICHY[m], t).toFixed(2)}`);
 }
-for (const J of Object.values(JEZYKI)) { assert.deepEqual(Object.keys(J.kolory), Object.keys(KOLORY)); assert.deepEqual(Object.keys(J.glowy), GLOWY); assert.deepEqual(Object.keys(J.role), Object.keys(WYGLAD_ROLI)); }
+for (const J of Object.values(JEZYKI)) { assert.deepEqual(Object.keys(J.kolory), Object.keys(KOLORY)); assert.deepEqual(Object.keys(J.glowy), GLOWY); assert.deepEqual(Object.keys(J.role).sort(), Object.keys(WYGLAD_ROLI).sort()); }
 
 let zapisy = 0; const u = {}, a = new Agenci(u, () => zapisy++);
 assert.deepEqual(Object.fromEntries(Object.entries(a.role()).map(([k, r]) => [k, [r.nazwa, r.model, r.effort, r.prompt]])), Object.fromEntries(Object.entries(ROLE).map(([k, r]) => [k, [r.nazwa, r.model, r.effort, r.prompt]])));     // bez zmian wszystko jest jak w zestawach
@@ -31,7 +31,7 @@ a.zmien('budowniczy', { model: 'gpt', kolor: '"};x{', glowa: 5, wysilek: 'max', 
 assert.equal(a.dlaOkna().budowniczy.zmieniony, true); assert.equal(a.dlaOkna().tester.zmieniony, false); assert(!JSON.stringify(a.dlaOkna()).includes('Technical rules'));
 a.przywroc('budowniczy'); assert.equal(u.agenci.budowniczy, undefined);
 assert.equal(a.dodaj({ nazwa: 'X' }), null); assert.equal(a.dodaj({ opis: 'x' }), null);
-const k = a.dodaj({ nazwa: 'Redaktor', opis: 'Poprawia teksty.', zawsze: true, model: 'haiku' }); assert.match(k, /^w-/); assert.deepEqual(Object.keys(a.role()), ['planista', 'budowniczy', 'programista', 'grafik', k, 'tester']);
+const k = a.dodaj({ nazwa: 'Redaktor', opis: 'Poprawia teksty.', zawsze: true, model: 'haiku' }); assert.match(k, /^w-/); assert.deepEqual(Object.keys(a.role()), ['planista', 'badacz', 'budowniczy', 'programista', 'analityk', 'grafik', 'dzwiekowiec', 'redaktor', 'tlumacz', k, 'tester']);
 assert(a.role()[k].prompt.includes('Poprawia teksty.')); a.zmien(k, { nazwa: ' ', opis: '' }); assert.equal(u.agenci[k].nazwa, 'Redaktor');
 a.tryb('oszczedny'); assert.equal(a.role().budowniczy.model, 'sonnet'); assert.equal(a.role()[k].model, 'sonnet'); a.tryb('dokladny'); assert.deepEqual([a.role().tester.model, a.role().budowniczy.effort], ['opus', 'high']); assert.equal(a.tryb('nie ma'), false); a.tryb('zalecany');
 a.usun(k); assert.equal(a.role()[k].usuniety, true); assert.equal(a.zmien(k, { nazwa: 'Y' }), false); a.cofnij(k); assert.equal(a.role()[k].usuniety, false); assert.equal(a.usun('tester'), false);

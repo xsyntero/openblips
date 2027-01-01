@@ -5,7 +5,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'skille-')), nowy = (n, pliki)
 const u = new Umiejetnosci(path.join(tmp, 'moje'));
 
 // Gotowe: każdy ma plik z nazwą, opisem i treścią, napisy w obu językach i agenta, który go dostaje. Role nie wskazują na coś, czego nie ma.
-assert(Object.keys(GOTOWE).length >= 10); for (const [id, g] of Object.entries(GOTOWE)) { assert(g.opis.length > 30 && g.opis.length < 240, id); assert(u.tekst(id).length > 600, `${id}: za krótki`); assert(!u.tekst(id).startsWith('---')); for (const J of Object.values(JEZYKI)) assert(J.skille[id]?.[0] && J.skille[id]?.[1], `${id}: brak napisu`); }
+assert(Object.keys(GOTOWE).length >= 15); for (const [id, g] of Object.entries(GOTOWE)) { assert(g.opis.length > 30 && g.opis.length < 240, id); assert(u.tekst(id).length > 600, `${id}: za krótki`); assert(!u.tekst(id).startsWith('---')); for (const J of Object.values(JEZYKI)) assert(J.skille[id]?.[0] && J.skille[id]?.[1], `${id}: brak napisu`); }
 for (const J of Object.values(JEZYKI)) assert.deepEqual(Object.keys(J.skille).sort(), Object.keys(GOTOWE).sort());
 for (const [k, r] of Object.entries(ROLE)) { assert(r.umiejetnosci.length, k); for (const id of r.umiejetnosci) assert(GOTOWE[id], `${k}: ${id}`); } const uzyte = new Set(Object.values(ROLE).flatMap(r => r.umiejetnosci)); for (const id of Object.keys(GOTOWE)) assert(uzyte.has(id), `nikt nie dostaje ${id}`);
 console.log('OK gotowe skille:', Object.keys(GOTOWE).length);

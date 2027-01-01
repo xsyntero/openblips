@@ -135,7 +135,7 @@ const RYSUJ = {
 };
 const Wpis = memo(function Wpis({ w, kroki }) { const [nowy] = useState(() => swiezy(w)), [kl, tresc] = RYSUJ[w.t](w, kroki); return <li data-id={w.id} data-t={w.t} className={clsx(kl, nowy && 'wjazd')}>{tresc}</li>; });
 
-const Powitanie = () => { const role = uzyj(s => s.role); return <div className="pusto mx-auto w-full max-w-[620px] px-6 pb-7 text-center"><div className="mb-6 flex flex-wrap justify-center gap-3">{Object.keys(role).filter(k => !role[k].usuniety).map(k => <Czat key={k} k={k} className="rounded-2xl transition-transform hover:-translate-y-1"><Twarz k={k} stan="skończył" size={50} className="align-bottom" /></Czat>)}</div>
+const Powitanie = () => { const role = uzyj(s => s.role), lista = Object.keys(role).filter(k => !role[k].usuniety); return <div className="pusto mx-auto w-full max-w-[620px] px-6 pb-7 text-center"><div className="mx-auto mb-6 flex flex-wrap justify-center gap-3" style={{ maxWidth: Math.ceil(lista.length / Math.ceil(lista.length / 9)) * 62 }}>{lista.map(k => <Czat key={k} k={k} className="rounded-2xl transition-transform hover:-translate-y-1"><Twarz k={k} stan="skończył" size={50} className="align-bottom" /></Czat>)}</div>
   <h2 className="text-[32px] leading-[1.15] font-semibold tracking-[-.025em] text-balance">{T.powitanie}</h2><p className="mx-auto mt-3 max-w-[46ch] text-[15.5px] text-cichy text-pretty">{T.powitanieOpis}</p></div>; };
 /** Pomysły na start: zawsze strona, gra i narzędzie. */
 const RODZAJE = [PanelsTopLeft, Gamepad2, SquareCheckBig];

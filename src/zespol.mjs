@@ -3,7 +3,7 @@ import { query, tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROLE, ZESTAWY, MAKS_POPRAWEK, mowa } from './zestawy.mjs';
+import { ROLE, MAKS_POPRAWEK, etapyZestawu, mowa } from './zestawy.mjs';
 import { pomoce, CZCIONKI } from './pomoce.mjs';
 
 /** Kto zastąpi model, gdy jest przeciążony albo niedostępny. */
@@ -21,6 +21,11 @@ export function wFolderze(folder, cel) {
   return r !== '..' && !r.startsWith(`..${path.sep}`) && !path.isAbsolute(r);
 }
 
+/** Czy adres prowadzi do zwykłej strony w internecie, a nie do tego komputera ani do sieci domowej. */
+export function publiczny(adres) {
+  let u; try { u = new URL(adres); } catch { return false; } const h = u.hostname.toLowerCase();
+  return /^https?:$/.test(u.protocol) && h.includes('.') && !h.startsWith('[') && !/^\d+(\.\d+){3}$/.test(h) && !/\.(local|localhost|internal|lan|home|arpa)$/.test(h);
+}
 class Przerwane extends Error {}
 /** Błąd, który okno umie opisać w języku użytkownika. */
 class Klopot extends Error { constructor(kod, arg) { super(kod); this.kod = kod; this.arg = arg; } }
@@ -59,6 +64,8 @@ export class Zespol {
   }
   /** Imię, którym agenci mówią o sobie nawzajem. */
   imie(k) { return this.role()[k]?.nazwa ?? 'Someone'; }
+  /** Kto buduje projekt: pierwszy, kto nie tylko przygotowuje materiały. Do niego wracają poprawki i od niego zaczynają się zmiany. */
+  glowny() { const role = this.role(); return this.etapy.find(k => !role[k]?.przygotowuje) ?? this.etapy[0]; }
   /** Kto jest w zespole. Użytkownik mógł zmienić imiona i dodać własnych agentów, a polecenia znają tylko zwykłe role. */
   oZespole(rola) {
     const role = this.role(), inne = Object.entries(role).filter(([k, r]) => !r.wlasny && r.wlasnaNazwa).map(([k, r]) => `the ${ROLE[k].nazwa} is called "${r.nazwa}"`);
@@ -138,7 +145,7 @@ export class Zespol {
     const pisze = this.role()[k].narzedzia.includes('Write'), c = this.czat; this.czat = null; this.wpis({ t: 'prywatnie', kto: k, tekst: skrot }); this.czat = c;
     this.zmienione = {};
     const jest = !this.sesje[k] && fs.existsSync(path.join(this.folder, 'index.html')) ? '\n\nThe project already exists in the folder. Read its files first.' : '';
-    return { rola: k, poprawki: 0, start: pisze ? k : this.etapy[0], bezposrednio: { kto: k, prosba: skrot.slice(0, 600) },
+    return { rola: k, poprawki: 0, start: pisze ? k : this.glowny(), bezposrednio: { kto: k, prosba: skrot.slice(0, 600) },
       prompt: `${wstep}The user writes to you directly, without the Planner:\n${t}\n\nIf this is only a question, answer it with the "odpowiedz" tool and change nothing. If it asks ${pisze ? 'for a change, make it in the project files and then call "oddaj"' : 'you to check something, check it in the browser and then call "werdykt"'}. Do only what the message asks for.${jest}` };
   }
   /** Co użytkownik dopisał w trakcie pracy: najpierw wiadomości do zespołu, potem te wprost do agentów. */
@@ -192,7 +199,7 @@ export class Zespol {
 
   /** Jeden krok sztafety. Zwraca następny krok albo null, gdy piłka jest po stronie użytkownika. */
   async wykonaj(krok) {
-    const { rola } = krok, b = krok.bezposrednio ?? null, start = this.etapy.includes(krok.start) ? krok.start : this.etapy[0];
+    const { rola } = krok, b = krok.bezposrednio ?? null, start = this.etapy.includes(krok.start) ? krok.start : this.glowny(), przygotowuje = k => !!this.role()[k]?.przygotowuje;
     this.czat = this.stan.czat = b?.kto ?? null; this.praca = { kroki: 0 }; this.dotkniete = new Map();
     if (rola !== 'planista' || this.zestaw) this.pokaz({ ma: rola, poprawka: !!krok.poprawka, ...(this.role()[rola].narzedzia.includes('Write') && { obecna: null }), ...(b && !b.oddane && !krok.poprawka && { zrobione: this.przed(rola) }) });
     const prompt = krok.wznowienie && this.sesje[rola] ? `The work was interrupted for a moment. Finish what you were doing.\n\nReminder:\n${krok.prompt}` : krok.prompt, od = this.czasPracy(rola);
@@ -216,9 +223,9 @@ export class Zespol {
     if (w.werdykt) {
       this.ustaw('tester', 'skończył', w.werdykt.dziala ? ['zatwierdzil'] : ['usterki']);
       if (!w.werdykt.dziala && krok.poprawki < MAKS_POPRAWEK) {
-        const u = w.werdykt.uwagi;
-        this.pokaz({ zrobione: this.przed(start) });
-        return this.przekaz('tester', start, { tytul: null, opis: '', gotowe_gdy: u }, { poprawki: krok.poprawki + 1, poprawka: true, start, ...(b && { bezposrednio: b }) }, praca);
+        const u = w.werdykt.uwagi, kto = przygotowuje(start) ? this.glowny() : start;
+        this.pokaz({ zrobione: this.przed(kto) });
+        return this.przekaz('tester', kto, { tytul: null, opis: '', gotowe_gdy: u }, { poprawki: krok.poprawki + 1, poprawka: true, start: kto, ...(b && { bezposrednio: b }) }, praca);
       }
       if (b) return this.zakoncz(b, w.werdykt, praca);
       this.wpis({ t: 'wiad', kto: 'tester', tekst: w.werdykt.wiadomosc, punkty: w.werdykt.dziala ? w.werdykt.sprawdzone : w.werdykt.uwagi, ok: w.werdykt.dziala, ...praca });
@@ -232,12 +239,12 @@ export class Zespol {
     const mini = await this.obraz(.34, 70); if (mini) praca.miniatura = mini;
     if (b) {
       const z = { ...b, oddane: { kto: rola, tytul: w.oddane.tytul, wiadomosc: w.oddane.wiadomosc, uwagi: this.uwagi } };
-      if (this.etapy.includes('tester')) return this.przekaz(rola, 'tester', { tytul: w.oddane.tytul, opis: w.oddane.wiadomosc, gotowe_gdy: [] }, { poprawki: krok.poprawki, poprawka: krok.poprawka ? 'sprawdz' : false, start, bezposrednio: z }, praca);
+      if (this.etapy.includes('tester') && !przygotowuje(rola)) return this.przekaz(rola, 'tester', { tytul: w.oddane.tytul, opis: w.oddane.wiadomosc, gotowe_gdy: [] }, { poprawki: krok.poprawki, poprawka: krok.poprawka ? 'sprawdz' : false, start, bezposrednio: z }, praca);
       return this.zakoncz(z, null, praca);
     }
     const dalej = krok.poprawka && this.etapy.includes('tester') ? 'tester' : this.etapy[this.etapy.indexOf(rola) + 1];
     const doTestera = dalej === 'tester';
-    if (dalej) return this.przekaz(rola, dalej, { tytul: w.oddane.tytul, opis: w.oddane.wiadomosc, gotowe_gdy: doTestera ? this.zadanie.gotowe_gdy : [] }, { poprawki: krok.poprawki, poprawka: krok.poprawka && doTestera ? 'sprawdz' : false, start }, praca);
+    if (dalej) return this.przekaz(rola, dalej, { tytul: w.oddane.tytul, opis: w.oddane.wiadomosc, gotowe_gdy: doTestera || przygotowuje(rola) ? this.zadanie.gotowe_gdy : [] }, { poprawki: krok.poprawki, poprawka: krok.poprawka && doTestera ? 'sprawdz' : false, start }, praca);
     this.wpis({ t: 'wiad', kto: rola, tekst: w.oddane.wiadomosc, ...praca });
     return this.doPlanisty(`${this.imie(rola)} finished the work: ${w.oddane.wiadomosc}. Nobody checked it, because the user turned the Tester off.`);
   }
@@ -258,11 +265,11 @@ export class Zespol {
   }
   /** Etapy, które przy tym zadaniu nic nie robią, bo zaczyna ktoś dalszy. */
   przed(start) { return ['planista', ...this.etapy.slice(0, this.etapy.indexOf(start))]; }
-  /** Zmiana zespołu w trwającym projekcie. Pierwszy etap, czyli ten, kto buduje, zostaje zawsze. */
+  /** Zmiana zespołu w trwającym projekcie. Ten, kto buduje, zostaje zawsze. */
   zmienSklad(chciani) {
     if (this.stan.faza !== 'wolne' || !this.zestaw) return false;
-    const role = this.role(), byli = this.etapy, gotowy = this.stan.sklad.every(k => this.stan.zrobione.includes(k));
-    this.etapy = [byli[0], ...Object.keys(role).filter(k => chciani.includes(k) && k !== byli[0] && (role[k].wlasny ? !role[k].usuniety || byli.includes(k) : ['grafik', 'tester'].includes(k)))];
+    const role = this.role(), byli = this.etapy, buduje = this.glowny(), gotowy = this.stan.sklad.every(k => this.stan.zrobione.includes(k));
+    this.etapy = Object.keys(role).filter(k => k === buduje || (chciani.includes(k) && (role[k].wlasny ? !role[k].usuniety || byli.includes(k) : k === 'tester' || role[k].dodatkowa)));
     for (const k of this.etapy) if (!byli.includes(k)) this.zmien(k, 'czeka', ['czekaZadanie']);
     this.pokaz({ sklad: ['planista', ...this.etapy], ...(gotowy && { zrobione: ['planista', ...this.etapy] }) }); return true;
   }
@@ -366,6 +373,8 @@ export class Zespol {
       if (cel && (nazwa === 'Write' || nazwa === 'Edit')) { const p = path.resolve(this.folder, cel), plik = path.relative(this.folder, p).replaceAll('\\', '/'); if (!this.dotkniete.has(plik)) this.dotkniete.set(plik, fs.existsSync(p) ? 'zmieniony' : 'nowy'); }
       return { behavior: 'allow', updatedInput: wejscie };
     }
+    if (nazwa === 'WebSearch' && this.role()[rola].narzedzia.includes(nazwa)) return { behavior: 'allow', updatedInput: wejscie };
+    if (nazwa === 'WebFetch' && this.role()[rola].narzedzia.includes(nazwa)) return publiczny(wejscie.url) ? { behavior: 'allow', updatedInput: wejscie } : { behavior: 'deny', message: 'Only public web pages can be opened.' };
     if (!['Write', 'Edit', 'Read', 'Glob', 'Grep'].includes(nazwa)) return { behavior: 'deny', message: 'This tool is not available in this app.' };
     const odp = await this.pytaj({ t: 'zgoda', kto: rola, czyn: nazwa, cel: String(cel) }, ['czekaZgoda']);
     return odp === true ? { behavior: 'allow', updatedInput: wejscie } : { behavior: 'deny', message: 'The user said no. Do it without leaving the project folder.' };
@@ -386,9 +395,10 @@ export class Zespol {
         typ: z.enum(['strona', 'gra', 'inne']).describe('strona: a website; gra: a browser game; inne: everything else'),
         nazwa_projektu: z.string().max(40).describe('Short project name, 2–4 words'),
         plan: z.array(z.string()).min(2).max(4).describe('What will be made, in short points the user will understand'),
-      }, async ({ typ, nazwa_projektu, plan }) => {
+        dodatkowi: z.array(z.enum(Object.keys(ROLE).filter(k => ROLE[k].dodatkowa))).max(4).default([]).describe(`Extra people, only when this request clearly needs them. Usually the list is empty, because everyone makes the work longer. ${Object.entries(ROLE).filter(([, r]) => r.dodatkowa).map(([k, r]) => `${k}: the ${r.nazwa}, when ${r.kiedy}`).join('; ')}.`),
+      }, async ({ typ, nazwa_projektu, plan, dodatkowi = [] }) => {
         if (this.zestaw) return blad('The team is already chosen. Hand out the task right away.');
-        const role = this.role(), zs = ZESTAWY[typ], wlasni = Object.keys(role).filter(k => role[k].wlasny && !role[k].usuniety).map(k => ({ rola: k, opcja: true, wlaczona: role[k].zawsze })), etapy = [...zs.etapy.filter(e => e.rola !== 'tester'), ...wlasni, ...zs.etapy.filter(e => e.rola === 'tester')];
+        const role = this.role(), etapy = etapyZestawu(typ, dodatkowi, role);
         if (!this.stan.wlasnaNazwa) this.pokaz({ nazwa: nazwa_projektu });
         const odp = await this.pytaj({ t: 'zespol', kto: rola, typ, plan, etapy }, ['czekaStart']);
         if (typeof odp === 'string') return tekst(`The user didn't click the start button but wrote: ${odp}\nTake it into account and call "zaproponuj_zespol" again.`);
@@ -403,12 +413,12 @@ export class Zespol {
         jezyk: z.string().max(40).describe('The language the user writes in, named in English, for example "Polish"'),
         tytul: z.string().max(80), opis: z.string().describe('Full description of the task for someone who has not seen the conversation'), gotowe_gdy: lista.describe('Conditions that can be checked'),
         skrot: z.string().max(220).describe('The same in one or two sentences, for the user'),
-        zaczyna: z.string().max(40).optional().describe('Only for a change in a finished project that is entirely the job of someone other than the first person: the name of that person. They start, and those after them get the work in turn.'),
+        zaczyna: z.string().max(40).optional().describe('Only for a change in a finished project that is entirely the job of someone other than the person who built it: the name of that person. They start, and those after them get the work in turn.'),
       }, async a => {
         if (!this.zestaw) return blad('Call "zaproponuj_zespol" first.');
         if (krok.final) return blad('The work is finished. Call "oglos_wynik".');
         const moga = this.etapy.filter(k => this.role()[k].narzedzia.includes('Write')), jest = fs.existsSync(path.join(this.folder, 'index.html')), kto = a.zaczyna?.trim().toLowerCase();
-        const start = kto && jest ? moga.find(k => [k, this.imie(k), ROLE[k]?.nazwa].some(x => x?.toLowerCase() === kto)) : this.etapy[0];
+        const start = kto && jest ? moga.find(k => [k, this.imie(k), ROLE[k]?.nazwa].some(x => x?.toLowerCase() === kto))  : jest ? this.glowny() : this.etapy[0];
         if (!start) return blad(`"${a.zaczyna}" can't start. Choose one of: ${moga.map(k => this.imie(k)).join(', ')}, or leave "zaczyna" out.`);
         w.zadanie = a; w.start = start; this.jezyk = a.jezyk; return tekst('Handed over. Stop now, write nothing.');
       }),
@@ -441,7 +451,8 @@ export class Zespol {
         tytul: z.string().max(80).describe('What is ready, briefly'), wiadomosc: z.string().describe('Two or three sentences in plain words: what you did and what to pay attention to'),
         uwagi: z.array(z.string()).max(6).describe('Example data to replace and things that do not really work. Empty list if nothing.'),
       }, async a => {
-        if (!fs.existsSync(path.join(this.folder, 'index.html'))) return blad('There is no index.html in the project folder.');
+        if (this.role()[rola].przygotowuje) { if (!fs.existsSync(path.join(this.folder, 'notes', 'research.md'))) return blad('Write what you found into notes/research.md first.'); }
+        else if (!fs.existsSync(path.join(this.folder, 'index.html'))) return blad('There is no index.html in the project folder.');
         w.oddane = a; return tekst('Handed in. Stop now, write nothing.');
       }),
     ];
@@ -456,6 +467,8 @@ function opis(nazwa, i, skill) {
     case 'Edit': return ['poprawia', plik];
     case 'Read': return ['czyta', plik];
     case 'Glob': case 'Grep': return ['przeglada'];
+    case 'WebSearch': return ['szuka', String(i.query ?? '').slice(0, 60)];
+    case 'WebFetch': { let h = ''; try { h = new URL(i.url).hostname.replace(/^www\./, ''); } catch {} return ['strona', h]; }
     case 'mcp__zespol__otworz': return [i.szerokosc < 600 ? 'otwieraTel' : 'otwieraKomp'];
     case 'mcp__zespol__kliknij': return [i.trzymaj ? 'trzyma' : 'klika', String(i.element)];
     case 'mcp__zespol__wpisz': return ['wypelnia', String(i.element)];

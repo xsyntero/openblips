@@ -1,14 +1,14 @@
 // Agenci po zmianach użytkownika: gotowe role z zestawy.mjs, poprawki do nich i agenci dodani własnoręcznie.
 // W ustawieniach zapisujemy tylko to, co różni się od zaleceń, więc nowa wersja aplikacji może zalecenia ulepszyć.
-import { ROLE, MODELE, WLASNY } from './zestawy.mjs';
+import { ROLE, MODELE, WLASNY, polecenie } from './zestawy.mjs';
 import { KOLORY, GLOWY, WYGLAD_ROLI, WYSILKI } from './wyglad.mjs';
 import { GOTOWE } from './umiejetnosci.mjs';
 
 /** Ile limitu może zużywać zespół: rola → [model, wysiłek]. „zalecany" bierze wartości z zestawy.mjs. */
 export const TRYBY = {
-  oszczedny: { planista: ['sonnet', 'low'], budowniczy: ['sonnet', 'medium'], programista: ['sonnet', 'medium'], grafik: ['sonnet', 'low'], tester: ['sonnet', 'low'], wlasny: ['sonnet', 'low'] },
+  oszczedny: { planista: ['sonnet', 'low'], budowniczy: ['sonnet', 'medium'], programista: ['sonnet', 'medium'], grafik: ['sonnet', 'low'], tester: ['sonnet', 'low'], badacz: ['sonnet', 'low'], analityk: ['sonnet', 'medium'], dzwiekowiec: ['sonnet', 'low'], redaktor: ['sonnet', 'low'], tlumacz: ['sonnet', 'low'], wlasny: ['sonnet', 'low'] },
   zalecany: null,
-  dokladny: { planista: ['opus', 'medium'], budowniczy: ['opus', 'high'], programista: ['opus', 'high'], grafik: ['opus', 'high'], tester: ['opus', 'medium'], wlasny: ['opus', 'high'] },
+  dokladny: { planista: ['opus', 'medium'], budowniczy: ['opus', 'high'], programista: ['opus', 'high'], grafik: ['opus', 'high'], tester: ['opus', 'medium'], badacz: ['opus', 'medium'], analityk: ['opus', 'high'], dzwiekowiec: ['opus', 'high'], redaktor: ['opus', 'medium'], tlumacz: ['opus', 'high'], wlasny: ['opus', 'high'] },
 };
 export const MAKS_WLASNYCH = 6;
 const linia = (t, ile) => String(t ?? '').replace(/[\s\x00-\x1f]+/g, ' ').trim().slice(0, ile), akapit = (t, ile) => String(t ?? '').replace(/\r/g, '').replace(/[\x00-\x09\x0b-\x1f]/g, ' ').trim().slice(0, ile);
@@ -39,14 +39,14 @@ export class Agenci {
 
   /** Pełne role dla silnika, w kolejności pracy. Tester jest zawsze ostatni. Usunięci zostają, bo starsze projekty wciąż ich mają. */
   role() {
-    const sa = this.skille(), rola = k => { const a = this.u.agenci[k] ?? {}, z = this.zalecane(k), baza = ROLE[k] ?? { ...WLASNY, prompt: WLASNY.prompt(a.nazwa, a.opis) }; return { ...baza, nazwa: a.nazwa ?? baza.nazwa, wlasnaNazwa: a.nazwa, model: a.model ?? z.model, effort: a.wysilek ?? z.wysilek, wskazowki: a.wskazowki, umiejetnosci: sa.filter(x => (a.umiejetnosci ?? z.umiejetnosci).includes(x)), wlasny: !ROLE[k], opis: a.opis, zawsze: a.zawsze === true, usuniety: a.usuniety === true }; };
+    const sa = this.skille(), rola = k => { const a = this.u.agenci[k] ?? {}, z = this.zalecane(k), baza = ROLE[k] ?? { ...WLASNY, prompt: polecenie(WLASNY, WLASNY.instrukcja(a.nazwa, a.opis)) }; return { ...baza, nazwa: a.nazwa ?? baza.nazwa, wlasnaNazwa: a.nazwa, model: a.model ?? z.model, effort: a.wysilek ?? z.wysilek, wskazowki: a.wskazowki, umiejetnosci: sa.filter(x => (a.umiejetnosci ?? z.umiejetnosci).includes(x)), wlasny: !ROLE[k], opis: a.opis, zawsze: a.zawsze === true, usuniety: a.usuniety === true }; };
     const { tester: _, ...przed } = ROLE;
     return Object.fromEntries([...Object.keys(przed), ...Object.keys(this.u.agenci).filter(k => !ROLE[k]), 'tester'].map(k => [k, rola(k)]));
   }
   /** To samo dla okna, bez poleceń. */
   dlaOkna() {
     return Object.fromEntries(Object.entries(this.role()).map(([k, r]) => { const a = this.u.agenci[k] ?? {}, z = this.zalecane(k);
-      return [k, { nazwa: a.nazwa ?? null, opis: a.opis ?? null, kolor: a.kolor ?? z.kolor, glowa: a.glowa ?? z.glowa, model: r.model, wysilek: r.effort, wskazowki: a.wskazowki ?? '', umiejetnosci: r.umiejetnosci, wlasny: r.wlasny, zawsze: r.zawsze, usuniety: r.usuniety, zmieniony: !r.wlasny && Object.keys(a).length > 0 }]; }));
+      return [k, { nazwa: a.nazwa ?? null, opis: a.opis ?? null, kolor: a.kolor ?? z.kolor, glowa: a.glowa ?? z.glowa, model: r.model, wysilek: r.effort, wskazowki: a.wskazowki ?? '', umiejetnosci: r.umiejetnosci, wlasny: r.wlasny, zawsze: r.zawsze, usuniety: r.usuniety, dodatkowa: !!r.dodatkowa, przygotowuje: !!r.przygotowuje, siec: r.narzedzia.includes('WebFetch'), zmieniony: !r.wlasny && Object.keys(a).length > 0 }]; }));
   }
   zmien(k, zmiana) {
     const jest = this.u.agenci[k]; if (!ROLE[k] && (!jest || jest.usuniety)) return false;
