@@ -9,6 +9,7 @@ import { film } from '../motion.ts';
 import { COLORS } from '../../src/appearance.ts';
 import { Blip, picture, type Mood } from './blip.tsx';
 import type { AgentKey } from '../../src/shared/agents.ts';
+import type { WindowRoles } from '../types.ts';
 import type { Activity, AgentState, AgentStatus, FileChange as Change } from '../../src/shared/conversation.ts';
 
 export const STILL = new URLSearchParams(location.search).has('still');
@@ -39,7 +40,12 @@ export function Face({ k, state, now, size = 36, icon = false, celebrating = fal
   </span>;
 }
 /** A small face that only stands there: one picture instead of a drawing of a dozen elements. For lists with many of them. */
-export const Small = ({ k, size, className }: { k: AgentKey; size: number; className?: string | undefined }) => { const head = useStore(s => s.roles[k]!.head), color = useStore(s => s.roles[k]!.color); return <img src={picture(head, COLORS[color][0])} width={size} height={size * 122 / 110} style={{ marginTop: -size * 12 / 110 }} className={clsx('small-face max-w-none flex-none', className)} alt="" draggable={false} />; };
+export const Small = ({ k, ...p }: { k: AgentKey; size: number; className?: string | undefined }) => <Faces {...p} look={useStore(s => lookOf(s.roles, [k]))} />;
+/** How far the next face of a team stands, in widths of a face. */
+const STEP = 7 / 9;
+/** The address of one picture with the faces of a team. A row of a long list takes it ready from the list, so it does not have to watch the store. */
+export const lookOf = (roles: WindowRoles, team: AgentKey[]) => picture(team.map(k => [roles[k]!.head, COLORS[roles[k]!.color][0]]), STEP);
+export const Faces = ({ look, n = 1, size, className }: { look: string; n?: number; size: number; className?: string | undefined }) => <img src={look} width={size * (1 + (n - 1) * STEP)} height={size * 122 / 110} style={{ marginTop: -size * 12 / 110 }} className={clsx('small-face max-w-none flex-none', className)} alt="" draggable={false} />;
 export const AgentName = ({ k, className }: { k: AgentKey; className?: string | undefined }) => <b className={clsx(`ag-${k} font-semibold text-at`, className)}>{useStore(s => s.roles[k]!.name)}</b>;
 
 /** The work clock: it ticks only for the one who is working. */

@@ -73,9 +73,10 @@ function markup(n: ReactNode): string {
   return `<${n.type}${Object.entries(rest).filter(([k]) => k !== 'className' && k !== 'style').map(([k, v]) => ` ${k.replace(/^stroke[WL]\w+$/, x => x.replace(/[A-Z]/g, y => `-${y.toLowerCase()}`))}="${v}"`).join('')}>${markup(children as ReactNode)}</${n.type}>`;
 }
 const pictures = new Map<string, string>();
-/** A resting Blip as one picture, made once for every head and color. Below 24 px the eyes are bigger, so it is meant for small faces. The box reaches 12 units higher than the drawing, because the ball can stick out. */
-export function picture(head: Head, color: string) {
-  const id = `${head} ${color}`, ready = pictures.get(id); if (ready) return ready;
-  const s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="5 -12 110 122">${markup(Blip({ head, size: 18 }).props.children).replaceAll('var(--a)', color)}</svg>`, address = `data:image/svg+xml,${encodeURIComponent(s)}`;
+/** Resting Blips as one picture, made once for every set of heads and colors: a row of a long list then loads one image, not one for each agent. Each next one stands `step` of the width of a face further. Below 24 px the eyes are bigger, so it is meant for small faces. The box reaches 12 units higher than the drawing, because the ball can stick out. */
+export function picture(faces: [head: Head, color: string][], step = 1) {
+  const id = `${faces.join(' ')} ${step}`, ready = pictures.get(id); if (ready) return ready;
+  const one = ([head, color]: [Head, string], i: number) => `<svg x="${i * step * 110}" width="110" height="122" viewBox="5 -12 110 122">${markup(Blip({ head, size: 18 }).props.children).replaceAll('var(--a)', color)}</svg>`;
+  const address = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${110 + (faces.length - 1) * step * 110} 122">${faces.map(one).join('')}</svg>`)}`;
   pictures.set(id, address); return address;
 }

@@ -11,12 +11,14 @@ export function setLanguage({ language, locale: l }: LanguageInfo) { T = LANGUAG
 
 /** The time format from the settings: 'auto' keeps the one Windows uses. */
 let clock: Choices['clock'] = 'auto'; export const setClock = (z: Choices['clock']) => { clock = z; };
+/** Making a date format is slow and a long list needs one in every row, so each is made once. */
+const formats = new Map<string, Intl.DateTimeFormat>(), dateFormat = (o: Intl.DateTimeFormatOptions) => { const id = locale + JSON.stringify(o); let f = formats.get(id); if (!f) formats.set(id, f = new Intl.DateTimeFormat(locale, o)); return f; };
 /** Date and time in the language of the window, with the chosen clock. */
-export const due = (t: number | Date, options: Intl.DateTimeFormatOptions) => new Date(t).toLocaleString(locale, { ...options, hour: 'numeric', minute: '2-digit', ...(clock !== 'auto' && { hourCycle: clock === '12' ? 'h12' : 'h23' }) });
+export const due = (t: number | Date, options: Intl.DateTimeFormatOptions) => dateFormat({ ...options, hour: 'numeric', minute: '2-digit', ...(clock !== 'auto' && { hourCycle: clock === '12' ? 'h12' : 'h23' }) }).format(t);
 export const timeOf = (t: number) => due(t, {});
 /** Day and time, when the date alone is not enough. */
 export const momentOf = (t: number) => { const k = whenText(t), g = timeOf(t); return k === g ? g : `${k}, ${g}`; };
-export const whenText = (t: number) => { const d = new Date(t), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return days <= 0 ? timeOf(t) : days === 1 ? T.yesterday : d.toLocaleDateString(locale, { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }); };
+export const whenText = (t: number) => { const d = new Date(t), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return days <= 0 ? timeOf(t) : days === 1 ? T.yesterday : dateFormat({ day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }).format(d); };
 export const capitalize = (t: string) => (t ? t[0]!.toUpperCase() + t.slice(1) : t);
 export const duration = (ms: number) => { const x = Math.max(0, Math.round(ms / 1000)); return x < 60 ? `${x} s` : `${Math.floor(x / 60)} min ${x % 60} s`; };
 /** An activity code from the engine → a sentence. Old conversations have ready text in this place. */
