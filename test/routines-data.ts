@@ -1,0 +1,5 @@
+// A root for the routines test: conversations from project-list-data, one late routine and an ordinary folder to open. node test/routines-data.ts <root>
+import fs from 'node:fs'; import path from 'node:path'; await import('./project-list-data.ts');
+const k = process.argv[2]!, file = path.join(k, 'rozmowy', 'p0.json'), d = JSON.parse(fs.readFileSync(file, 'utf8')), t = new Date(Date.now() - 2 * 3600e3);
+d.state.routines = [{ id: 'rabc123', text: 'Dopisz na stronie jeden nowy przepis na zupę.', days: [0, 1, 2, 3, 4, 5, 6], time: `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`, enabled: true, from: Date.now() - 3 * 864e5, lastRun: 0 }]; fs.writeFileSync(file, JSON.stringify(d));
+const f = path.join(k, 'Moja stronka'); fs.mkdirSync(path.join(f, 'photos'), { recursive: true }); fs.writeFileSync(path.join(f, 'index.html'), '<h1>Moja stronka</h1>'); fs.writeFileSync(path.join(f, 'styl.css'), 'body{margin:0}'); fs.writeFileSync(path.join(f, 'photos', 'opis.txt'), 'kot'); fs.writeFileSync(path.join(f, 'klucz.pem'), 'x'); fs.mkdirSync(path.join(k, 'empty'), { recursive: true });

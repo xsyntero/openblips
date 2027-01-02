@@ -1,0 +1,5 @@
+{
+  // npm run types checks all parts. Each part knows only what really exists where its code runs: the main process has no "document", the window has no "fs".
+  "files": [],
+  "references": [{ "path": "./src/page" }, { "path": "./src" }, { "path": "./renderer" }, { "path": "./effects" }, { "path": "./test" }]
+}
