@@ -23,7 +23,7 @@ export function Microphone({ disabled, className }: { disabled?: boolean | undef
     <span role="status" className="sr-only">{recording ? t.recording : busy ? t.recognizing : ''}</span>
   </div>;
 }
-export const SpeechProgress = ({ speech }: { speech: SpeechState }) => <div className="w-full"><div id="speechProgress" role="progressbar" aria-label={T.dictation.title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(speech.done / speech.total * 100)} className="h-2.5 overflow-hidden rounded-full bg-tint shadow-[inset_0_0_0_1px_var(--line-strong)]"><div className="h-full rounded-full transition-[width] duration-300" style={{ width: `${speech.done / speech.total * 100}%`, background: BRAND.mint }} /></div>
+export const SpeechProgress = ({ speech }: { speech: SpeechState }) => <div className="w-full"><div id="speechProgress" role="progressbar" aria-label={T.dictation.title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(speech.done / speech.total * 100)} className="h-2.5 overflow-hidden rounded-full bg-tint shadow-[inset_0_0_0_1px_var(--line-strong)]"><div className="h-full rounded-full transition-transform duration-300" style={{ transform: `translateX(${(speech.done / speech.total - 1) * 100}%)`, background: BRAND.mint }} /></div>
   <p className="mt-1.5 text-[13.5px] text-quiet tabular-nums">{T.dictation.progress(megabytes(speech.done), megabytes(speech.total))}</p></div>;
 export const MintButton = ({ className, ...p }: ComponentProps<'button'>) => <button type="button" {...p} style={MINT} className={clsx('btn hover:brightness-95', className)} />;
 /** Asks before the first download. Closing it does not stop a download that is already running. */

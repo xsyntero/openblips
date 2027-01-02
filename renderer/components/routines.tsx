@@ -9,7 +9,8 @@ import { clsx, Modal, FIELD, Hint, Toggle } from './primitives.tsx';
 import type { Routine } from '../../src/shared/conversation.ts';
 
 const ORDER = [1, 2, 3, 4, 5, 6, 0], WORKDAYS = [1, 2, 3, 4, 5], day = (d: number, how: 'short' | 'long') => new Intl.DateTimeFormat(locale, { weekday: how }).format(new Date(2027, 0, 3 + d)), atTime = (g: string) => due(new Date(2027, 0, 3, ...g.split(':').map(Number) as [number, number]), {});     // January 3, 2027 is a Sunday
-const whenText = (r: Routine) => `${r.days.length === 7 ? T.everyDay : String(r.days) === String(WORKDAYS) ? T.onWorkdays : ORDER.filter(d => r.days.includes(d)).map(d => day(d, 'short')).join(', ')}, ${atTime(r.time)}`;
+/** Which days and at what time, in words. */
+export const routineWhen = (r: Routine) => `${r.days.length === 7 ? T.everyDay : String(r.days) === String(WORKDAYS) ? T.onWorkdays : ORDER.filter(d => r.days.includes(d)).map(d => day(d, 'short')).join(', ')}, ${atTime(r.time)}`;
 
 function QuestionForm({ id, r, end: finish, cancel }: { id: string; r: Routine | null | undefined; end: () => void; cancel: () => void }) {
   const [text, setText] = useState(r?.text ?? ''), [days, setDays] = useState(r?.days ?? [1, 2, 3, 4, 5, 6, 0]), [timeOf, setTime] = useState(r?.time ?? '09:00'), good = text.trim() && days.length && timeOf;
@@ -27,7 +28,7 @@ export function Routines() {
   const close = (o: boolean) => !o && set({ routinesOfProject: null }), fresh = editing === 'fresh' || !list.length;
   return <Modal id="routines" open={!!p} onOpenChange={close} title={T.routinesTitle(p?.name ?? '')} description={T.routinesHint}><div className="-mr-3 min-h-0 overflow-y-auto pr-3 pl-0.5 pb-0.5">
     {p && (editing || fresh ? <QuestionForm key={String(editing)} id={id!} r={fresh ? null : list.find(r => r.id === editing)} end={() => setEditing(null)} cancel={() => (list.length ? setEditing(null) : close(false))} />
-      : <><ul className="mt-4">{list.map(r => <li key={r.id} data-routine={r.id} className="flex items-center gap-2 border-t border-line py-3"><button type="button" className={clsx('min-w-0 flex-1 rounded-lg text-left hover:underline', !r.enabled && 'opacity-60')} aria-label={T.routineChange(r.text)} onClick={() => setEditing(r.id)}><span className="line-clamp-2">{r.text}</span><span className="mt-0.5 block text-[13px] text-quiet">{whenText(r)}{r.enabled && `. ${T.routineNext(futureMoment(nextDue(r, Date.now())!))}`}</span></button>
+      : <><ul className="mt-4">{list.map(r => <li key={r.id} data-routine={r.id} className="flex items-center gap-2 border-t border-line py-3"><button type="button" className={clsx('min-w-0 flex-1 rounded-lg text-left hover:underline', !r.enabled && 'opacity-60')} aria-label={T.routineChange(r.text)} onClick={() => setEditing(r.id)}><span className="line-clamp-2">{r.text}</span><span className="mt-0.5 block text-[13px] text-quiet">{routineWhen(r)}{r.enabled && `. ${T.routineNext(futureMoment(nextDue(r, Date.now())!))}`}</span></button>
         <Hint t={T.routineDelete}><button type="button" className="icon-btn" aria-label={`${T.routineDelete}: ${r.text}`} onClick={() => deleteRoutine(id!, r)}><Trash2 size={16} /></button></Hint><Toggle id={`w-${r.id}`} label={r.text} enabledSwitch={r.enabled} change={v => setRoutine(id!, { ...r, enabled: v })} /></li>)}</ul>
         <button type="button" id="newRoutine" className="btn mt-3" disabled={list.length >= MAX_ROUTINES} onClick={() => setEditing('fresh')}><Plus size={16} />{T.routineAdd}</button></>)}</div></Modal>;
 }

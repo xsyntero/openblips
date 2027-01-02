@@ -12,12 +12,12 @@ import type { AgentChange, AgentKey, AgentViews, Mode, ModelId, ModelInfo, Note,
 import type { Answer, Routine } from '../src/shared/conversation.ts';
 import type { LateRoutine, RoutineChange, Target, WindowApi } from '../src/shared/ipc.ts';
 import type { Choices, LanguageInfo } from '../src/shared/settings.ts';
-import type { OpenProject, Point, Scope, Section, Tab, WindowDraft, WindowRole, WindowRoles, WindowState } from './types.ts';
+import type { OpenProject, Point, Scope, Section, SectionView, Tab, WindowDraft, WindowRole, WindowRoles, WindowState } from './types.ts';
 const api = window.team, listeners = new Set<() => void>(), drafts = new Map<string | null, WindowDraft>(), deleting = new Set<string | null>();
 /** The panel on the right remembers whether it was open, which tab it showed and how wide it was. */
 const OLD_TABS: Record<string, string> = { podglad: 'preview', postep: 'progress', pliki: 'files' };     // saved by versions up to 0.7.1
 const PANEL = ((): Pick<WindowState, 'panel' | 'tab' | 'panelWidth'> => { try { const d = JSON.parse(localStorage.getItem('panel')!) ?? {}, tab = d.tab ?? OLD_TABS[d.karta], panelWidth = d.panelWidth ?? d.szerPanelu; return { panel: d.panel === true, tab: ['preview', 'progress', 'files'].includes(tab) ? tab : 'progress', panelWidth: Number.isFinite(panelWidth) ? panelWidth : 440 }; } catch { return { panel: false, tab: 'progress', panelWidth: 440 }; } })();
-let s: WindowState = { done: false, roles: {}, agents: {}, projectAgents: {}, models: [], skills: [], language: null, version: '', folder: '', settings: {} as WindowState['settings'], section: null, agent: null, scope: 'everywhere', intro: false, claude: { ok: true }, checking: false, projects: {}, active: null, entries: [], state: null, thinking: null, unread: {}, archive: [], archiveOpen: false, search: '', found: {}, toast: null, speech: null, speechDialog: false, speechProblem: null, dictation: null, routinesOfProject: null, lateRoutines: [], preview: null, chat: null, ...PANEL, renaming: null, fresh: null, newVersion: null, update: null, updateTo: null, updateOrigin: null, updateLater: false, updatedTo: null, photos: [] };
+let s: WindowState = { done: false, roles: {}, agents: {}, projectAgents: {}, models: [], skills: [], language: null, version: '', folder: '', settings: {} as WindowState['settings'], section: null, agent: null, scope: 'everywhere', intro: false, claude: { ok: true }, checking: false, view: 'project', projects: {}, active: null, entries: [], state: null, thinking: null, unread: {}, archive: [], archiveOpen: false, search: '', found: {}, toast: null, speech: null, speechDialog: false, speechProblem: null, dictation: null, routinesOfProject: null, lateRoutines: [], preview: null, chat: null, ...PANEL, renaming: null, fresh: null, newVersion: null, update: null, updateTo: null, updateOrigin: null, updateLater: false, updatedTo: null, photos: [] };
 const set = (z: Partial<WindowState> | ((s: WindowState) => Partial<WindowState>)) => { s = { ...s, ...(typeof z === 'function' ? z(s) : z) }; listeners.forEach(f => f()); };
 const sub = (f: () => void) => { listeners.add(f); return () => listeners.delete(f); };
 export const useStore = <R>(f: (s: WindowState) => R) => useSyncExternalStore(sub, () => f(s));
@@ -36,7 +36,7 @@ const without = <V>(o: Record<string, V>, k: string) => { const { [k]: _, ...r }
 /** Remembers the unsent text and photos of the old project and puts in those of the new one. Opening the project that is already open leaves them as they are. */
 function switchTo(id: string | null, rest: Partial<WindowState>) {
   const same = id === s.active && !!field(), draft = same ? { photos: s.photos } : drafts.get(id); if (field() && !same) { drafts.set(s.active, { text: field()!.value, photos: s.photos }); field()!.value = (draft as WindowDraft | undefined)?.text ?? ''; }
-  set({ active: id, photos: draft?.photos ?? [], preview: null, chat: null, thinking: null, fresh: null, ...rest }); focusField();
+  set({ view: 'project', active: id, photos: draft?.photos ?? [], preview: null, chat: null, thinking: null, fresh: null, ...rest }); focusField();
 }
 /** Dictated text goes where the cursor is. When the user has moved to another project, it waits in the draft of the one where the recording started. */
 export function addText(id: string | null, text: string) {
@@ -45,6 +45,8 @@ export function addText(id: string | null, text: string) {
   const d = drafts.get(id); drafts.set(id, { photos: [], ...d, text: (d?.text ?? '') + space(text, d?.text, '') }); notify(T.dictation.waits(s.projects[id!]?.name ?? T.newProject));
 }
 let attempt = 0;
+/** Opens a section of the sidebar. The conversation waits underneath, so its text and its place stay. */
+export const go = (view: SectionView) => { attempt++; set({ view, preview: null }); };
 export async function open(id: string) {
   const ta = ++attempt, r = await api.open(id); if (!r || ta !== attempt) return;
   switchTo(id, { entries: r.entries, state: r.state, thinking: r.thinking, ...view(r.agents), unread: without(s.unread, id) });
@@ -167,7 +169,7 @@ export async function preview() { const address = await api.preview(s.active!); 
 export async function openExisting() { const r = await api.openFolder(); if (!r) return; if (!r.id) return notify(T.folderRefused[(r as { reason: string }).reason] ?? T.folderRefused.error); set({ toast: null }); await open(r.id); }
 export const setRoutine = (id: string, r: RoutineChange) => api.setRoutine(id, r);
 export async function deleteRoutine(id: string, r: Routine) { await api.deleteRoutine(id, r.id); notify(T.routineDeleted, async () => { set({ toast: null }); await api.setRoutine(id, { ...r, id: undefined }); }); }
-export async function runRoutine({ project, id, due }: LateRoutine) { await api.runRoutine(project, id, due); if (project !== s.active) await open(project); }
+export async function runRoutine({ project, id, due }: LateRoutine) { await api.runRoutine(project, id, due); if (project !== s.active || s.view !== 'project') await open(project); }
 export const skipRoutine = ({ project, id, due }: LateRoutine) => api.skipRoutine(project, id, due);
 /** A pinned project is always at the top of the list. */
 export function pin(id: string) { const p = s.projects[id]; if (!p) return; set({ projects: { ...s.projects, [id]: { ...p, pinned: !p.pinned } } }); api.pin(id, !p.pinned); }
@@ -178,9 +180,9 @@ export function search(q: string) {
   if (long) searching = setTimeout(async () => { const found = await api.search(q); if (s.search === q) set({ found }); }, 150);
 }
 export async function remove(id: string) {
-  const p = s.projects[id]; if (!p) return; const previous = id === s.active;
+  const p = s.projects[id]; if (!p) return; const previous = id === s.active, { view } = s;
   deleting.add(id); set({ projects: without(s.projects, id), unread: without(s.unread, id) });
-  if (previous) { const n = inOrder(s.projects)[0]; if (n) await open(n.id); else newProject(); }
+  if (previous) { const n = inOrder(s.projects)[0]; if (n) await open(n.id); else newProject(); if (view !== 'project') go(view); }
   const r = await api.remove(id); deleting.delete(id);
   if (!r.ok) { set({ projects: { ...s.projects, [id]: { ...p, phase: p.phase === 'work' ? 'stop' : p.phase, asks: false } } }); return notify(r.reason === 'busy' ? T.filesBusy : T.notDeleted); }
   drafts.delete(id); notify(T.inArchive(p.name), () => restoreItem(r.archive)); refreshArchive();
@@ -206,7 +208,7 @@ api.listen((type, d, id) => {
   if (type === 'models') return set({ models: d, roles: buildRoles(s.projectAgents, d) });
   if (type === 'agents') return void acceptAgents(d);
   if (type === 'limit') return set({ settings: { ...s.settings, limit: d } });
-  if (type === 'show') { if (s.section) closeSettings(); return void (id !== s.active && open(id!)); }
+  if (type === 'show') { if (s.section) closeSettings(); return void (id !== s.active || s.view !== 'project' ? open(id!) : 0); }
   if (id !== s.active) return;
   if (type === 'agentsOfProject') return set(view(d));
   if (type === 'entry') { const i = s.entries.findIndex(x => x.id === d.id); set({ entries: i < 0 ? [...s.entries, d] : s.entries.with(i, d), fresh: d.id }); }

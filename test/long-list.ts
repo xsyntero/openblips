@@ -10,7 +10,7 @@ export default async ({ w, js, screenshot, sleep, click, menu, projectNames }: D
   await fewRows('at the top'); await covered('at the top'); assert.equal(await js(`document.querySelector('#projects > li').ariaSetSize`), '400');
   const all = await projectNames(); assert.equal(all.length, 400); assert.equal(new Set(all).size, 400); await scrollTo(0);
   // Every row keeps its height, also the open card: the list counts with these heights and does not measure.
-  const exact = async (where: string) => assert.deepEqual(await js(`[...document.querySelectorAll('#projects > li')].filter(e => e.scrollHeight > e.clientHeight + 1).map(e => [e.innerText, e.scrollHeight, e.clientHeight])`), [], `a row taller than its place, ${where}`);
+  const exact = async (where: string) => assert.deepEqual(await js(`[...document.querySelectorAll('#projects > li')].map(e => [e.innerText, [...e.children].find(c => !c.matches('.tongue')).getBoundingClientRect().height, e.clientHeight]).filter(([, h, place]) => h > place)`), [], `a row taller than its place, ${where}`);
   await exact('at the top'); await scrollTo(9000); await fewRows('in the middle'); await covered('in the middle'); await exact('in the middle'); assert((await places()).includes(1), 'the open project should stay drawn'); await screenshot('middle');
   // The menu, the new name and the pin far down the list.
   const i = Math.floor(await drawn() / 2), name = await js<string>(`document.querySelectorAll('.project-row')[${i}].title`); await menu(i, 'menuRename');

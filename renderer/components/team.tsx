@@ -51,7 +51,7 @@ function Station({ k, s, meet }: { k: AgentKey; s: OpenProject; meet: boolean })
   const r = useStore(x => x.roles[k]!), entries = useStore(x => x.entries), a: AgentState = inRound(s, k) ?? { state: 'waiting', now: r.description };
   const busy = a.state === 'working' || a.state === 'asks', holder = s.holder === k, after = s.finished.includes(k) && !holder, waiting = !meet && !hasStarted(s, k), kr = busy ? latestSteps(entries, k) as StepsEntry | undefined : null, latest = kr?.running ? kr.list.slice(-3) : [], withoutWord = a.state === 'finished' && s.lineup.length > 1 && !s.finished.includes(k);
   return <li className={clsx(`station ag-${k}`, busy && 'working', holder && 'holder', after && 'after')}>
-    <button type="button" className={clsx('agent grid w-full grid-cols-[46px_minmax(0,1fr)] gap-x-3.5 rounded-[18px] px-3.5 py-3 text-left transition-[background-color,box-shadow]', busy ? 'work-card hover:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--a)_70%,transparent)]' : 'bg-raised shadow-[inset_0_0_0_1px_var(--line)] [--base:var(--raised)] hover:bg-elevated hover:shadow-[inset_0_0_0_1px_var(--line-strong)] hover:[--base:var(--elevated)]')} aria-label={meet ? `${r.name}. ${T.editAgent}` : T.agentCard(r.name, (withoutWord && activity(a.now)) || stateName(s, k))} onClick={() => (meet ? openSettings('team', k) : openChat(k))}>
+    <button type="button" className={clsx('agent grid w-full grid-cols-[46px_minmax(0,1fr)] gap-x-3.5 rounded-[18px] px-3.5 py-3 text-left transition-colors', busy ? 'work-card hover:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--a)_70%,transparent)]' : 'bg-raised shadow-[inset_0_0_0_1px_var(--line)] [--base:var(--raised)] hover:bg-elevated hover:shadow-[inset_0_0_0_1px_var(--line-strong)] hover:[--base:var(--elevated)]')} aria-label={meet ? `${r.name}. ${T.editAgent}` : T.agentCard(r.name, (withoutWord && activity(a.now)) || stateName(s, k))} onClick={() => (meet ? openSettings('team', k) : openChat(k))}>
       <span className="relative">
         <Face k={k} state={meet ? a.state : agentState(s, k)} now={a.now} size={46} icon className={clsx(waiting && 'opacity-45 saturate-50')} />
         {holder && <motion.span layoutId="baton" transition={{ type: 'spring', stiffness: 130, damping: 18 }} title={T.hasTask} className="absolute top-7 -left-2.5 z-10 grid h-6 w-5 place-items-center rounded-[5px] bg-solid text-on-solid shadow-[0_2px_8px_rgb(0_0_0/.35)]"><FileText size={13} strokeWidth={2.4} /></motion.span>}
@@ -140,7 +140,7 @@ export function Rail() {
     {tabs.map(([k, Z]) => <Hint key={k} t={T.tabs[k]} side="left"><button type="button" id={`rail-${k}`} className="icon-btn relative size-9!" aria-label={T.tabs[k]} onClick={() => showTab(k)}><Z size={18} />{k === 'progress' && working && <i className={`ag-${working} absolute top-1.5 right-1.5 size-2 rounded-full bg-a shadow-[0_0_0_2px_var(--surface)]`} />}</button></Hint>)}
   </nav>;
 }
-/** This much of the window stays outside the panel: the conversation 420, the widest left sidebar 306 and four gaps of 10. */
+/** This much of the window stays outside the panel: the conversation of at least 440, the widest sidebar 304 and two gaps of 10. */
 export const OUTSIDE_PANEL = 766;
 /** The edge of the panel, which can be dragged with the mouse or moved with the arrow keys. */
 function ResizeHandle() {

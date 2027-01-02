@@ -10,7 +10,7 @@ export default async ({ w, js, screenshot, sleep, click, waitFor, menu }: Driver
   const id = await js<string>(`document.querySelector('.project-row[aria-current]').dataset.id`), s = <K extends keyof WindowEvents>(type: K, d: Partial<WindowEvents[K]>) => w.webContents.send('event', type, d, id), t = Date.now();
   const rectOf = (sel: string) => js<[left: number, top: number, right: number, bottom: number]>(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); })()`);
   // The role badge deliberately sticks out 8 points beyond the face, so it disappears while measuring. The rest counts without exceptions.
-  const overflowText = () => js<string[]>(`(() => { const zn = [...document.querySelectorAll('#window [class^="ag-"] > .absolute.-right-2')]; zn.forEach(e => { e.style.display = 'none'; }); try { return [...document.querySelectorAll('#window *')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'visible' && e.clientWidth && getComputedStyle(e).display !== 'inline').map(e => e.tagName + '.' + String(e.className).slice(0, 60)).slice(0, 5); } finally { zn.forEach(e => { e.style.display = ''; }); } })()`);
+  const overflowText = () => js<string[]>(`(() => { const zn = [...document.querySelectorAll('#window [class^="ag-"] > .absolute.-right-2, .tongue')]; zn.forEach(e => { e.style.display = 'none'; }); try { return [...document.querySelectorAll('#window *')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'visible' && e.clientWidth && getComputedStyle(e).display !== 'inline').map(e => e.tagName + '.' + String(e.className).slice(0, 60)).slice(0, 5); } finally { zn.forEach(e => { e.style.display = ''; }); } })()`);
   const FOUR = ['planner', 'coder', 'artist', 'tester'], TEN = ['planner', 'builder', 'coder', 'artist', 'tester', 'w-a', 'w-b', 'w-c', 'w-d', 'w-e'];     // w-… are agents that no longer exist
   // The first two have finished, the third is working, the rest are waiting.
   const state = async (lineup: AgentKey[], o: Partial<ProjectState> = {}) => { s('state', { phase: 'work', name: 'Kot w porcie', lineup, holder: lineup[2] ?? null, finished: lineup.slice(0, 2), preview: 'game', agents: Object.fromEntries(lineup.map((k, i) => [k, i < 2 ? { state: 'finished', now: ['finishedWork'], time: 61000 } : i === 2 ? { state: 'working', now: ['fixes', 'gra.js'], from: t - 5000, time: 0 } : { state: 'waiting', now: ['awaitingTask'], time: 0 }])), ...o }); await sleep(150); };
@@ -92,19 +92,19 @@ export default async ({ w, js, screenshot, sleep, click, waitFor, menu }: Driver
   // 2. The left sidebar: project card, team row, agent rows.
   const leftSidebar = async () => {
     await state(FOUR);
-    assert.equal(await js(`getComputedStyle(document.querySelector('.project-row[aria-current]').closest('.island')).borderTopLeftRadius`), '18px');
+    assert.equal(await js(`getComputedStyle(document.querySelector('.project-row[aria-current]').closest('.list-row').querySelector('.tongue')).borderTopLeftRadius`), '16px'); assert(await js(`(t => t.right > document.getElementById('middle').getBoundingClientRect().left)(document.querySelector('.list-row .tongue').getBoundingClientRect())`), 'the open project should join the island');
     assert.equal(await js(`document.querySelectorAll('#team-chat .faces > *').length`), 4); assert.equal(await js(`document.querySelector('#team-chat small').textContent`), 'Gotowe etapy: 2 z 4');
     assert.equal(await js(`document.querySelector('.chat-row[data-k=artist] small').textContent`), 'Poprawia gra.js'); assert(await js(`!!document.querySelector('#conversations li:nth-of-type(4) .dots') && !document.querySelector('.project-row .dots')`));
     assert.equal(await js(`getComputedStyle(document.querySelector('.chat-row[data-k=tester] b')).color === getComputedStyle(document.querySelector('.chat-row[data-k=tester] small')).color`), false, 'the name of a waiting agent should have the agent\'s color');
     await state(TEN); assert.equal(await js(`[...document.querySelectorAll('#team-chat .faces > *')].length + ' ' + document.querySelector('#team-chat .rest').textContent`), '4 +7'); assert.equal(await js(`document.querySelector('#team-chat small').textContent`), 'Gotowe etapy: 2 z 10');
     // In the smallest window the number of finished stages should be fully visible.
     const whole = () => js(`(() => { const e = document.querySelector('#team-chat small'); return e.clientWidth > 0 && e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1; })()`);
-    w.setContentSize(900, 580); await waitFor(`document.querySelector('#projects').clientWidth < 220`, 5000); for (const sk of [TEN, FOUR]) { await state(sk); assert(await whole(), `team line cut off, agents: ${sk.length}`); }
+    w.setContentSize(900, 580); await waitFor(`document.querySelector('#projects').clientWidth < 245`, 5000); for (const sk of [TEN, FOUR]) { await state(sk); assert(await whole(), `team line cut off, agents: ${sk.length}`); }
     w.setContentSize(1360, 860); await waitFor(`document.querySelector('#projects').clientWidth > 250`, 5000);
     await state(TEN.slice(0, 2), { phase: 'idle', holder: null }); assert.equal(await js(`document.querySelector('#team-chat small').textContent`), 'Wszystkie etapy gotowe');
     await state(['planner'], { finished: [], holder: null }); assert(!(await js(`!!document.getElementById('conversations')`)));
-    await state(TEN); assert.deepEqual(await overflowText(), []);
-    assert(await js(`(() => { const e = document.querySelector('.chat-row[data-k=builder] b'); return e.textContent === 'Budowniczy Wielkich Gier' && e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === 'ellipsis'; })()`), 'a long name should end with an ellipsis'); await screenshot('left-column');
+    await state(TEN); assert.deepEqual(await overflowText(), []); await screenshot('left-column'); w.setContentSize(900, 580); await waitFor(`document.querySelector('#projects').clientWidth < 245`, 5000);
+    assert(await js(`(() => { const e = document.querySelector('.chat-row[data-k=builder] b'); return e.textContent === 'Budowniczy Wielkich Gier' && e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === 'ellipsis'; })()`), 'a long name should end with an ellipsis'); w.setContentSize(1360, 860); await waitFor(`document.querySelector('#projects').clientWidth > 250`, 5000);
   };
 
   // 3. The relay bar: order, states, clicking, fitting in.
@@ -156,8 +156,9 @@ export default async ({ w, js, screenshot, sleep, click, waitFor, menu }: Driver
     for (const k of [null, 'planner', 'builder']) { await click(k ? `.chat-row[data-k=${k}]` : '#team-chat'); await sleep(200); assert.deepEqual(await bar(), { mode: 'names', times: 0, cut: [LONG_NAME], overflowing: false }, `panel open, long name, conversation: ${k}`); await screenshot(`bar-long-name-${k ?? 'team'}`); } await click('#team-chat');
     // The wider the conversation, the more details, and at no width is a short name cut. A clock growing from seconds to two hours does not change the mode.
     const results: [width: number, rank: number][] = [], AFTER = [5e3, 59e3, 119e3, 12e4, 72e5];
-    for (const width of [1120, 1200, 1240, 1280, 1360, 1440, 1520, 1600]) {
-      w.setContentSize(width, 860); await waitFor(`innerWidth === ${width}`, 5000); await frames(); const modes = new Set<string>();
+    for (const width of [0, 1120, 1200, 1240, 1280, 1360, 1440, 1520, 1600]) {
+      // 0: narrower than any window makes it, so that the mode with faces alone is checked too.
+      const real = width || 1120; w.setContentSize(real, 860); await waitFor(`innerWidth === ${real}`, 5000); await js(`document.getElementById('relay').style.maxWidth = ${width ? "''" : "'400px'"}`); await frames(); const modes = new Set<string>();
       for (const from of AFTER) { await state(THREE, { agents: { planner: { state: 'finished', now: ['finishedWork'], time: 61000 }, coder: { state: 'finished', now: ['finishedWork'], time: 61000 }, builder: { state: 'working', now: ['fixes', 'gra.js'], from: Date.now() - from, time: 0 } } }); const p = await bar(); modes.add(p.mode); assert.deepEqual([p.cut.filter(i => i !== LONG_NAME), p.overflowing], [[], false], `short name cut off, window ${width}, work ${from / 1000} s`); }
       assert.equal(modes.size, 1, `the mode changes with the clock, window ${width}: ${[...modes]}`); results.push([await widthOf('#relay'), RANK.indexOf([...modes][0]!)]);
     }

@@ -16,6 +16,9 @@ export interface WindowDraft { text: string; photos: Photo[] }
 export type OpenProject = Partial<ProjectState> & Pick<ProjectState, 'phase' | 'name' | 'lineup' | 'agents' | 'holder' | 'finished' | 'changes'>;
 
 export type Section = 'general' | 'look' | 'team' | 'work' | 'claude' | 'data' | 'o';
+/** What the middle of the window shows: the open (or a new) project or one of the sections of the sidebar. */
+export type SectionView = 'all' | 'routines' | 'skills';
+export type View = 'project' | SectionView;
 export type Tab = 'preview' | 'progress' | 'files';
 export type Scope = 'everywhere' | 'project';
 /** A message at the bottom of the window. `undo`: what its button does, `label`: the name of the button when it is not "Undo". */
@@ -32,7 +35,7 @@ export interface WindowState {
   agents: AgentViews; projectAgents: AgentViews; roles: WindowRoles; models: ModelInfo[]; skills: OwnSkill[];
   /** The open part of the settings, and the agent whose screen is open there ("new": one just being added). */
   section: Section | null; agent: AgentKey | null; scope: Scope; intro: boolean;
-  projects: Record<string, ProjectRow>; active: string | null; entries: Entry[]; state: OpenProject | null; thinking: AgentKey | null; unread: Record<string, boolean>; archive: ArchivedProject[]; archiveOpen: boolean;
+  view: View; projects: Record<string, ProjectRow>; active: string | null; entries: Entry[]; state: OpenProject | null; thinking: AgentKey | null; unread: Record<string, boolean>; archive: ArchivedProject[]; archiveOpen: boolean;
   /** What is typed in the search field, and the projects with that word in their conversation: id → a piece of it. */
   search: string; found: Record<string, string>;
   toast: Toast | null; speech: SpeechState | null; speechDialog: boolean; speechProblem: SpeechDownload | null; dictation: DictationNow | null;

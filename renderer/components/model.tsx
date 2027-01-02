@@ -37,7 +37,7 @@ export function ModelPicker({ k }: { k: AgentKey | null }) {
     </M.Content></M.Portal></M.Root>;
 }
 
-const Dot = ({ yes }: { yes: boolean }) => <i className={clsx('size-[18px] flex-none rounded-full transition-shadow', yes ? 'shadow-[inset_0_0_0_5.5px_var(--ink)]' : 'shadow-[inset_0_0_0_1.5px_var(--quiet)]')} />;
+const Dot = ({ yes }: { yes: boolean }) => <i className={clsx('size-[18px] flex-none rounded-full', yes ? 'shadow-[inset_0_0_0_5.5px_var(--ink)]' : 'shadow-[inset_0_0_0_1.5px_var(--quiet)]')} />;
 /** One row of a choice, with a description. A radio input lies underneath, so the keyboard works. */
 interface RowProps { fieldName: string; v: string; yes: boolean; change: (v: string) => void; name: ReactNode; description?: ReactNode }
 export const ProjectRow = ({ fieldName, v, yes, change, name, description: describe }: RowProps) => <label className="relative cursor-pointer"><input type="radio" name={fieldName} value={v} className="peer sr-only" checked={yes} onChange={() => change(v)} /><span className="flex items-center gap-3.5 rounded-2xl px-4 py-3 shadow-[inset_0_0_0_1px_var(--line)] transition-colors peer-checked:bg-raised peer-checked:shadow-[inset_0_0_0_1.5px_var(--ink)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink hover:bg-tint"><Dot yes={yes} /><span className="min-w-0"><b className="block font-semibold">{name}</b>{describe && <span className="block text-[13.5px] text-quiet">{describe}</span>}</span></span></label>;

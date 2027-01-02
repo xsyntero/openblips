@@ -22,10 +22,13 @@
   --backdrop:light-dark(#efedf3,#111013);
   --shade:light-dark(rgb(40 30 70/.22),rgb(0 0 0/.6));
   --strength:10%;--strength-card:9%;--strength-glow:12%;
-  --gap:10px;
+  --gap:10px;--side:clamp(252px,21.25vw,304px);--sec:36px;     /* the width of the sidebar and the height of a section row in it */
 }
 @media (prefers-color-scheme:dark){:root{--strength:15%}}
 @media (max-width:760px),(max-height:560px){:root{--gap:6px}}
+/* The smallest window with enlarged text: the conversation needs every pixel. */
+@media (max-width:760px){:root{--side:240px}}
+@media (max-height:679px){:root{--sec:32px}}
 /* store.js adds the agents' colors. This is a fallback for an agent no longer in the settings. */
 [class^="ag-"],[class*=" ag-"]{--a:#d9b38c;--at:light-dark(#7c5528,#e0c09f)}
 
@@ -83,7 +86,23 @@
 
 /* A row of a list that draws only what is in view (renderer/visible.ts). */
 /* The box of a long list is a world of its own: rows that come and go do not make the browser measure the rest of the window again. This is four times cheaper. */
-.list-box{contain:strict;overflow:hidden auto}.list-row{position:absolute;inset:0 0 auto;transition:transform .3s cubic-bezier(.2,.8,.3,1);contain:size layout style}
+.list-box{contain:strict;overflow:hidden auto}.list-row{position:absolute;inset:0 0 auto;transition:transform .3s cubic-bezier(.2,.8,.3,1);contain:size layout style}.list-row:not(.is-open){z-index:1}
+.list-box.on-left{direction:rtl;scrollbar-gutter:stable;overscroll-behavior:contain;mask-image:linear-gradient(transparent,#000 14px,#000 calc(100% - 14px),transparent)}.list-box.on-left>*{direction:ltr}
+
+/* The sidebar. The tongue: the island on the right reaches out to what is chosen. It covers the edge of the island by 1 px and has two hollow corners where they join. It only moves and fades. */
+.tongue{position:absolute;inset:0 -1px 0 0;background:var(--surface);background-clip:padding-box;border:1px solid var(--line);border-right:0;border-radius:16px 0 0 16px;pointer-events:none}
+.tongue::before,.tongue::after{content:"";position:absolute;right:0;width:14px;height:14px}
+.tongue::before{bottom:100%;background:radial-gradient(circle at 0 0,transparent 13px,var(--line) 13.4px 14px,var(--surface) 14.4px)}
+.tongue::after{top:100%;background:radial-gradient(circle at 0 100%,transparent 13px,var(--line) 13.4px 14px,var(--surface) 14.4px)}
+.tongue.of-card{bottom:8px}
+.tongue.of-section{left:8px;bottom:auto;height:var(--sec);border-radius:13px 0 0 13px;transform:translateY(calc(var(--at) * var(--sec)));transition:transform .34s cubic-bezier(.3,1.25,.5,1),opacity .2s}
+.tongue.of-section[data-out]{transform:translate(44px,calc(var(--at) * var(--sec)));opacity:0}
+.section-row{position:relative;z-index:1;display:flex;align-items:center;gap:12px;padding:0 40px 0 14px;border-radius:12px;color:var(--quiet);font-weight:550;text-align:left;transition:color .15s}
+.section-row:hover,.section-row[aria-current]{color:var(--ink)}.section-row:focus-visible{outline-offset:-3px}
+.section-row svg{flex:none;transition:transform .25s cubic-bezier(.3,1.5,.5,1)}.section-row:hover svg{transform:scale(1.12)}
+.ball{position:absolute;z-index:2;top:calc(var(--sec) / 2 - 5px);right:20px;width:10px;height:10px;border-radius:99px;background:var(--mint);box-shadow:inset 0 0 0 1px light-dark(var(--mint-line),transparent);pointer-events:none}
+.mark-eyes{transform-box:fill-box;transform-origin:center}
+.plus-turns svg{transition:transform .3s cubic-bezier(.3,1.5,.5,1)}.plus-turns:hover svg{transform:rotate(90deg)}
 
 /* Live text (pattern: prompt-kit, MIT). It and the dots move 24 times a second, like the agents (renderer/motion.ts). */
 .live-text{background:linear-gradient(90deg,var(--quiet) 40%,var(--ink) 50%,var(--quiet) 60%) 100% 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:live-text 2.4s steps(58) infinite}
