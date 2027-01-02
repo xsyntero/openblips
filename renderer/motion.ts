@@ -8,8 +8,13 @@ export const EASE = 'cubic-bezier(.2,.8,.3,1)';
 /** Plays once and leaves the element as the styles say. A new move does not wait for the old one. */
 export const play = (e: Element | null | undefined, frames: Keyframe[], o: KeyframeAnimationOptions) => (e && !still() ? e.animate(frames, { easing: EASE, fill: 'backwards', ...o }) : null);
 
-/** A working agent is drawn 24 times a second, like a film, whatever the screen can do. On a 180 Hz screen this costs less than half and looks the same. */
-const FILM = 24;
-export function film(e: Element) {
-  for (const a of e.getAnimations({ subtree: true })) { const t = a.effect?.getTiming(); if (t?.iterations === Infinity && typeof t.duration === 'number') a.effect!.updateTiming({ easing: `steps(${Math.max(2, Math.round(t.duration * FILM / 1000))})` }); }
-}
+/** Everything that moves without end is drawn 24 times a second, like a film, whatever the screen can do. All of it takes the next step at the same moment: with a rhythm of its own each part would ask for a new picture of the window by itself, and with a dozen parts there were 80 of them a second. */
+const FRAME = 1000 / 24, whole = (ms: number) => Math.round(ms / FRAME) * FRAME;
+document.addEventListener('animationstart', e => {
+  // The update scene keeps its own clock, shared by three programs, so it stays as it is.
+  const at = e.target as Element; if (at.closest('.update-scene')) return;
+  for (const a of at.getAnimations()) {
+    const t = a.effect?.getTiming(); if (t?.iterations !== Infinity || typeof t.duration !== 'number' || typeof a.startTime !== 'number' || (a as CSSAnimation).animationName !== e.animationName) continue;
+    const steps = Math.max(2, Math.round(t.duration / FRAME)); a.effect!.updateTiming({ duration: steps * FRAME, delay: whole(t.delay ?? 0), easing: `steps(${steps})` }); a.startTime = whole(a.startTime);
+  }
+});

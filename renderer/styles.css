@@ -129,10 +129,10 @@ button.dock-row{transition:background .15s}button.dock-row:is(:hover,[data-state
 .mint-dot{width:12px;height:12px;margin:0 8px;flex:none;border-radius:99px;background:var(--mint);box-shadow:inset 0 0 0 1px light-dark(var(--mint-line),transparent)}
 .details{transform-origin:30px 100%;animation:details .2s cubic-bezier(.2,.8,.3,1)}@keyframes details{from{opacity:0;transform:translateY(10px) scale(.94)}}
 
-/* Live text (pattern: prompt-kit, MIT). It and the dots move 24 times a second, like the agents (renderer/motion.ts). */
-.live-text{background:linear-gradient(90deg,var(--quiet) 40%,var(--ink) 50%,var(--quiet) 60%) 100% 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:live-text 2.4s steps(58) infinite}
+/* Live text (pattern: prompt-kit, MIT). renderer/motion.ts keeps it, the dots and the agents in one rhythm. */
+.live-text{background:linear-gradient(90deg,var(--quiet) 40%,var(--ink) 50%,var(--quiet) 60%) 100% 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:live-text 2.4s linear infinite}
 @keyframes live-text{to{background-position:0 0}}
-.dots{display:inline-flex;gap:4px}.dots i{width:5px;height:5px;border-radius:9px;background:var(--a);animation:dot 1.2s steps(9) infinite}
+.dots{display:inline-flex;gap:4px}.dots i{width:5px;height:5px;border-radius:9px;background:var(--a);animation:dot 1.2s linear infinite}
 .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
 @keyframes dot{0%,60%,100%{opacity:.3}30%{opacity:1}}
 .rise{animation:rise .28s cubic-bezier(.2,.8,.3,1)}

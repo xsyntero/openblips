@@ -18,7 +18,7 @@ const latestSteps = (entries: Entry[], k: AgentKey) => entries.findLast(w => w.t
 /** An agent's face or name as a button to the chat with it. Before the first project it shows who is on the team. */
 export const ChatLink = ({ k, children, className }: { k: AgentKey; children: ReactNode; className?: string }) => { const name = useStore(s => s.roles[k]!.name), isNew = useStore(s => s.active === null), t = isNew ? T.meet : T.showThread(name); return <button type="button" className={className} aria-label={t} title={t} onClick={() => (isNew ? showTab('progress') : openChat(k))}>{children}</button>; };
 
-/** The stops of the bar and the links between them. `ruler` draws them just as wide, but without faces and clicking. Its clock has a fixed width, so ticking does not change the mode. */
+/** The stops of the bar and the links between them. `ruler` draws them just as wide, but without faces, clicking and motion: what nobody sees must not cost anything. Its clock has a fixed width, so ticking does not change the mode. */
 function Stations({ mode, chat, ruler = false }: { mode: Mode; chat: AgentKey | null; ruler?: boolean }) {
   const s = useStore(x => x.state!), roles = useStore(x => x.roles), faces = mode === 'faces', Tag = ruler ? 'span' : 'button';
   return s.lineup.map((k, i) => {
@@ -28,9 +28,9 @@ function Stations({ mode, chat, ruler = false }: { mode: Mode; chat: AgentKey | 
         {ruler ? <span className="w-[26px] flex-none" /> : <span className={clsx('relay-face block flex-none origin-bottom', waiting && 'opacity-45 saturate-50')}><Face k={k} state={agentState(s, k)} now={a?.now} size={faces ? 22 : 26} /></span>}
         {!faces && <b className={clsx('max-w-[14ch] min-w-0 truncate font-semibold', waiting ? 'text-quiet' : 'text-at')}>{roles[k]!.name}</b>}
         {mode === 'full' && <span className="time flex-none whitespace-nowrap text-quiet empty:hidden">{ruler && a?.from ? <span className="tabular-nums">888 min 88 s</span> : <Elapsed a={a} />}</span>}
-        {!faces && busy && <span className="dots flex-none"><i /><i /><i /></span>}
+        {!faces && busy && (ruler ? <span className="w-[23px] flex-none" /> : <span className="dots flex-none"><i /><i /><i /></span>)}
       </Tag>
-      {next && <span className={`ag-${next} contents [--b:var(--a)]`}><i className={clsx(`segment ag-${k} min-w-1.5 flex-1`, !waiting && hasStarted(s, next) && 'full')} /></span>}
+      {next && <span className={`ag-${next} contents [--b:var(--a)]`}><i className={clsx(`segment ag-${k} min-w-1.5 flex-1`, !ruler && !waiting && hasStarted(s, next) && 'full')} /></span>}
     </Fragment>;
   });
 }
