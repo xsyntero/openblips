@@ -18,5 +18,5 @@ export default async ({ js, screenshot, waitFor, sendMessage, click, phase, slee
   console.log('RESULT:', await js(`[...document.querySelectorAll('.final')].at(-1).innerText`)); console.log('LAST ENTRY:', await last());
   console.log('HANDOVERS:', await js(`[...document.querySelectorAll('.handover .who')].slice(-2).map(x => x.innerText).join(' / ')`), '| FILES:', await js(`[...document.querySelectorAll('.handover .files li')].slice(-4).map(x => x.innerText.replace(/\\n/g, ' ')).join(', ')`));
   await click('#team-chat'); await sleep(600); await js(`document.getElementById('list').scrollTop = 1e6`); await sleep(300); await screenshot('team'); assert.equal(await count('.private-trace'), 2, 'two traces should stay in the team chat'); assert.equal(await count('.final'), onTeam + 1);
-  await click('#rail-files'); await waitFor(`document.querySelector('#files li')`, 5000); await sleep(500); await screenshot('files'); console.log('OK direct chat in the window');
+  await click('#tab-files'); await waitFor(`document.querySelector('#files li')`, 5000); await sleep(500); await screenshot('files'); console.log('OK direct chat in the window');
 };

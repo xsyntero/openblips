@@ -1,7 +1,8 @@
-// The right column: a collapsible panel with tabs. Project preview, team progress and files.
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as Press, type ReactNode } from 'react';
+// The project panel on the right (preview, team and files), its buttons in the conversation header, and the relay bar.
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as Press, type ReactNode, type RefObject } from 'react';
 import { LayoutGroup, motion } from 'motion/react';
-import { Check, ExternalLink, File, FileArchive, FileCode2, FileText, FolderOpen, Maximize2, Monitor, MonitorPlay, Music, PanelRightClose, RotateCw, Smartphone, UsersRound, type LucideIcon } from 'lucide-react';
+import { Check, ExternalLink, File, FileArchive, FileCode2, FileText, FolderOpen, Maximize2, Monitor, MonitorPlay, Music, Package, PanelRightClose, RotateCw, Smartphone, UsersRound, type LucideIcon } from 'lucide-react';
+import { play, still } from '../motion.ts';
 import { useStore, set, setPanel, showTab, openChat, openSettings, changeLineup, preview, openInBrowser, files as openFolder, zip, projectFiles, showFile, previewAddress } from '../store.ts';
 import { activity, capitalize, locale, stateName, agentState, inRound, hasStarted, T } from '../text.ts';
 import { clsx, Elapsed, AgentName, FileChange, Modal, Hint, Face, StepIcon } from './primitives.tsx';
@@ -17,33 +18,50 @@ const latestSteps = (entries: Entry[], k: AgentKey) => entries.findLast(w => w.t
 /** An agent's face or name as a button to the chat with it. Before the first project it shows who is on the team. */
 export const ChatLink = ({ k, children, className }: { k: AgentKey; children: ReactNode; className?: string }) => { const name = useStore(s => s.roles[k]!.name), isNew = useStore(s => s.active === null), t = isNew ? T.meet : T.showThread(name); return <button type="button" className={className} aria-label={t} title={t} onClick={() => (isNew ? showTab('progress') : openChat(k))}>{children}</button>; };
 
-/** The stops of the bar and the links between them. `ruler` draws them just as wide, but without faces and clicking. Its clock has a fixed width, so ticking does not change the mode. */
+/** The stops of the bar and the links between them. `ruler` draws them just as wide, but without faces, clicking and motion: what nobody sees must not cost anything. Its clock has a fixed width, so ticking does not change the mode. */
 function Stations({ mode, chat, ruler = false }: { mode: Mode; chat: AgentKey | null; ruler?: boolean }) {
   const s = useStore(x => x.state!), roles = useStore(x => x.roles), faces = mode === 'faces', Tag = ruler ? 'span' : 'button';
   return s.lineup.map((k, i) => {
     const waiting = !hasStarted(s, k), a = inRound(s, k), state = a?.state ?? 'waiting', busy = state === 'working', here = chat === k, next = s.lineup[i + 1];
     return <Fragment key={k}>
       <Tag {...(!ruler && { type: 'button', 'data-k': k, 'aria-current': here || undefined, 'aria-label': T.agentCard(roles[k]!.name, stateName(s, k)), title: roles[k]!.name, onClick: () => openChat(k) })} className={clsx(`relay-stop no-drag ag-${k} flex min-w-0 items-center gap-1.5 rounded-full text-[13px]`, faces ? 'h-[26px] flex-none' : 'h-[30px]', busy && 'working agent-tint', waiting && 'waiting', here && 'shadow-[inset_0_0_0_1px_var(--line-strong)]', (busy || here) && (faces ? 'px-1' : 'pr-[11px] pl-1'))}>
-        {ruler ? <span className="w-[26px] flex-none" /> : <Face k={k} state={agentState(s, k)} now={a?.now} size={faces ? 22 : 26} className={clsx(waiting && 'opacity-45 saturate-50')} />}
+        {ruler ? <span className="w-[26px] flex-none" /> : <span className={clsx('relay-face block flex-none origin-bottom', waiting && 'opacity-45 saturate-50')}><Face k={k} state={agentState(s, k)} now={a?.now} size={faces ? 22 : 26} /></span>}
         {!faces && <b className={clsx('max-w-[14ch] min-w-0 truncate font-semibold', waiting ? 'text-quiet' : 'text-at')}>{roles[k]!.name}</b>}
         {mode === 'full' && <span className="time flex-none whitespace-nowrap text-quiet empty:hidden">{ruler && a?.from ? <span className="tabular-nums">888 min 88 s</span> : <Elapsed a={a} />}</span>}
-        {!faces && busy && <span className="dots flex-none"><i /><i /><i /></span>}
+        {!faces && busy && (ruler ? <span className="w-[23px] flex-none" /> : <span className="dots flex-none"><i /><i /><i /></span>)}
       </Tag>
-      {next && <span className={`ag-${next} contents [--b:var(--a)]`}><i className={clsx(`segment ag-${k} min-w-1.5 flex-1`, !waiting && hasStarted(s, next) && 'full')} /></span>}
+      {next && <span className={`ag-${next} contents [--b:var(--a)]`}><i className={clsx(`segment ag-${k} min-w-1.5 flex-1`, !ruler && !waiting && hasStarted(s, next) && 'full')} /></span>}
     </Fragment>;
   });
 }
+/** When the task goes to the next agent in line, a parcel flies over in an arc and the agent catches it with a small squat. Not when a project opens: then the bar is a new one (key in the window). */
+function useParcel(box: RefObject<HTMLDivElement | null>, parcel: RefObject<HTMLSpanElement | null>) {
+  const holder = useStore(x => (x.state!.phase === 'work' ? x.state!.holder : null)), lineup = useStore(x => x.state!.lineup), before = useRef(holder);
+  useEffect(() => {
+    const from = before.current; before.current = holder; if (!from || !holder || still() || lineup.indexOf(holder) !== lineup.indexOf(from) + 1) return;
+    // A frame later the names and times of the new holder have taken their places.
+    const frame = requestAnimationFrame(() => {
+      const left = box.current!.getBoundingClientRect().left, [a, b] = [from, holder].map(k => box.current!.querySelector(`[data-k="${k}"] .relay-face`)), x = (e: Element) => { const r = e.getBoundingClientRect(); return `translateX(${r.left + r.width / 2 - left - 11}px)`; }; if (!a || !b) return;
+      play(parcel.current, [{ transform: x(a), opacity: 1 }, { transform: x(b), opacity: 1, offset: .92 }, { transform: x(b), opacity: 0 }], { duration: 760, easing: 'linear' });
+      play(parcel.current!.firstElementChild, [{ transform: 'none', easing: 'cubic-bezier(.2,.7,.4,1)' }, { transform: 'translateY(-22px) rotate(10deg)', offset: .46, easing: 'cubic-bezier(.6,0,.8,.3)' }, { transform: 'none', offset: .92 }, { transform: 'scale(.4)' }], { duration: 760, easing: 'linear' });
+      play(b, [{ transform: 'none' }, { transform: 'none', offset: .84 }, { transform: 'scale(1.1,.84)', offset: .93 }, { transform: 'none' }], { duration: 860, easing: 'ease-out' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [holder]);
+}
 /** The relay bar above the conversation: agents in working order, and the link between two of them is colored once the task has moved on. When space runs out the times disappear first, then the names; the faces stay. */
 export function Relay({ chat }: { chat: AgentKey | null }) {
-  const exists = useStore(x => x.state!.lineup.length > 1), nav = useRef<HTMLElement>(null), ruler = useRef<HTMLDivElement>(null), [mode, setMode] = useState<Mode>('faces');
+  const exists = useStore(x => x.state!.lineup.length > 1), box = useRef<HTMLDivElement>(null), parcel = useRef<HTMLSpanElement>(null), nav = useRef<HTMLElement>(null), ruler = useRef<HTMLDivElement>(null), [mode, setMode] = useState<Mode>('faces');
+  useParcel(box, parcel);
   // An invisible ruler shows how much room the stops take with and without times. Neither it nor the width of the bar depends on the mode, so measuring cannot loop.
   const measure = () => { if (!nav.current) return; const bounds = nav.current.getBoundingClientRect().width - 8, [full, names] = [...ruler.current!.children].map(e => e.getBoundingClientRect().width) as [number, number]; setMode(full <= bounds ? 'full' : names <= bounds ? 'names' : 'faces'); };
   // After every change it measures before painting, so the bar does not flash in another mode. The observer watches the width of the conversation and the loading of the font.
   useLayoutEffect(measure);
   useEffect(() => { if (!exists) return; const o = new ResizeObserver(measure); for (const e of [nav.current!, ...ruler.current!.children]) o.observe(e); return () => o.disconnect(); }, [exists]);
   if (!exists) return null;
-  return <><nav ref={nav} id="relay" data-mode={mode} aria-label={T.relay} className={clsx('-m-1 flex min-w-0 items-center overflow-hidden p-1', mode === 'faces' ? 'gap-0.5' : 'gap-2')}><Stations mode={mode} chat={chat} /></nav>
-    <div ref={ruler} aria-hidden="true" className="invisible absolute size-0 overflow-hidden">{(['full', 'names'] as const).map(t => <div key={t} className="flex w-max items-center gap-2"><Stations mode={t} chat={chat} ruler /></div>)}</div></>;
+  return <div ref={box} className="relative -m-1 min-w-0"><nav ref={nav} id="relay" data-mode={mode} aria-label={T.relay} className={clsx('flex min-w-0 items-center overflow-hidden p-1', mode === 'faces' ? 'gap-0.5' : 'gap-2')}><Stations mode={mode} chat={chat} /></nav>
+    <div ref={ruler} aria-hidden="true" className="invisible absolute size-0 overflow-hidden">{(['full', 'names'] as const).map(t => <div key={t} className="flex w-max items-center gap-2"><Stations mode={t} chat={chat} ruler /></div>)}</div>
+    <span ref={parcel} id="parcel" aria-hidden="true" className="no-drag pointer-events-none absolute -top-1 left-0 z-2 opacity-0"><span className="grid size-[22px] place-items-center rounded-[7px] bg-solid text-on-solid"><Package size={14} strokeWidth={2.2} /></span></span></div>;
 }
 
 /** An agent's card in Progress. The card of the one who works or asks has its color. During fixes someone may have finished while their stage is open again: then the word "done" is missing, so the card does not contradict the stage counter. The sentence about what they did is enough. */
@@ -51,7 +69,7 @@ function Station({ k, s, meet }: { k: AgentKey; s: OpenProject; meet: boolean })
   const r = useStore(x => x.roles[k]!), entries = useStore(x => x.entries), a: AgentState = inRound(s, k) ?? { state: 'waiting', now: r.description };
   const busy = a.state === 'working' || a.state === 'asks', holder = s.holder === k, after = s.finished.includes(k) && !holder, waiting = !meet && !hasStarted(s, k), kr = busy ? latestSteps(entries, k) as StepsEntry | undefined : null, latest = kr?.running ? kr.list.slice(-3) : [], withoutWord = a.state === 'finished' && s.lineup.length > 1 && !s.finished.includes(k);
   return <li className={clsx(`station ag-${k}`, busy && 'working', holder && 'holder', after && 'after')}>
-    <button type="button" className={clsx('agent grid w-full grid-cols-[46px_minmax(0,1fr)] gap-x-3.5 rounded-[18px] px-3.5 py-3 text-left transition-[background-color,box-shadow]', busy ? 'work-card hover:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--a)_70%,transparent)]' : 'bg-raised shadow-[inset_0_0_0_1px_var(--line)] [--base:var(--raised)] hover:bg-elevated hover:shadow-[inset_0_0_0_1px_var(--line-strong)] hover:[--base:var(--elevated)]')} aria-label={meet ? `${r.name}. ${T.editAgent}` : T.agentCard(r.name, (withoutWord && activity(a.now)) || stateName(s, k))} onClick={() => (meet ? openSettings('team', k) : openChat(k))}>
+    <button type="button" className={clsx('agent grid w-full grid-cols-[46px_minmax(0,1fr)] gap-x-3.5 rounded-[18px] px-3.5 py-3 text-left transition-colors', busy ? 'work-card hover:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--a)_70%,transparent)]' : 'bg-raised shadow-[inset_0_0_0_1px_var(--line)] [--base:var(--raised)] hover:bg-elevated hover:shadow-[inset_0_0_0_1px_var(--line-strong)] hover:[--base:var(--elevated)]')} aria-label={meet ? `${r.name}. ${T.editAgent}` : T.agentCard(r.name, (withoutWord && activity(a.now)) || stateName(s, k))} onClick={() => (meet ? openSettings('team', k) : openChat(k))}>
       <span className="relative">
         <Face k={k} state={meet ? a.state : agentState(s, k)} now={a.now} size={46} icon className={clsx(waiting && 'opacity-45 saturate-50')} />
         {holder && <motion.span layoutId="baton" transition={{ type: 'spring', stiffness: 130, damping: 18 }} title={T.hasTask} className="absolute top-7 -left-2.5 z-10 grid h-6 w-5 place-items-center rounded-[5px] bg-solid text-on-solid shadow-[0_2px_8px_rgb(0_0_0/.35)]"><FileText size={13} strokeWidth={2.4} /></motion.span>}
@@ -70,7 +88,6 @@ function Station({ k, s, meet }: { k: AgentKey; s: OpenProject; meet: boolean })
 function Progress() {
   const s = useStore(x => x.state!), roles = useStore(x => x.roles), isNew = useStore(x => x.active === null), [change, setChanging] = useState(false), lineup = isNew ? Object.keys(roles).filter(k => !roles[k]!.deleted) : s.lineup, done = lineup.filter(k => s.finished.includes(k) && s.holder !== k).length;
   return <div id="team" className="px-4 py-5">
-    <h2 className="px-2 pb-3 text-[16px] font-semibold tracking-[-.01em]">{isNew ? T.meet : T.projectTeam}</h2>
     {!isNew && s.lineup.length > 1 && <div className="px-2 pb-3.5"><div className="flex gap-1" aria-hidden="true">{lineup.map(k => <i key={k} className={`ag-${k} h-1.5 flex-1 overflow-hidden rounded-full bg-line`}><motion.i className="block size-full origin-left rounded-full bg-a" initial={false} animate={{ scaleX: s.finished.includes(k) && s.holder !== k ? 1 : s.holder === k ? .45 : 0 }} transition={{ duration: .6 }} /></i>)}</div><p className="mt-2 text-[13px] text-quiet">{done === lineup.length ? T.allStages : T.stages(done, lineup.length)}</p></div>}
     {isNew && <p className="px-2 pb-3.5 text-[13.5px] text-quiet">{T.plannerPicks}</p>}
     <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">{lineup.map(k => <Station key={k} k={k} s={s} meet={isNew} />)}</ul>
@@ -133,14 +150,15 @@ function Files() {
 const CARDS: [Tab, LucideIcon][] = [['preview', MonitorPlay], ['progress', UsersRound], ['files', FolderOpen]];
 /** Before the first message there is no preview and no files yet, so only the team is left. */
 const useTabs = (): [cards: typeof CARDS, tab: Tab] => { const isNew = useStore(s => s.active === null), tab = useStore(s => s.tab); return isNew ? [CARDS.slice(1, 2), 'progress'] : [CARDS, tab]; };
-/** The collapsed panel: a narrow rail with three buttons. The dot next to the team has the color of whoever is working. */
-export function Rail() {
-  const working = useStore(s => (s.state?.phase === 'work' ? s.state.holder ?? 'planner' : null)), [tabs] = useTabs();
-  return <nav id="rail" aria-label={T.projectPanel} className="island flex min-h-0 flex-col items-center gap-1 overflow-hidden rounded-[22px] pt-[50px]">
-    {tabs.map(([k, Z]) => <Hint key={k} t={T.tabs[k]} side="left"><button type="button" id={`rail-${k}`} className="icon-btn relative size-9!" aria-label={T.tabs[k]} onClick={() => showTab(k)}><Z size={18} />{k === 'progress' && working && <i className={`ag-${working} absolute top-1.5 right-1.5 size-2 rounded-full bg-a shadow-[0_0_0_2px_var(--surface)]`} />}</button></Hint>)}
-  </nav>;
+/** The buttons in the conversation header. Each opens its part of the panel, and a second click closes it. The dot next to the team has the color of whoever is working. In a narrow header only the icons stay. */
+export function PanelTabs() {
+  const working = useStore(s => (s.state?.phase === 'work' ? s.state.holder ?? 'planner' : null)), open = useStore(s => s.panel), [tabs, tab] = useTabs();
+  return <div id="panelTabs" role="group" aria-label={T.projectPanel} className="no-drag ml-auto flex flex-none gap-0.5">
+    {tabs.map(([k, Z]) => { const on = open && tab === k; return <button key={k} type="button" id={`tab-${k}`} aria-pressed={on} aria-label={T.tabs[k]} title={T.tabs[k]} className={clsx('relative flex h-8 min-w-8 items-center justify-center gap-1 rounded-full px-1.5 text-[13.5px] font-medium transition-colors @[400px]:px-2.5', on ? 'bg-raised text-ink shadow-[inset_0_0_0_1px_var(--line-strong)]' : 'text-quiet hover:bg-tint hover:text-ink')} onClick={() => (on ? setPanel({ panel: false }) : showTab(k))}>
+      <span className="relative grid size-5 place-items-center"><Z size={16} strokeWidth={1.9} />{k === 'progress' && working && <i className={`working-dot ag-${working} absolute top-0 right-0 size-[7px] rounded-full bg-a shadow-[0_0_0_2px_var(--surface)]`} />}</span><span className="hidden @[400px]:inline">{T.tabs[k]}</span></button>; })}
+  </div>;
 }
-/** This much of the window stays outside the panel: the conversation 420, the widest left sidebar 306 and four gaps of 10. */
+/** This much of the window stays outside the panel: the conversation of at least 440, the widest sidebar 304 and two gaps of 10. */
 export const OUTSIDE_PANEL = 766;
 /** The edge of the panel, which can be dragged with the mouse or moved with the arrow keys. */
 function ResizeHandle() {
@@ -149,18 +167,17 @@ function ResizeHandle() {
     u.setPointerCapture(e.pointerId); u.addEventListener('pointermove', motion); u.addEventListener('pointerup', finish); u.addEventListener('pointercancel', finish); };
   return <div id="handle" role="separator" aria-orientation="vertical" aria-label={T.panelWidth} aria-valuenow={width} tabIndex={0} className="no-drag absolute inset-y-0 left-0 z-10 w-2 cursor-col-resize transition-colors hover:bg-line-strong focus-visible:bg-line-strong active:bg-line-strong" onPointerDown={drag} onKeyDown={e => { const o = ({ ArrowLeft: 32, ArrowRight: -32 } as Record<string, number>)[e.key]; if (o) { e.preventDefault(); target(width + o); setPanel({}); } }} />;
 }
+/** Beside the conversation, or in a narrow window on top of it, just under the buttons that open it. */
 export function Panel({ overlay = false }) {
-  const [tabs, tab] = useTabs();
-  // The panel beside and the panel on top can exist together for a moment. Separate groups keep the pill and the task badge from jumping between them.
-  return <LayoutGroup id={overlay ? 'overlay' : 'beside'}><aside id="panel" className="no-drag island @container relative flex h-full min-h-0 flex-col overflow-hidden rounded-[22px]">
-    <header className="drag-region flex h-16 flex-none items-center gap-1.5 border-b border-line pr-[136px] pl-2.5 short:h-13">
-      <Hint t={T.collapsePanel}><button type="button" id="collapsePanel" className="icon-btn no-drag" aria-label={T.collapsePanel} title="Ctrl + B" onClick={() => setPanel({ panel: false })}><PanelRightClose size={17} /></button></Hint>
-      {/* Only the selected tab has a caption. In the narrowest panel even that would go under the window buttons, so only the icons stay. The moving pill passes the neighboring tabs, so their content lies above it (z-1). */}
-      <div role="tablist" aria-label={T.projectPanel} className="no-drag isolate flex rounded-full bg-tint p-[3px]">{tabs.map(([k, Z]) => <button key={k} type="button" role="tab" id={`tab-${k}`} aria-selected={tab === k} aria-label={T.tabs[k]} title={T.tabs[k]} className={clsx('relative flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-full text-[13.5px] font-medium transition-colors', tab === k ? 'px-2.5 text-ink' : 'text-quiet hover:text-ink')} onClick={() => setPanel({ tab: k })}>
-        {tab === k && <motion.i layoutId="tab" layoutDependency={tab} className="absolute inset-0 rounded-full bg-elevated shadow-[inset_0_1px_0_var(--sheen),inset_0_0_0_1px_var(--line-strong)]" />}
-        <Z size={15} className="relative z-1" />{tab === k && <span className={clsx('relative z-1', tabs.length > 1 && 'hidden @[352px]:inline')}>{T.tabs[k]}</span>}</button>)}</div>
+  const [, tab] = useTabs(), isNew = useStore(s => s.active === null), title = tab === 'preview' ? T.projectPreview : tab === 'files' ? T.projectFiles : isNew ? T.meet : T.projectTeam, card = useRef<HTMLElement>(null);
+  useLayoutEffect(() => { play(card.current, [{ transform: overlay ? 'translateY(-10px)' : 'translateX(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260 }); }, []);
+  const close = () => { setPanel({ panel: false }); document.getElementById(`tab-${tab}`)?.focus(); };
+  return <LayoutGroup id={overlay ? 'overlay' : 'beside'}><aside ref={card} id="panel" aria-label={title} className="no-drag island @container relative flex h-full min-h-0 flex-col overflow-hidden rounded-[22px]">
+    <header className={clsx('flex flex-none items-center gap-1.5 border-b border-line pl-2.5', overlay ? 'h-12 pr-4' : 'drag-region h-16 pr-[136px] short:h-13')}>
+      <Hint t={T.collapsePanel}><button type="button" id="collapsePanel" className="icon-btn no-drag" aria-label={T.collapsePanel} title="Ctrl + B" onClick={close}><PanelRightClose size={17} /></button></Hint>
+      <h2 className="min-w-0 truncate text-[16px] font-semibold tracking-[-.01em]">{title}</h2>
     </header>
-    <div role="tabpanel" aria-labelledby={`tab-${tab}`} className="min-h-0 flex-1">{tab === 'preview' ? <PanelPreview /> : tab === 'files' ? <Files /> : <div className="h-full overflow-x-hidden overflow-y-auto"><Progress /></div>}</div>
+    <div className="min-h-0 flex-1">{tab === 'preview' ? <PanelPreview /> : tab === 'files' ? <Files /> : <div className="h-full overflow-x-hidden overflow-y-auto"><Progress /></div>}</div>
     {/* After the header: Windows takes the areas in element order, so an earlier handle lost to dragging the window. */}
     {!overlay && <ResizeHandle />}
   </aside></LayoutGroup>;

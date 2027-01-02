@@ -4,19 +4,22 @@ import { MotionGlobalConfig } from 'motion/react';
 import { T, setLanguage, setNames, setClock, timeOf } from './text.ts';
 import { COLORS } from '../src/appearance.ts';
 import { modelName } from '../src/model-names.ts';
+import { simplify } from '../src/search.ts';
+import { MAX_ROUTINES } from '../src/routines.ts';
+import { INSTANT } from './motion.ts';
 import { prepare } from './photos.ts';
 import { inOrder } from './order.ts';
 import type { RoleText } from '../src/i18n.ts';
 import type { AgentChange, AgentKey, AgentViews, Mode, ModelId, ModelInfo, Note, OwnSkill, ProjectChanges, Refusal, WebSkill } from '../src/shared/agents.ts';
 import type { Answer, Routine } from '../src/shared/conversation.ts';
-import type { LateRoutine, RoutineChange, Target, WindowApi } from '../src/shared/ipc.ts';
+import type { ClosingStep, LateRoutine, RoutineChange, Target, WindowApi } from '../src/shared/ipc.ts';
 import type { Choices, LanguageInfo } from '../src/shared/settings.ts';
-import type { OpenProject, Point, Scope, Section, Tab, WindowDraft, WindowRole, WindowRoles, WindowState } from './types.ts';
+import type { OpenProject, Point, Scope, Section, SectionView, Tab, WindowDraft, WindowRole, WindowRoles, WindowState } from './types.ts';
 const api = window.team, listeners = new Set<() => void>(), drafts = new Map<string | null, WindowDraft>(), deleting = new Set<string | null>();
 /** The panel on the right remembers whether it was open, which tab it showed and how wide it was. */
 const OLD_TABS: Record<string, string> = { podglad: 'preview', postep: 'progress', pliki: 'files' };     // saved by versions up to 0.7.1
 const PANEL = ((): Pick<WindowState, 'panel' | 'tab' | 'panelWidth'> => { try { const d = JSON.parse(localStorage.getItem('panel')!) ?? {}, tab = d.tab ?? OLD_TABS[d.karta], panelWidth = d.panelWidth ?? d.szerPanelu; return { panel: d.panel === true, tab: ['preview', 'progress', 'files'].includes(tab) ? tab : 'progress', panelWidth: Number.isFinite(panelWidth) ? panelWidth : 440 }; } catch { return { panel: false, tab: 'progress', panelWidth: 440 }; } })();
-let s: WindowState = { done: false, roles: {}, agents: {}, projectAgents: {}, models: [], skills: [], language: null, version: '', folder: '', settings: {} as WindowState['settings'], section: null, agent: null, scope: 'everywhere', intro: false, claude: { ok: true }, checking: false, projects: {}, active: null, entries: [], state: null, thinking: null, unread: {}, archive: [], archiveOpen: false, toast: null, speech: null, speechDialog: false, speechProblem: null, dictation: null, routinesOfProject: null, lateRoutines: [], preview: null, chat: null, ...PANEL, renaming: null, fresh: null, newVersion: null, update: null, updateTo: null, updateOrigin: null, updateLater: false, updatedTo: null, photos: [] };
+let s: WindowState = { done: false, roles: {}, agents: {}, projectAgents: {}, models: [], skills: [], language: null, version: '', folder: '', settings: {} as WindowState['settings'], section: null, agent: null, scope: 'everywhere', intro: false, claude: { ok: true }, checking: false, load: null, view: 'project', projects: {}, active: null, entries: [], state: null, thinking: null, unread: {}, archive: [], filter: 'all', search: '', found: {}, toast: null, speech: null, speechDialog: false, speechProblem: null, dictation: null, routinesOfProject: null, routine: null, lateRoutines: [], preview: null, chat: null, ...PANEL, renaming: null, fresh: null, newVersion: null, update: null, updateTo: null, updateOrigin: null, updateLater: false, updatedTo: null, photos: [], opening: !INSTANT, closing: null };
 const set = (z: Partial<WindowState> | ((s: WindowState) => Partial<WindowState>)) => { s = { ...s, ...(typeof z === 'function' ? z(s) : z) }; listeners.forEach(f => f()); };
 const sub = (f: () => void) => { listeners.add(f); return () => listeners.delete(f); };
 export const useStore = <R>(f: (s: WindowState) => R) => useSyncExternalStore(sub, () => f(s));
@@ -35,7 +38,7 @@ const without = <V>(o: Record<string, V>, k: string) => { const { [k]: _, ...r }
 /** Remembers the unsent text and photos of the old project and puts in those of the new one. Opening the project that is already open leaves them as they are. */
 function switchTo(id: string | null, rest: Partial<WindowState>) {
   const same = id === s.active && !!field(), draft = same ? { photos: s.photos } : drafts.get(id); if (field() && !same) { drafts.set(s.active, { text: field()!.value, photos: s.photos }); field()!.value = (draft as WindowDraft | undefined)?.text ?? ''; }
-  set({ active: id, photos: draft?.photos ?? [], preview: null, chat: null, thinking: null, fresh: null, ...rest }); focusField();
+  set({ view: 'project', active: id, photos: draft?.photos ?? [], preview: null, chat: null, thinking: null, fresh: null, ...rest }); focusField();
 }
 /** Dictated text goes where the cursor is. When the user has moved to another project, it waits in the draft of the one where the recording started. */
 export function addText(id: string | null, text: string) {
@@ -44,6 +47,8 @@ export function addText(id: string | null, text: string) {
   const d = drafts.get(id); drafts.set(id, { photos: [], ...d, text: (d?.text ?? '') + space(text, d?.text, '') }); notify(T.dictation.waits(s.projects[id!]?.name ?? T.newProject));
 }
 let attempt = 0;
+/** Opens a section of the sidebar. The conversation waits underneath, so its text and its place stay. */
+export const go = (view: SectionView) => { attempt++; set({ view, preview: null }); };
 export async function open(id: string) {
   const ta = ++attempt, r = await api.open(id); if (!r || ta !== attempt) return;
   switchTo(id, { entries: r.entries, state: r.state, thinking: r.thinking, ...view(r.agents), unread: without(s.unread, id) });
@@ -140,12 +145,12 @@ export function finishIntroduction() { set({ intro: false }); if (!s.settings.we
 export const answer = (w: string, o: Answer) => api.answer(s.active!, w, o);
 export const stopOrResume = () => (s.state!.phase === 'work' ? api.stop(s.active!) : api.resume(s.active!));
 export function rename(id: string, n: string) { set({ renaming: null }); n = n.trim(); if (n && n !== s.projects[id]?.name) { set({ projects: { ...s.projects, [id]: { ...s.projects[id]!, name: n } } }); api.rename(id, n); } }
-export const files = (id?: string) => api.folder(id ?? s.active!), openInBrowser = () => api.openInBrowser(s.active!), signInNow = () => api.signInNow();
+export const files = (id?: string) => api.folder(id ?? s.active!), openInBrowser = () => api.openInBrowser(s.active!), signInNow = () => api.signInNow(), appUsage = () => api.appUsage();
 /* ── updating. update: null, 'waiting' (until the team finishes), 'running', 'done'; in the stand-in window also 'long' and 'manually' ── */
 const working = () => Object.values(s.projects).some(p => p.phase === 'work');
 /** An update that waits starts when neither the team nor dictation is busy. */
 export function continueUpdate() { const free = () => s.update === 'waiting' && !working() && !s.dictation; if (free()) setTimeout(() => { if (free()) { set({ update: null }); startUpdate(); } }, TEST ? 0 : 2500); }
-export const painted = () => api.painted(), openApp = () => api.openApp(), dontWait = () => set({ update: null });
+export const painted = () => api.painted(), closingStep = (step: ClosingStep) => api.closing(step), openApp = () => api.openApp(), dontWait = () => set({ update: null });
 export async function startUpdate(origin: Point | null = null) {
   if (s.update === 'running' || !s.newVersion) return; if (working() || s.dictation) return set({ update: 'waiting', updateOrigin: null, updateLater: false });
   if (field()) drafts.set(s.active, { text: field()!.value, photos: s.photos });
@@ -164,24 +169,30 @@ export function notify(text: string, undo?: () => unknown, label?: string) { cle
 export async function preview() { const address = await api.preview(s.active!); if (address) set({ preview: address }); else notify(T.filesMissing); }
 /** A copy of the user's folder as a new project. */
 export async function openExisting() { const r = await api.openFolder(); if (!r) return; if (!r.id) return notify(T.folderRefused[(r as { reason: string }).reason] ?? T.folderRefused.error); set({ toast: null }); await open(r.id); }
+/** The window with the routines of a project: the whole list, one routine or a new one ("fresh"). */
+export const openRoutines = (id: string, routine: string | null = null) => set({ routinesOfProject: id, routine: routine === 'fresh' && (s.projects[id]?.routines?.length ?? 0) >= MAX_ROUTINES ? null : routine });
 export const setRoutine = (id: string, r: RoutineChange) => api.setRoutine(id, r);
 export async function deleteRoutine(id: string, r: Routine) { await api.deleteRoutine(id, r.id); notify(T.routineDeleted, async () => { set({ toast: null }); await api.setRoutine(id, { ...r, id: undefined }); }); }
-export async function runRoutine({ project, id, due }: LateRoutine) { await api.runRoutine(project, id, due); if (project !== s.active) await open(project); }
+export async function runRoutine({ project, id, due }: LateRoutine) { await api.runRoutine(project, id, due); if (project !== s.active || s.view !== 'project') await open(project); }
 export const skipRoutine = ({ project, id, due }: LateRoutine) => api.skipRoutine(project, id, due);
 /** A pinned project is always at the top of the list. */
 export function pin(id: string) { const p = s.projects[id]; if (!p) return; set({ projects: { ...s.projects, [id]: { ...p, pinned: !p.pinned } } }); api.pin(id, !p.pinned); }
-/** Projects whose conversation contains the searched word: id → a piece of that conversation. */
-export const searchConversations = (q: string) => api.search(q);
+/** The window searches names at once; the main process searches conversations a moment after the last letter. */
+let searching: ReturnType<typeof setTimeout> | undefined;
+export function search(q: string) {
+  clearTimeout(searching); const long = simplify(q.trim()).length >= 2; set({ search: q, ...(!long && { found: {} }) });
+  if (long) searching = setTimeout(async () => { const found = await api.search(q); if (s.search === q) set({ found }); }, 150);
+}
 export async function remove(id: string) {
-  const p = s.projects[id]; if (!p) return; const previous = id === s.active;
+  const p = s.projects[id]; if (!p) return; const previous = id === s.active, { view } = s;
   deleting.add(id); set({ projects: without(s.projects, id), unread: without(s.unread, id) });
-  if (previous) { const n = inOrder(s.projects)[0]; if (n) await open(n.id); else newProject(); }
+  if (previous) { const n = inOrder(s.projects)[0]; if (n) await open(n.id); else newProject(); if (view !== 'project') go(view); }
   const r = await api.remove(id); deleting.delete(id);
   if (!r.ok) { set({ projects: { ...s.projects, [id]: { ...p, phase: p.phase === 'work' ? 'stop' : p.phase, asks: false } } }); return notify(r.reason === 'busy' ? T.filesBusy : T.notDeleted); }
   drafts.delete(id); notify(T.inArchive(p.name), () => restoreItem(r.archive)); refreshArchive();
 }
 export async function restoreItem(name: string) {
-  set({ toast: null, archiveOpen: false }); const w = await api.undo(name); refreshArchive();
+  set({ toast: null }); const w = await api.undo(name); refreshArchive();
   if (!w) return notify(T.notRestored);
   set({ projects: { ...s.projects, [w.id]: w } }); await open(w.id);
 }
@@ -194,6 +205,8 @@ api.listen((type, d, id) => {
     set({ projects: { ...s.projects, [id!]: d }, ...(isNew && { unread: { ...s.unread, [id!]: true } }) });
     return continueUpdate();
   }
+  // Without an answer the main process asks in a system window, so before the start there is none.
+  if (type === 'closing') return void (s.done && set({ closing: d }));
   if (type === 'lateRoutines') return set({ lateRoutines: d });
   if (type === 'dictation') return set({ speech: d });
   if (type === 'update') return set({ newVersion: d, updateLater: d === s.newVersion && s.updateLater });
@@ -201,7 +214,8 @@ api.listen((type, d, id) => {
   if (type === 'models') return set({ models: d, roles: buildRoles(s.projectAgents, d) });
   if (type === 'agents') return void acceptAgents(d);
   if (type === 'limit') return set({ settings: { ...s.settings, limit: d } });
-  if (type === 'show') { if (s.section) closeSettings(); return void (id !== s.active && open(id!)); }
+  if (type === 'load') return set({ load: d });
+  if (type === 'show') { if (s.section) closeSettings(); return void (id !== s.active || s.view !== 'project' ? open(id!) : 0); }
   if (id !== s.active) return;
   if (type === 'agentsOfProject') return set(view(d));
   if (type === 'entry') { const i = s.entries.findIndex(x => x.id === d.id); set({ entries: i < 0 ? [...s.entries, d] : s.entries.with(i, d), fresh: d.id }); }
@@ -214,7 +228,7 @@ export async function start() {
   // Routines and the speech model are asked for last: start() can take seconds, and a state read earlier would cover a newer one that came in the meantime.
   const r = await api.start(), [lateRoutines, speech] = await Promise.all([api.lateRoutines(), api.speech()]), projects = Object.fromEntries(r.projects.map(p => [p.id, p]));
   s = { ...s, settings: r.settings, skills: r.skills }; motion(); setClock(r.settings.clock); acceptLanguage(r.language, { models: r.models, agents: r.agents });
-  set({ done: true, lateRoutines, speech, newVersion: r.newVersion, folder: r.folder, version: r.version, claude: r.claude, intro: !r.settings.welcomed && !r.projects.length, projects, ...(r.restored?.fresh && r.restored.succeeded && { update: 'done', updateTo: r.version }) });
+  set({ done: true, lateRoutines, speech, newVersion: r.newVersion, folder: r.folder, load: s.load ?? r.load, version: r.version, claude: r.claude, intro: !r.settings.welcomed && !r.projects.length, projects, ...(r.restored?.fresh && r.restored.succeeded && { update: 'done', updateTo: r.version }), ...(r.restored?.fresh && { opening: false }) });
   for (const d of r.restored?.drafts ?? []) drafts.set(d.id, { text: d.text, photos: d.photos.map((z, i) => ({ ...z, id: `p${i}` })) });
   const p = r.restored, last = p?.fresh ? s.projects[p.active!] ?? (p.fromVersion && p.active === null ? null : inOrder(s.projects)[0]) : inOrder(s.projects)[0]; if (last) await open(last.id); else newProject(); refreshArchive();
   // The draft returns to the field only once the field is on the screen.

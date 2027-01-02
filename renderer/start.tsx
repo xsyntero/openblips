@@ -5,6 +5,7 @@ import './styles.css';
 import { start, startUpdateWindow, useStore } from './store.ts';
 import { T } from './text.ts';
 import { AppWindow } from './components/window.tsx';
+import { ClosingScreen, Opening } from './components/closing.tsx';
 import { UpdateScreen } from './components/update.tsx';
 
 /** When the view crashes, the team keeps working in the main process, so drawing the window again is enough. */
@@ -16,5 +17,5 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: boolean 
 /** A new language is a new key, so the whole window is drawn again in that language. */
 const Root = () => <AppWindow key={useStore(s => s.language?.language)} />, UpdateApp = () => useStore(s => s.done) && <UpdateScreen />;
 const updateWindow = new URLSearchParams(location.search).has('updateWindow');     // the stand-in window for the time of an update
-createRoot(document.getElementById('root')!).render(<MotionConfig reducedMotion="user" transition={{ type: 'spring', stiffness: 420, damping: 36 }}><ErrorBoundary>{updateWindow ? <UpdateApp /> : <Root />}</ErrorBoundary></MotionConfig>);
+createRoot(document.getElementById('root')!).render(<MotionConfig reducedMotion="user" transition={{ type: 'spring', stiffness: 420, damping: 36 }}><ErrorBoundary>{updateWindow ? <UpdateApp /> : <Root />}</ErrorBoundary>{!updateWindow && <><Opening /><ClosingScreen /></>}</MotionConfig>);
 updateWindow ? startUpdateWindow() : start();

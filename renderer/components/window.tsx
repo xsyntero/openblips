@@ -2,13 +2,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, ArrowUp, ExternalLink, FileArchive, FolderOpen, Monitor, MousePointerClick, RotateCw, Smartphone, X } from 'lucide-react';
-import { isUpdating, useStore, set, setPanel, newProject, openSettings, openInBrowser, files, focusField, sendMessage, pick, stopPicking, zip } from '../store.ts';
+import { current, isUpdating, useStore, set, setPanel, newProject, openSettings, openInBrowser, files, focusField, sendMessage, pick, stopPicking, zip } from '../store.ts';
 import { teamStatus, agentState, inRound, T } from '../text.ts';
 import { clsx, AgentName, Hint, Hints, Face } from './primitives.tsx';
-import { Projects } from './projects.tsx';
+import { Sidebar } from './sidebar.tsx';
+import { Middle } from './screens.tsx';
 import { Conversation } from './conversation.tsx';
-import { Rail, Panel, OUTSIDE_PANEL, Relay } from './team.tsx';
-import { Settings } from './settings.tsx';
+import { Panel, PanelTabs, OUTSIDE_PANEL, Relay } from './team.tsx';
 import { Blocker, Introduction } from './introduction.tsx';
 import { UpdateOverlay } from './update.tsx';
 import { SpeechDialog } from './dictation.tsx';
@@ -36,27 +36,29 @@ function Preview({ address }: { address: string }) {
       <div className="flex gap-2"><input name="change" autoFocus autoComplete="off" maxLength={2000} aria-label={T.whatToChange} placeholder={T.whatToChange} className="h-11 min-w-0 flex-1 rounded-full bg-surface px-4.5 shadow-[inset_0_0_0_1px_var(--line-strong)] outline-none placeholder:text-quiet focus:shadow-[inset_0_0_0_1.5px_var(--ink)]" /><button aria-label={T.send} className="grid size-11 flex-none place-items-center rounded-full bg-solid text-on-solid"><ArrowUp size={19} strokeWidth={2.4} /></button></div></form>}
   </motion.section>;
 }
+/** The state of the team next to the name. In a narrow header only a screen reader gets it: the bar below and the sidebar show the same. */
+const SENTENCE = 'sr-only @[540px]:not-sr-only @[540px]:min-w-0 @[540px]:truncate text-[14px] text-quiet';
 export function AppWindow() {
-  const done = useStore(s => s.done && !!s.state), isNew = useStore(s => s.active === null), blocker = useStore(s => !s.claude.ok && !s.section), intro = useStore(s => s.intro), section = useStore(s => s.section), state = useStore(s => s.state), roles = useStore(s => s.roles), address = useStore(s => s.preview), panel = useStore(s => s.panel), width = useStore(s => s.panelWidth), chat = useStore(s => s.chat), wideView = useWideView();
+  const done = useStore(s => s.done && !!s.state), active = useStore(s => s.active), isNew = active === null, blocker = useStore(s => !s.claude.ok && !s.section), intro = useStore(s => s.intro), state = useStore(s => s.state), roles = useStore(s => s.roles), address = useStore(s => s.preview), panel = useStore(s => s.panel), width = useStore(s => s.panelWidth), chat = useStore(s => s.chat), project = useStore(s => s.view === 'project' && !s.section), wideView = useWideView();
   const name = state?.name || state?.title; useEffect(() => { document.title = name ? `${name} – OpenBlips` : 'OpenBlips'; }, [name]);
   const shortcuts = useRef<(e: KeyboardEvent) => void>(undefined); useEffect(() => { const f = (e: KeyboardEvent) => shortcuts.current?.(e); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
   if (!done) return <div className="drag-region h-full" />;
   const beside = wideView && panel, a = chat && inRound(state!, chat);
-  shortcuts.current = e => { if (!e.ctrlKey || e.altKey || e.shiftKey || intro || blocker || address || isUpdating()) return; const what = ({ n: () => { set({ section: null, agent: null }); newProject(); }, ',': () => openSettings(), k: () => document.getElementById('search')?.focus(), b: () => section || setPanel({ panel: !panel }) } as Record<string, () => unknown>)[e.key.toLowerCase()]; if (what) { e.preventDefault(); what(); } };
-  return <Hints><div id="window" className="grid h-full gap-(--gap) p-(--gap)" style={{ gridTemplateColumns: `clamp(232px,21.25vw,306px) minmax(0,1fr) ${beside ? `clamp(320px, ${width}px, calc(100vw - ${OUTSIDE_PANEL}px))` : '60px'}` }}>
+  shortcuts.current = e => { if (!e.ctrlKey || e.altKey || e.shiftKey || intro || blocker || address || isUpdating() || current().closing) return; const what = ({ n: () => { set({ section: null, agent: null }); newProject(); }, ',': () => openSettings(), k: () => { set({ section: null, agent: null, scope: 'everywhere' }); setTimeout(() => document.getElementById('search')?.focus()); }, b: () => !project || setPanel({ panel: !panel }) } as Record<string, () => unknown>)[e.key.toLowerCase()]; if (what) { e.preventDefault(); what(); } };
+  return <Hints><div id="window" className="grid h-full grid-rows-[minmax(0,1fr)] py-(--gap) pr-(--gap)" style={{ gridTemplateColumns: `var(--side) minmax(0,1fr)${project && beside ? ` calc(clamp(320px, ${width}px, calc(100vw - ${OUTSIDE_PANEL}px)) + var(--gap))` : ''}` }}>
     <div className="drag-region fixed inset-x-0 top-0 h-(--gap)" />
-    <Projects />
-    <div id="middle" className="island flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[22px] [--base:var(--surface)]"><header className="drag-region flex flex-none flex-col gap-[13px] border-b border-line px-6 pt-[17px] pb-[15px] short:gap-2 short:px-3.5 short:pt-2 short:pb-2">
-      <div className={clsx('flex min-h-7 items-center gap-3 short:h-[30px]', !beside && 'pr-[52px] short:pr-[62px]')}>
-        {chat ? <><Face k={chat} state={agentState(state!, chat)} now={(a as AgentState | null | undefined)?.now} size={28} /><h2 id="name" className="min-w-0 truncate text-[18px] tracking-[-.015em]"><AgentName k={chat} /></h2><p id="sentence" role="status" className="min-w-0 truncate text-[14px] text-quiet">{name}</p></>
-          : <><h2 id="name" className="min-w-[calc-size(max-content,min(size,9ch))] shrink-[99999] truncate text-[18px] font-semibold tracking-[-.015em]">{name || T.newProject}</h2><p id="sentence" role="status" className="min-w-0 truncate text-[14px] text-quiet">{isNew ? '' : teamStatus(state!, roles)}</p></>}
+    <Sidebar />
+    <Middle><header className={clsx('drag-region flex flex-none flex-col gap-[13px] border-b px-6 pt-[15px] pb-[15px] short:gap-2 short:px-3.5 short:pt-2 short:pb-2', isNew ? 'border-transparent' : 'border-line')}>
+      <div className={clsx('@container flex min-h-8 items-center gap-3', !beside && 'pr-[114px] short:pr-[124px]')}>
+        {chat ? <><Face k={chat} state={agentState(state!, chat)} now={(a as AgentState | null | undefined)?.now} size={28} /><h2 id="name" className="min-w-0 truncate text-[18px] tracking-[-.015em]"><AgentName k={chat} /></h2><p id="sentence" role="status" className={SENTENCE}>{name}</p></>
+          : <><h2 id="name" className={clsx('min-w-[calc-size(max-content,min(size,9ch))] shrink-[99999] truncate text-[18px] font-semibold tracking-[-.015em]', isNew && 'sr-only')}>{name || T.newProject}</h2><p id="sentence" role="status" className={SENTENCE}>{isNew ? '' : teamStatus(state!, roles)}</p></>}
+        <PanelTabs />
       </div>
-      <Relay chat={chat} />
-    </header><Conversation /></div>
-    {beside ? <Panel /> : <Rail />}
-    <AnimatePresence>{!wideView && panel && <motion.div key="panel" className="fixed inset-y-(--gap) right-(--gap) z-10 w-[min(420px,calc(100vw-120px))] rounded-[22px] shadow-[-12px_0_32px_-12px_rgb(0_0_0/.3)]" initial={{ x: 440 }} animate={{ x: 0 }} exit={{ x: 440 }}><Panel overlay /></motion.div>}</AnimatePresence>
+      <Relay key={active} chat={chat} />
+    </header><Conversation /></Middle>
+    {project && beside && <div className="grid min-h-0 pl-(--gap)"><Panel /></div>}
+    {project && panel && !wideView && <div className="fixed top-[calc(var(--gap)+55px)] right-(--gap) bottom-(--gap) z-10 w-[min(420px,calc(100vw-120px))] rounded-[22px] shadow-[0_0_0_1px_var(--line-strong),-12px_0_32px_-12px_rgb(0_0_0/.3)] short:top-[calc(var(--gap)+44px)]"><Panel overlay /></div>}
     <AnimatePresence>{address && <Preview key="preview" address={address} />}</AnimatePresence>
-    <Settings />
     <SpeechDialog />
     {intro ? <Introduction /> : blocker && <Blocker />}
     <UpdateOverlay />

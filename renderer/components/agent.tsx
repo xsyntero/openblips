@@ -2,21 +2,21 @@
 // An agent can be changed everywhere or only in the open project. In a project only the way it works changes; its look and name are shared.
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { BookOpen, Check, FolderPlus, Lock, RotateCcw, Trash2, UserPlus } from 'lucide-react';
-import { useStore, set, changeAgent, changeInProject, addAgent, keepAgent, forget, deleteAgent, resetAgent, agentInstructions, skillContent, addSkill, deleteSkill } from '../store.ts';
+import { useStore, set, changeAgent, changeInProject, addAgent, keepAgent, forget, deleteAgent, resetAgent, agentInstructions, addSkill, deleteSkill } from '../store.ts';
 import { momentOf, T } from '../text.ts';
 import { COLORS, HEADS, type Color, type Effort, type Head } from '../../src/appearance.ts';
 import { modelName } from '../../src/model-names.ts';
 import { Blip } from './blip.tsx';
-import { clsx, Modal, FIELD, Hint, Toggle, Choice } from './primitives.tsx';
+import { clsx, FIELD, Hint, Toggle, Choice } from './primitives.tsx';
 import { ModelList, modelEfforts } from './model.tsx';
 import { WebSkill } from './web-skill.tsx';
+import { SkillContent, type AnySkill } from './skill-content.tsx';
 import type { RoleText } from '../../src/i18n.ts';
-import type { AgentChange, AgentKey, AgentView, Instructions, ModelId, OwnSkill } from '../../src/shared/agents.ts';
+import type { AgentChange, AgentKey, AgentView, Instructions, ModelId } from '../../src/shared/agents.ts';
 import type { Scope } from '../types.ts';
 
 /** What the form holds. Without a model the agent works on the recommended one. */
 interface Form extends Partial<Pick<AgentView, 'onlyHere' | 'skillIds' | 'web' | 'commands' | 'recommended'>> { name: string; description: string | null; model: ModelId | null; effort: Effort; wishes: string; always: boolean; custom: boolean; color: Color; head: Head }
-type AnySkill = Pick<OwnSkill, 'id' | 'name' | 'description'> & Partial<OwnSkill>;
 
 const agentColors = (k: Color) => ({ '--a': COLORS[k][0], '--at': `light-dark(${COLORS[k][1]},${COLORS[k][2]})` }) as CSSProperties;
 interface SectionProps { title: string; description?: string | null; for?: string; beside?: ReactNode; children: ReactNode }
@@ -30,15 +30,15 @@ const About = ({ s }: { s: RoleText }) => <div className="grid gap-4 rounded-[18
   {([[T.whenToPick, s.when], [T.limits, s.no]] as const).map(([t, o]) => <div key={t}><h3 className="text-[13px] text-quiet">{t}</h3><p className="mt-0.5 text-pretty">{o}</p></div>)}</div>;
 
 function Skills({ k, list, recommendedIds, change }: { k: AgentKey; list: string[]; recommendedIds: string[]; change: (ids: string[]) => void }) {
-  const own = useStore(s => s.skills), [visible, setVisible] = useState<AnySkill & { content: string | null } | null>(null), [running, setRunning] = useState(false), done = Object.entries(T.skills).map(([id, [name, describe]]) => ({ id, name: name!, description: describe! }));
-  const show = async (x: AnySkill) => setVisible({ ...x, content: await skillContent(x.id) }), add = async () => { setRunning(true); try { await addSkill(k); } finally { setRunning(false); } };
+  const own = useStore(s => s.skills), [visible, setVisible] = useState<AnySkill | null>(null), [running, setRunning] = useState(false), done = Object.entries(T.skills).map(([id, [name, describe]]) => ({ id, name: name!, description: describe! }));
+  const add = async () => { setRunning(true); try { await addSkill(k); } finally { setRunning(false); } };
   const row = (x: AnySkill, isOwn: boolean | undefined) => <li key={x.id} data-skill={x.id} className="flex items-center gap-3 border-b border-line py-3 last:border-0"><span className="min-w-0 flex-1"><b className="block font-medium wrap-anywhere">{x.name}</b><span className="line-clamp-2 text-[13.5px] leading-snug text-quiet">{x.description || T.noDescription}</span>{x.source && <span className="block text-[13px] text-quiet wrap-anywhere">{T.webSkill.from(x.source)}</span>}</span>
-    <Hint t={T.skillContent(x.name)}><button type="button" className="icon-btn" aria-label={T.skillContent(x.name)} onClick={() => show(x)}><BookOpen size={16} /></button></Hint>{isOwn && <Hint t={T.deleteSkill(x.name)}><button type="button" className="icon-btn" aria-label={T.deleteSkill(x.name)} onClick={() => deleteSkill(x)}><Trash2 size={16} /></button></Hint>}
+    <Hint t={T.skillContent(x.name)}><button type="button" className="icon-btn" aria-label={T.skillContent(x.name)} onClick={() => setVisible(x)}><BookOpen size={16} /></button></Hint>{isOwn && <Hint t={T.deleteSkill(x.name)}><button type="button" className="icon-btn" aria-label={T.deleteSkill(x.name)} onClick={() => deleteSkill(x)}><Trash2 size={16} /></button></Hint>}
     <Toggle id={`s-${x.id}`} label={x.name} enabledSwitch={list.includes(x.id)} change={v => change(v ? [...list, x.id] : list.filter(y => y !== x.id))} /></li>;
   const group = (title: string, l: AnySkill[], isOwn?: boolean) => l.length > 0 && <section className="mt-5"><h3 className="text-[13px] text-quiet">{title}</h3><ul>{l.map(x => row(x, isOwn))}</ul></section>;
   return <div id="skills"><Section title={T.skillsTitle} description={T.skillsHint}><div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[18px] border-[1.5px] border-dashed border-line-strong px-4 py-3"><p className="min-w-[200px] flex-1 text-[13.5px] text-quiet">{T.addOwnSkillHint}</p><button type="button" id="addSkill" className="btn small" disabled={running} onClick={add}><FolderPlus size={15} />{T.addOwnSkill}</button><WebSkill k={k} /></div></Section>
     {group(T.skillsOwn, own, true)}{group(T.skillsOfRole, done.filter(x => recommendedIds.includes(x.id)))}{group(T.skillsOther, done.filter(x => !recommendedIds.includes(x.id)))}
-    <Modal id="skillContent" open={!!visible} onOpenChange={o => !o && setVisible(null)} title={visible?.name} description={visible?.description}><pre tabIndex={0} className="selectable mt-4 min-h-0 overflow-y-auto rounded-2xl bg-raised p-4 font-sans text-[13.5px] whitespace-pre-wrap shadow-[inset_0_0_0_1px_var(--line)]">{visible?.content}</pre></Modal></div>;
+    <SkillContent x={visible} close={() => setVisible(null)} /></div>;
 }
 
 /** What the agent remembered from conversations. Shared by all projects. */
@@ -65,7 +65,7 @@ export function Agent({ k, scope }: { k: AgentKey; scope: Scope }) {
   const custom = f.custom, renamable = !here || f.onlyHere, unnamed = custom && !f.name.trim(), withoutJob = custom && !f.description?.trim(), bad = errors || !isNew, currentOne = f.model ?? (here ? teamHere ?? generalAgent?.model ?? f.recommended?.model : f.recommended?.model) ?? savedAgent?.model, efforts: readonly Effort[] = isNew && !f.model ? ['low', 'medium', 'high'] : modelEfforts(currentOne, models);
   const add = (e: FormEvent) => { e.preventDefault(); if (!isNew) return; if (unnamed || withoutJob) { setErrors(true); return document.getElementById(unnamed ? 'agentNameField' : 'agentJob')!.focus(); } addAgent(f); };
   const fieldErrors = <Section title={T.agentName} for="agentNameField"><input id="agentNameField" name="name" className={`${FIELD} max-w-[320px]`} maxLength={24} autoComplete="off" value={f.name} placeholder={words?.name} aria-invalid={(bad && unnamed) || undefined} aria-describedby="agentNameError" onChange={e => change({ name: e.target.value }, 500)} onBlur={() => { if (words && !f.name.trim()) setF(x => ({ ...x, name: words!.name })); }} />{bad && unnamed && <ErrorText id="agentNameError" t={T.nameMissing} />}</Section>;
-  const look = <><Section title={T.color}><div role="radiogroup" aria-label={T.color} className="flex flex-wrap gap-2.5">{(Object.keys(COLORS) as Color[]).map(x => <label key={x} title={T.colors[x]} className="relative cursor-pointer"><input type="radio" name="color" value={x} className="peer sr-only" aria-label={T.colors[x]} checked={f.color === x} onChange={() => change({ color: x })} /><span className="block size-8 rounded-full transition-shadow peer-checked:shadow-[0_0_0_3px_var(--surface),0_0_0_5px_var(--ink)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ink" style={{ background: COLORS[x][0] }} /></label>)}</div></Section>
+  const look = <><Section title={T.color}><div role="radiogroup" aria-label={T.color} className="flex flex-wrap gap-2.5">{(Object.keys(COLORS) as Color[]).map(x => <label key={x} title={T.colors[x]} className="relative cursor-pointer"><input type="radio" name="color" value={x} className="peer sr-only" aria-label={T.colors[x]} checked={f.color === x} onChange={() => change({ color: x })} /><span className="block size-8 rounded-full peer-checked:shadow-[0_0_0_3px_var(--surface),0_0_0_5px_var(--ink)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ink" style={{ background: COLORS[x][0] }} /></label>)}</div></Section>
     <Section title={T.head}><div role="radiogroup" aria-label={T.head} className="flex flex-wrap gap-1.5">{HEADS.map(x => <label key={x} title={T.heads[x]} className="relative cursor-pointer"><input type="radio" name="head" value={x} className="peer sr-only" aria-label={T.heads[x]} checked={f.head === x} onChange={() => change({ head: x })} /><span className="block rounded-2xl p-1.5 transition-colors peer-checked:bg-raised peer-checked:shadow-[inset_0_0_0_1.5px_var(--ink)] peer-focus-visible:outline-2 peer-focus-visible:outline-ink hover:bg-tint"><Blip head={x} size={42} /></span></label>)}</div></Section></>;
   const job = custom && <Section title={T.job} description={T.jobHint} for="agentJob"><textarea id="agentJob" name="description" rows={3} maxLength={1000} className={`${FIELD} max-h-60 resize-none [field-sizing:content]`} value={f.description ?? ''} placeholder={T.jobExample} aria-invalid={(bad && withoutJob) || undefined} aria-describedby="agentJobError" onChange={e => change({ description: e.target.value }, 700)} />{bad && withoutJob && <ErrorText id="agentJobError" t={T.jobMissing} />}</Section>;
   const always = custom && !f.onlyHere && !here && <div className="mt-7 flex items-center gap-6"><div className="min-w-0 flex-1"><h3 className="text-[15px] font-semibold">{T.always}</h3><p className="text-[13.5px] text-quiet">{T.alwaysHint}</p></div><Toggle id="agentAlways" label={T.always} enabledSwitch={f.always} change={v => change({ always: v })} /></div>;

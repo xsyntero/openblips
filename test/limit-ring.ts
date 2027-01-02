@@ -1,0 +1,7 @@
+// Which limit the sidebar shows. No window, no Claude: node test/limit-ring.ts
+import assert from 'node:assert/strict'; import { limitsNow, LOW, shownPercent } from '../renderer/limit.ts';
+const now = new Date(2027, 0, 2, 14).getTime(), at = (hours: number) => now / 1000 + hours * 3600, limits = (five: [number, number | null] | null, week: [number, number | null] | null) => limitsNow({ when: now, fiveHours: five && { count: five[0], resetsAt: five[1] }, week: week && { count: week[0], resetsAt: week[1] } }, now);
+assert.deepEqual(limits([.46, at(4)], [.2, at(80)])[0], { which: 'fiveHours', used: .46, resetsAt: at(4) * 1000, reset: false }); assert.equal(limits([.46, at(4)], [.94, at(80)])[0]!.which, 'week'); console.log('OK the one that runs out first');
+assert.deepEqual(limits([1, at(-1)], [.3, at(80)]).map(l => [l.which, l.used, l.resetsAt, l.reset]), [['week', .3, at(80) * 1000, false], ['fiveHours', 0, null, true]]); assert.equal(limits([.9, at(-1)], null)[0]!.used, 0); console.log('OK a limit that has reset counts as unused');
+assert.deepEqual(limitsNow(null, now), []); assert.deepEqual(limits(null, null), []); assert.equal(limits(null, [.5, null])[0]!.resetsAt, null); assert.equal(limits([7, at(1)], null)[0]!.used, 1); console.log('OK missing and odd data');
+assert.deepEqual([0, .46, .57, .899, LOW, .996, 1].map(shownPercent), [0, 46, 57, 89, 90, 99, 100]); console.log('OK the number agrees with the colour');

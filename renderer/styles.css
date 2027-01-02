@@ -17,14 +17,18 @@
   --on-solid:light-dark(#ffffff,#1a191c);
   --good:light-dark(#1b7a50,#5fd39c);
   --bad:light-dark(#c23b22,#ff8a6b);
+  --mint:#98f5e1;--mint-line:light-dark(#0b6b5b,#98f5e1);     /* the mint alone is too pale on a light background, so rings and bars take --mint-line */
   --sheen:light-dark(rgb(255 255 255/.9),rgb(255 255 255/.12));
   --backdrop:light-dark(#efedf3,#111013);
   --shade:light-dark(rgb(40 30 70/.22),rgb(0 0 0/.6));
   --strength:10%;--strength-card:9%;--strength-glow:12%;
-  --gap:10px;
+  --gap:10px;--side:clamp(252px,21.25vw,304px);--sec:36px;     /* the width of the sidebar and the height of a section row in it */
 }
 @media (prefers-color-scheme:dark){:root{--strength:15%}}
 @media (max-width:760px),(max-height:560px){:root{--gap:6px}}
+/* The smallest window with enlarged text: the conversation needs every pixel. */
+@media (max-width:760px){:root{--side:240px}}
+@media (max-height:679px){:root{--sec:32px}}
 /* store.js adds the agents' colors. This is a fallback for an agent no longer in the settings. */
 [class^="ag-"],[class*=" ag-"]{--a:#d9b38c;--at:light-dark(#7c5528,#e0c09f)}
 
@@ -32,7 +36,7 @@
   --font-sans:"Onest Variable","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
   --color-backdrop:var(--backdrop);--color-surface:var(--surface);--color-side:var(--side);--color-raised:var(--raised);--color-elevated:var(--elevated);--color-tint:var(--tint);
   --color-line:var(--line);--color-line-strong:var(--line-strong);--color-ink:var(--ink);--color-quiet:var(--quiet);--color-solid:var(--solid);--color-on-solid:var(--on-solid);
-  --color-good:var(--good);--color-bad:var(--bad);--color-a:var(--a);--color-at:var(--at);
+  --color-good:var(--good);--color-bad:var(--bad);--color-a:var(--a);--color-at:var(--at);--color-mint:var(--mint);--color-mint-line:var(--mint-line);
   /* A bridge to shadcn: components taken from shadcn, Watermelon and prompt-kit (renderer/ui) look for these names and get our colors. */
   --color-background:var(--surface);--color-foreground:var(--ink);--color-card:var(--raised);--color-card-foreground:var(--ink);--color-popover:var(--elevated);--color-popover-foreground:var(--ink);
   --color-primary:var(--solid);--color-primary-foreground:var(--on-solid);--color-secondary:var(--tint);--color-secondary-foreground:var(--ink);--color-muted:var(--tint);--color-muted-foreground:var(--quiet);
@@ -59,9 +63,10 @@
 @utility agent-tint{background:color-mix(in srgb,var(--a) var(--strength),transparent)}
 @utility work-card{--base:color-mix(in srgb,var(--a) var(--strength-card),var(--raised));background:var(--base);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a) 38%,transparent)}
 /* A link of the relay bar. --a is the color of the agent before it, --b of the next one (set by the surrounding element). */
-.segment{height:3px;border-radius:3px;background:var(--line-strong)}
-.segment.full{background:linear-gradient(90deg,var(--a),var(--b))}
+.segment{height:3px;border-radius:3px;overflow:hidden;background:var(--line-strong)}
+.segment::after{content:"";display:block;height:100%;background:linear-gradient(90deg,var(--a),var(--b));transform:scaleX(0);transform-origin:0 50%;transition:transform .7s cubic-bezier(.4,0,.3,1)}.segment.full::after{transform:none}
 @custom-variant short (@media (max-height:560px));
+@custom-variant low (@media (max-height:679px));
 
 /* Buttons: full and quiet. A thin light edge at the top gives them depth. */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:38px;padding:0 17px;border-radius:999px;font-weight:550;white-space:nowrap;background:var(--tint);box-shadow:inset 0 1px 0 var(--sheen),inset 0 0 0 1px var(--line);transition:background .15s,transform .15s,opacity .15s}
@@ -74,16 +79,60 @@
 .btn.primary{background:var(--solid);color:var(--on-solid);box-shadow:none}
 .btn.primary:hover{background:color-mix(in srgb,var(--solid) 88%,var(--surface))}
 .btn:disabled{opacity:.5;transform:none}
+.pill{display:flex;align-items:center;gap:6px;height:34px;padding:0 13px;border-radius:99px;font-size:13.5px;font-weight:550;white-space:nowrap;color:var(--quiet);transition:background .15s,color .15s}.pill small{font-size:12.5px;font-weight:400;color:var(--quiet);font-variant-numeric:tabular-nums}
+.pill:hover{background:var(--tint);color:var(--ink)}.pill[aria-pressed=true]{background:var(--raised);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-strong)}
 .btn.small{height:32px;padding:0 13px;font-size:13.5px;gap:6px}
 .icon-btn{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:999px;color:var(--quiet);transition:background .15s,color .15s}
 .icon-btn:hover,.icon-btn[data-state=open],.icon-btn[aria-pressed=true]{background:var(--tint);color:var(--ink)}
 .link{color:var(--quiet);font-weight:550;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:4px}
 .link:hover{color:var(--ink)}
 
-/* Live text (pattern: prompt-kit, MIT) */
+/* A row of a list that draws only what is in view (renderer/visible.ts). */
+/* The box of a long list is a world of its own: rows that come and go do not make the browser measure the rest of the window again. This is four times cheaper. */
+.list-box{contain:strict;overflow:hidden auto}.list-row{position:absolute;inset:0 0 auto;transition:transform .3s cubic-bezier(.2,.8,.3,1);contain:size layout style}.list-row:not(.is-open){z-index:1}
+.list-box.on-left{direction:rtl;scrollbar-gutter:stable;overscroll-behavior:contain;mask-image:linear-gradient(transparent,#000 14px,#000 calc(100% - 14px),transparent)}.list-box.on-left>*{direction:ltr}
+
+/* The sidebar. The tongue: the island on the right reaches out to what is chosen. It covers the edge of the island by 1 px and has two hollow corners where they join. It only moves and fades. */
+.tongue{position:absolute;inset:0 -1px 0 0;background:var(--surface);background-clip:padding-box;border:1px solid var(--line);border-right:0;border-radius:16px 0 0 16px;pointer-events:none}
+.tongue::before,.tongue::after{content:"";position:absolute;right:0;width:14px;height:14px}
+.tongue::before{bottom:100%;background:radial-gradient(circle at 0 0,transparent 13px,var(--line) 13.4px 14px,var(--surface) 14.4px)}
+.tongue::after{top:100%;background:radial-gradient(circle at 0 100%,transparent 13px,var(--line) 13.4px 14px,var(--surface) 14.4px)}
+.tongue.of-card{bottom:8px}
+/* The two contents of the sidebar: the projects and the settings pass each other by 28 px. */
+.side-pane{position:absolute;inset:0;display:flex;flex-direction:column;transition:transform .26s cubic-bezier(.2,.8,.3,1),opacity .18s}
+/* No visibility here: it is inherited, so even as a transition it made the browser work out the styles of the whole pane in every frame. The pane is inert, and at no opacity it is not drawn. */
+.side-pane[data-away]{transform:translateX(-28px);opacity:0;pointer-events:none}
+.tongue.of-section{left:8px;bottom:auto;height:var(--sec);border-radius:13px 0 0 13px;transform:translateY(calc(var(--at) * var(--sec)));transition:transform .34s cubic-bezier(.3,1.25,.5,1),opacity .2s}
+.tongue.of-section[data-out]{transform:translate(44px,calc(var(--at) * var(--sec)));opacity:0}
+.section-row{position:relative;z-index:1;display:flex;align-items:center;gap:12px;padding:0 40px 0 14px;border-radius:12px;color:var(--quiet);font-weight:550;text-align:left;transition:color .15s}
+.section-row:hover,.section-row[aria-current]{color:var(--ink)}.section-row:focus-visible{outline-offset:-3px}
+.section-row svg{flex:none;transition:transform .25s cubic-bezier(.3,1.5,.5,1)}.section-row:hover svg{transform:scale(1.12)}
+.ball{position:absolute;z-index:2;top:calc(var(--sec) / 2 - 5px);right:20px;width:10px;height:10px;border-radius:99px;background:var(--mint);box-shadow:inset 0 0 0 1px light-dark(var(--mint-line),transparent);pointer-events:none}
+.crowd .blip-eyes{transition:transform .1s linear}
+.cover{position:fixed;inset:0;z-index:70;overflow:hidden}.cover.opens{pointer-events:none}.cover.waits{background:var(--surface)}
+.cover-disk{position:absolute;border-radius:50%;background:var(--surface);will-change:transform}.cover-blip{position:absolute;top:50%;left:50%;margin:-46px;will-change:transform}
+#closingAsks::backdrop{background:rgb(0 0 0/.5)}
+.mark-eyes{transform-box:fill-box;transform-origin:center}
+.plus-turns svg{transition:transform .3s cubic-bezier(.3,1.5,.5,1)}.plus-turns:hover svg{transform:rotate(90deg)}
+
+/* The bottom of the sidebar. The ring and the bars only turn and stretch. */
+.dock-row{display:flex;align-items:center;gap:12px;width:100%;height:43px;padding:0 10px;border-radius:13px;text-align:left}.dock-row :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dock-row b{font-size:13.5px;line-height:1.3;font-weight:600}.dock-row small{font-size:12.5px;line-height:1.35;color:var(--quiet);font-variant-numeric:tabular-nums}
+button.dock-row{transition:background .15s}button.dock-row:is(:hover,[data-state=open]){background:var(--tint)}button.dock-row:focus-visible{outline-offset:-3px}
+.narrow-only{display:none}@media (max-width:1239px){.wide-only{display:none}.narrow-only{display:inline}}
+@media (max-height:679px){.dock-row{height:38px}.dock-row small{font-size:12px}}
+.limit-ring{--c:var(--mint-line);position:relative;display:block;flex:none}.limit-ring.is-bad{--c:var(--bad)}.limit-ring i{position:absolute;display:block;border-radius:50%}.limit-ring .track{inset:0;border:var(--w) solid var(--line-strong);opacity:.7}
+.limit-ring .half{position:absolute;top:0;bottom:0;width:50%;overflow:hidden}.limit-ring .half i{top:0;bottom:0;width:200%;border:var(--w) solid transparent}.limit-ring .half:nth-of-type(1) i{border-top-color:var(--c);border-right-color:var(--c)}.limit-ring .half:nth-of-type(2) i{border-bottom-color:var(--c);border-left-color:var(--c)}
+.limit-ring .orbit{position:absolute;inset:0}.limit-ring .orbit i{left:50%;top:calc(var(--w) / 2);width:calc(var(--w) * 1.9);height:calc(var(--w) * 1.9);margin:calc(var(--w) * -.95);background:var(--c);box-shadow:0 0 0 1.5px var(--ring-base,var(--backdrop))}.details .limit-ring{--ring-base:var(--elevated)}
+.bars{display:flex;justify-content:center;gap:4px;width:30px;height:28px;flex:none}.bars>span{position:relative;width:10px;border-radius:4px;overflow:hidden;background:var(--line-strong)}.bars i{position:absolute;inset:0;background:var(--mint-line);transform-origin:50% 100%;transition:transform .3s}.meter{grid-column:1/-1;height:6px;border-radius:9px;overflow:hidden;background:var(--line-strong)}.meter i{display:block;height:100%;background:var(--mint-line);transform-origin:0 50%;transition:transform .3s}:is(.bars,.meter) .is-bad{background:var(--bad)}
+.dock-row.is-account{gap:9px;padding-right:0}.dock-row.is-account .btn{padding:0 11px}
+.link-state{display:grid;flex:none;place-items:center;width:28px;height:28px;margin:0 1px;border-radius:99px;background:var(--tint);color:var(--good)}.link-state.is-off{color:var(--bad)}
+.mint-dot{width:12px;height:12px;margin:0 8px;flex:none;border-radius:99px;background:var(--mint);box-shadow:inset 0 0 0 1px light-dark(var(--mint-line),transparent)}
+.details{transform-origin:30px 100%;animation:details .2s cubic-bezier(.2,.8,.3,1)}@keyframes details{from{opacity:0;transform:translateY(10px) scale(.94)}}
+
+/* Live text (pattern: prompt-kit, MIT). renderer/motion.ts keeps it, the dots and the agents in one rhythm. */
 .live-text{background:linear-gradient(90deg,var(--quiet) 40%,var(--ink) 50%,var(--quiet) 60%) 100% 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:live-text 2.4s linear infinite}
 @keyframes live-text{to{background-position:0 0}}
-.dots{display:inline-flex;gap:4px}.dots i{width:5px;height:5px;border-radius:9px;background:var(--a);animation:dot 1.2s infinite}
+.dots{display:inline-flex;gap:4px}.dots i{width:5px;height:5px;border-radius:9px;background:var(--a);animation:dot 1.2s linear infinite}
 .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
 @keyframes dot{0%,60%,100%{opacity:.3}30%{opacity:1}}
 .rise{animation:rise .28s cubic-bezier(.2,.8,.3,1)}

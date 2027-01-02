@@ -1,5 +1,5 @@
 // Adding a skill from a GitHub link: the link, a choice when the repository has several skills, and a preview. Nothing is added before the last button.
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ChevronRight, ExternalLink, FolderGit2 } from 'lucide-react';
 import { findWebSkills, addWebSkill, seeWebSkill } from '../store.ts';
 import { T } from '../text.ts';
@@ -22,18 +22,23 @@ function Preview({ repo, x, again, close, k }: { repo: string; x: Skill; again: 
 }
 
 interface Found { repo: string; skills: Skill[] }
+/** The button with its window. */
 export function WebSkill({ k }: { k: AgentKey }) {
-  const t = T.webSkill, [open, setOpen] = useState(false), [link, setLink] = useState(''), [found, setFound] = useState<Found | null>(null), [chosen, setChosen] = useState<Skill | null>(null), [running, setRunning] = useState(false), [error, setError] = useState<string | null>(null), attempt = useRef(0);
-  const change = (o: boolean) => { attempt.current++; setOpen(o); setRunning(false); setError(null); setFound(null); setChosen(null); if (o) setLink(''); };
+  const [open, setOpen] = useState(false);
+  return <><button type="button" id="addWebSkill" className="btn small" onClick={() => setOpen(true)}><FolderGit2 size={15} />{T.addWebSkill}</button><WebSkillWindow k={k} open={open} onOpenChange={setOpen} /></>;
+}
+/** The window alone. `k`: the agent who gets the skill. */
+export function WebSkillWindow({ k, open, onOpenChange }: { k: AgentKey; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const t = T.webSkill, [link, setLink] = useState(''), [found, setFound] = useState<Found | null>(null), [chosen, setChosen] = useState<Skill | null>(null), [running, setRunning] = useState(false), [error, setError] = useState<string | null>(null), attempt = useRef(0);
+  useEffect(() => { attempt.current++; setRunning(false); setError(null); setFound(null); setChosen(null); setLink(''); }, [open]);
   // An answer that comes after the window was closed is ignored.
   const check = async (e: FormEvent) => { e.preventDefault(); e.stopPropagation(); const n = ++attempt.current; setRunning(true); setError(null); const r = await findWebSkills(link); if (n !== attempt.current) return; setRunning(false); if (r.error) return setError(r.error); setFound(r as Found); setChosen((r as Found).skills.length === 1 ? (r as Found).skills[0]! : null); };
   const back = () => { setError(null); if (chosen && found!.skills.length > 1) setChosen(null); else { setFound(null); setChosen(null); } };
-  return <><button type="button" id="addWebSkill" className="btn small" onClick={() => change(true)}><FolderGit2 size={15} />{T.addWebSkill}</button>
-    <Modal id="webSkill" open={open} onOpenChange={change} title={t.title} description={chosen ? found!.repo : found ? t.choose : t.hint}>
+  return <Modal id="webSkill" open={open} onOpenChange={onOpenChange} title={t.title} description={chosen ? found!.repo : found ? t.choose : t.hint}>
       <p id="webSkillFor" className="mt-3 flex flex-none items-center gap-2.5"><Face k={k} state={running ? 'working' : 'waiting'} now={['looksThrough']} size={36} /><span className="min-w-0 wrap-anywhere">{t.goesTo} <AgentName k={k} /></span></p>
-      {chosen ? <Preview key={chosen.path} k={k} repo={found!.repo} x={chosen} again={back} close={() => change(false)} />
+      {chosen ? <Preview key={chosen.path} k={k} repo={found!.repo} x={chosen} again={back} close={() => onOpenChange(false)} />
         : found ? <><ul className="mt-4 min-h-0 flex-1 overflow-y-auto">{found.skills.map(x => <li key={x.path} className="border-b border-line last:border-0"><button type="button" className="w-full rounded-xl px-2 py-3 text-left hover:bg-tint" onClick={() => setChosen(x)}><b className="block font-medium wrap-anywhere">{x.name}</b><span className="line-clamp-2 text-[13.5px] text-quiet">{x.description || T.noDescription}</span></button></li>)}</ul><Buttons><button type="button" className="btn" onClick={back}>{t.back}</button></Buttons></>
           : <form onSubmit={check} className="mt-4"><label htmlFor="webSkillLink" className="text-[13.5px] font-medium">{t.link}</label><input id="webSkillLink" className={`${FIELD} mt-1.5`} autoFocus autoComplete="off" spellCheck={false} maxLength={500} value={link} placeholder="github.com/…" aria-invalid={!!error || undefined} aria-describedby="webSkillError" onChange={e => { setLink(e.target.value); setError(null); }} /><p id="webSkillError" role="alert" className="mt-1.5 text-[13.5px] text-bad">{error}</p>
             <Buttons><button type="submit" id="webSkillCheck" className="btn primary" disabled={running || !link.trim()}>{running ? t.checking : t.check}</button></Buttons></form>}
-    </Modal></>;
+    </Modal>;
 }

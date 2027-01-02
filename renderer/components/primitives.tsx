@@ -5,8 +5,10 @@ import { clsx } from 'clsx';
 import { Brush, Gamepad2, Hammer, Map, ScanSearch, X, FilePen, BookOpen, Monitor, Smartphone, MousePointerClick, TextCursorInput, Image, Keyboard, Shapes, Type, ScanEye, Search, Check, Puzzle, GraduationCap, Globe, Sparkles, Library, ChartColumn, AudioLines, SpellCheck, Languages, SquareTerminal, Wrench, type LucideIcon, type LucideProps } from 'lucide-react';
 import { useStore } from '../store.ts';
 import { duration, T } from '../text.ts';
-import { Blip, type Mood } from './blip.tsx';
+import { COLORS } from '../../src/appearance.ts';
+import { Blip, picture, type Mood } from './blip.tsx';
 import type { AgentKey } from '../../src/shared/agents.ts';
+import type { WindowRoles } from '../types.ts';
 import type { Activity, AgentState, AgentStatus, FileChange as Change } from '../../src/shared/conversation.ts';
 
 export const STILL = new URLSearchParams(location.search).has('still');
@@ -28,12 +30,19 @@ const MOOD = (state: AgentStatus | undefined, now: Activity | undefined): Mood =
 export function Face({ k, state, now, size = 36, icon = false, celebrating = false, className }: { k: AgentKey; state?: AgentStatus | undefined; now?: Activity | undefined; size?: number; icon?: boolean; celebrating?: boolean | undefined; className?: string | undefined }) {
   const head = useStore(s => s.roles[k]!.head), Icon = agentIcon(k), [freshly, setFreshly] = useState(false), finish = state === 'finished';
   useEffect(() => { if (!finish) return setFreshly(true); const t = setTimeout(() => setFreshly(false), 4500); return () => clearTimeout(t); }, [finish]);
-  const alive = !STILL && (celebrating || state === 'working' || state === 'asks' || (finish && freshly));
+  const alive = !STILL && (celebrating || state === 'working' || state === 'asks' || (finish && freshly)), mood = celebrating ? 'party' : MOOD(state, now);
   return <span className={clsx(`ag-${k} relative inline-block flex-none`, className)} style={{ width: size, height: size }} aria-hidden="true">
-    <Blip head={head} size={size} mood={celebrating ? 'party' : MOOD(state, now)} alive={alive} />
+    <Blip head={head} size={size} mood={mood} alive={alive} />
     {icon && <span className="absolute -right-2 -bottom-1.5 grid place-items-center rounded-full bg-[var(--base,var(--surface))] text-at" style={{ width: size * .42, height: size * .42 }}><Icon size={size * .3} strokeWidth={2.4} /></span>}
   </span>;
 }
+/** A small face that only stands there: one picture instead of a drawing of a dozen elements. For lists with many of them. */
+export const Small = ({ k, ...p }: { k: AgentKey; size: number; className?: string | undefined }) => <Faces {...p} look={useStore(s => lookOf(s.roles, [k]))} />;
+/** How far the next face of a team stands, in widths of a face. */
+const STEP = 7 / 9;
+/** The address of one picture with the faces of a team. A row of a long list takes it ready from the list, so it does not have to watch the store. */
+export const lookOf = (roles: WindowRoles, team: AgentKey[]) => picture(team.map(k => [roles[k]!.head, COLORS[roles[k]!.color][0]]), STEP);
+export const Faces = ({ look, n = 1, size, className }: { look: string; n?: number; size: number; className?: string | undefined }) => <img src={look} width={size * (1 + (n - 1) * STEP)} height={size * 122 / 110} style={{ marginTop: -size * 12 / 110 }} className={clsx('small-face max-w-none flex-none', className)} alt="" draggable={false} />;
 export const AgentName = ({ k, className }: { k: AgentKey; className?: string | undefined }) => <b className={clsx(`ag-${k} font-semibold text-at`, className)}>{useStore(s => s.roles[k]!.name)}</b>;
 
 /** The work clock: it ticks only for the one who is working. */
@@ -53,9 +62,9 @@ export const PILL = 'flex min-h-9 items-center rounded-full px-4 py-1.5 shadow-[
 export const Hint = ({ t, children, side = 'bottom' }: { t: ReactNode; children: ReactNode; side?: 'top' | 'right' | 'bottom' | 'left' }) => <Tooltip.Root><Tooltip.Trigger asChild>{children}</Tooltip.Trigger><Tooltip.Portal><Tooltip.Content side={side} sideOffset={6} className="modal z-50 max-w-64 rounded-lg bg-solid px-2.5 py-1.5 text-[13px] leading-snug text-on-solid">{t}</Tooltip.Content></Tooltip.Portal></Tooltip.Root>;
 export const Hints = ({ children }: { children: ReactNode }) => <Tooltip.Provider delayDuration={500}>{children}</Tooltip.Provider>;
 
-interface MenuProps { open: boolean; onOpenChange: (open: boolean) => void; trigger: ReactNode; children: ReactNode; onCloseAutoFocus?: (e: Event) => void }
-export const Menu = ({ open, onOpenChange, trigger, children, onCloseAutoFocus }: MenuProps) => <DropdownMenu.Root open={open} onOpenChange={onOpenChange} modal={false}><DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
-  <DropdownMenu.Portal><DropdownMenu.Content id="menu" align="start" sideOffset={6} onCloseAutoFocus={onCloseAutoFocus} className="modal no-drag z-50 min-w-48 rounded-2xl border border-line bg-elevated p-1.5 shadow-[0_12px_32px_-8px_rgb(0_0_0/.35)]">{children}</DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root>;
+interface MenuProps { title?: string | undefined; align?: 'start' | 'end'; open: boolean; onOpenChange: (open: boolean) => void; trigger: ReactNode; children: ReactNode; onCloseAutoFocus?: (e: Event) => void }
+export const Menu = ({ title, align = 'start', open, onOpenChange, trigger, children, onCloseAutoFocus }: MenuProps) => <DropdownMenu.Root open={open} onOpenChange={onOpenChange} modal={false}><DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
+  <DropdownMenu.Portal><DropdownMenu.Content id="menu" align={align} sideOffset={6} collisionPadding={10} onCloseAutoFocus={onCloseAutoFocus} className="modal no-drag z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-48 overflow-y-auto rounded-2xl border border-line bg-elevated p-1.5 shadow-[0_12px_32px_-8px_rgb(0_0_0/.35)]">{title && <DropdownMenu.Label className="px-2.5 pt-1.5 pb-1 text-[13px] text-quiet">{title}</DropdownMenu.Label>}{children}</DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root>;
 export const MenuItem = ({ id, Icon, onSelect, bad, children }: { id?: string; Icon: LucideIcon; onSelect: (e: Event) => void; bad?: boolean; children: ReactNode }) => <DropdownMenu.Item id={id} onSelect={onSelect} className={clsx('flex cursor-pointer items-center gap-2.5 rounded-[10px] px-2.5 py-2 outline-none data-highlighted:bg-tint', bad && 'text-bad')}><Icon size={16} />{children}</DropdownMenu.Item>;
 
 interface ModalProps { id?: string; open: boolean; onOpenChange: (open: boolean) => void; title: ReactNode; description: ReactNode; children?: ReactNode }

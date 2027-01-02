@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { watchLoad } from './load.ts';
 import { Team, isInside, type RateLimit, type TeamOptions } from './team.ts';
 import { Browser } from './browser.ts';
 import { fileResponse } from './file-response.ts';
@@ -29,6 +30,7 @@ import { THEMES, SIZES, type Size, type Theme } from './appearance.ts';
 import { LANGUAGES } from './i18n.ts';
 import { watchUpdates, type Install } from './updates.ts';
 import { UpdateHandover, setBoundsExactly } from './update-handover.ts';
+import { Closing } from './closing.ts';
 import { Dictation } from './dictation.ts';
 import type { Failure } from './shared/common.ts';
 import type { AnyEntry, Phase, SavedConversation } from './shared/conversation.ts';
@@ -96,8 +98,8 @@ const dictation = new Dictation({ root: path.join(ROOT, 'modele-mowy'), log: log
 const updateHandover = new UpdateHandover({ root: ROOT, updateWindow: separateRoot ? path.join(ROOT, 'update-window') : path.join(app.getPath('temp'), `${app.getName()}-update`), log: logLine });
 /** Where we come back from after an update. The installer adds `--updated`, also when the previous version could not remember anything yet. */
 const restored: Restored | null = updateHandover.collect(app.getVersion()) ?? (process.argv.includes('--updated') ? { fromVersion: null, fresh: true, succeeded: true } : null), afterUpdate = !!restored?.fresh;
-/** The window background. After a successful update the window opens under the overlay, so until it shows it has the overlay's color. Otherwise another one would flash before the first frame. */
-let covered = afterUpdate && !!restored!.succeeded; const WINDOW_BACKDROP = () => (covered ? SCREEN() : BACKDROP());
+/** The window background. The window opens under a cover, and after a successful update under the overlay, so until it shows it has their color. Otherwise another one would flash before the first frame. */
+let covered = afterUpdate ? !!restored!.succeeded : !HIDDEN; const WINDOW_BACKDROP = () => (covered ? SCREEN() : BACKDROP());
 if (restored) logLine('after update', `${restored.fromVersion ?? '?'} → ${app.getVersion()}`);
 nativeTheme.themeSource = ({ light: 'light', dark: 'dark' } as const)[settings.look as 'light'] ?? 'system';
 /** One setting from the window. Theme and size work at once. */
@@ -277,6 +279,21 @@ function show() {
   if (!HIDDEN) { zoom(); if (restored!.full) win.setFullScreen(true); else if (restored!.maximized) win.maximize(); win.setOpacity(0); win.show(); setTimeout(() => { if (win && !win.isDestroyed()) win.setOpacity(1); }, 250); }     // transparent until the first frame, otherwise an empty one would flash
   setTimeout(() => { updateHandover.announce(); covered = false; if (win && !win.isDestroyed()) win.setBackgroundColor(WINDOW_BACKDROP()); if (!HIDDEN) setTimeout(() => { if (win && !win.isDestroyed()) win.focus(); }, 400); }, 450); setTimeout(() => updateHandover.cleanUp().catch(e => logLine('not cleaned up after the update', (e as Error).message)), 8000);
 }
+/** Closing the window (src/closing.ts). In a hidden test window it goes at once, unless the test is about closing. */
+const leaving = new Closing({
+  working: () => workingProjects(), quiet: () => !!install?.now || (HIDDEN && !process.argv.includes('--closing')), seen: () => HIDDEN || (win!.isVisible() && !win!.isMinimized()), log: logLine,
+  // The cover grows from the cross, so the buttons of Windows, which lie above the page, take its color and disappear in it.
+  tell: o => { if (o === 'cover') win!.setTitleBarOverlay({ ...TITLE_BAR(), symbolColor: SCREEN() }); win!.webContents.send('event', 'closing', o, null); },
+  askSystem: list => !list.length || !dialog.showMessageBoxSync(win!, { type: 'question', title: 'OpenBlips', message: list.length === 1 ? T().stillWorking(list[0]!.name) : T().stillWorkingMany(list.length), detail: T().afterClosing, buttons: [T().closeApp, T().stay], defaultId: 1, cancelId: 1, noLink: true }),
+  save: () => {
+    // The save must show work in progress; only then are the agents stopped.
+    for (const p of workingProjects()) storage.save(p.id, () => projects.get(p.id)!.team.snapshot());
+    storage.flush(); closing = true; keepAwake(); dictation.close();
+    for (const { team, browser } of projects.values()) { team.stop(); browser.close(); }
+  },
+  fade: async ms => { const start = performance.now(); for (let t = 0; t < ms; t = performance.now() - start) { if (!win || win.isDestroyed()) return; win.setOpacity(1 - t / ms); await new Promise(r => setTimeout(r, 8)); } },
+  end: () => { if (win && !win.isDestroyed()) { win.setOpacity(0); win.destroy(); } },     // not close(): a page that hangs could stop it
+});
 const workingProjects = () => [...projects.keys()].map(row).filter(p => p.phase === 'work');
 let updating = false, taken = false;
 /** Only the first painting of the window returns to its place. Reloading the view is ordinary. */
@@ -317,15 +334,8 @@ app.whenReady().then(() => {
   win.on('focus', () => win!.flashFrame(false));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => { if (e.url !== win!.webContents.getURL()) e.preventDefault(); });     // only loading the same window again is allowed
-  win.on('close', e => {
-    const workingIds = workingProjects();
-    if (workingIds.length && !HIDDEN && dialog.showMessageBoxSync(win!, { type: 'question', title: 'OpenBlips', message: workingIds.length === 1 ? T().stillWorking(workingIds[0]!.name) : T().stillWorkingMany(workingIds.length), detail: T().afterClosing, buttons: [T().closeApp, T().stay], defaultId: 1, cancelId: 1, noLink: true })) return e.preventDefault();
-    // The save must show work in progress; only then are the agents stopped.
-    for (const p of workingIds) storage.save(p.id, () => projects.get(p.id)!.team.snapshot());
-    storage.flush(); closing = true; keepAwake(); dictation.close();
-    for (const { team, browser } of projects.values()) { team.stop(); browser.close(); }
-  });
-  nativeTheme.on('updated', () => { if (win && !win.isDestroyed()) { win.setTitleBarOverlay(TITLE_BAR()); win.setBackgroundColor(WINDOW_BACKDROP()); } });
+  win.on('close', e => { if (!leaving.request()) e.preventDefault(); }); win.on('session-end', () => leaving.save());
+  nativeTheme.on('updated', () => { if (win && !win.isDestroyed() && !closing) { win.setTitleBarOverlay(TITLE_BAR()); win.setBackgroundColor(WINDOW_BACKDROP()); } });
   win.on('closed', () => { win = null; if (!install?.now) return app.quit();
     install(); setTimeout(() => { logLine('the installer did not start, opening the app again'); app.relaunch(); app.exit(0); }, 15000);     // if it works, this program no longer exists by then
   });
@@ -335,9 +345,14 @@ app.whenReady().then(() => {
 
   const forWindow = () => Object.fromEntries(['look', 'size', 'animations', 'sending', 'notifications', 'sound', 'backupModel', 'welcomed', 'mode', 'limit', 'teamModel', 'wideView', 'clock', 'aboutMe', 'access', 'internet', 'questions', 'fixRounds', 'autoStart', 'remember', 'stayAwake', 'autoResume', 'openWithWindows'].map(k => [k, settings[k as keyof Settings]])) as WindowSettings;
   const z = (id: string | null | undefined) => (beingDeleted.has(String(id)) ? null : projects.get(String(id))), content = (t: string) => String(t).trim().slice(0, 4000);
+  const load = watchLoad(() => !!win && !win.isDestroyed() && !win.isMinimized(), l => win!.webContents.send('event', 'load', l, null));
+  // The seconds of processor time the app has used since the last question, as a share of all cores.
+  let asked: { time: number; seconds: number } | null = null;
+  const appUsage = () => { const m = app.getAppMetrics(), now = { time: Date.now(), seconds: m.reduce((n, p) => n + (p.cpu.cumulativeCPUUsage ?? 0), 0) }, before = asked; asked = now; return { cpu: before && now.time - before.time < 10_000 ? Math.max(0, (now.seconds - before.seconds) / ((now.time - before.time) / 1000) / os.cpus().length * 100) : null, memory: m.reduce((n, p) => n + (p.memory.privateBytes ?? p.memory.workingSetSize), 0) * 1024 }; };
   const handlers: Handlers<WindowApi> = {
-    start: async () => { const c = await checkClaude(); if (c.ok) refreshModels(); return { claude: c, models: models.list(), agents: agents.forWindow(), skills: skillLibrary.list(), language: languageInfo(), settings: forWindow(), version: app.getVersion(), projects: [...projects.keys()].map(row), newVersion, folder: PROJECTS, restored: takeRestored() && { fromVersion: restored!.fromVersion, fresh: restored!.fresh, succeeded: restored!.succeeded, active: restored!.active ?? null, drafts: restored!.drafts ?? [] } }; },
-    painted: show,
+    appUsage,
+    start: async () => { const c = await checkClaude(); if (c.ok) refreshModels(); return { claude: c, models: models.list(), agents: agents.forWindow(), skills: skillLibrary.list(), language: languageInfo(), settings: forWindow(), version: app.getVersion(), projects: [...projects.keys()].map(row), newVersion, folder: PROJECTS, load: load.last(), restored: takeRestored() && { fromVersion: restored!.fromVersion, fresh: restored!.fresh, succeeded: restored!.succeeded, active: restored!.active ?? null, drafts: restored!.drafts ?? [] } }; },
+    painted: () => { if (afterUpdate) return show(); covered = false; if (!closing) win!.setBackgroundColor(WINDOW_BACKDROP()); }, closing: step => leaving.heard(step),
     claude: async () => { const c = await checkClaude(); if (c.ok && !models.known()) refreshModels(); return c; }, installClaude,
     set: (k, v) => set(String(k) as typeof k, v),
     // Every change of the team returns the whole list of agents, so the window never guesses what was saved.
