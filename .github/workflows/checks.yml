@@ -14,6 +14,10 @@ jobs:
     name: Types and tests
     runs-on: windows-2025
     timeout-minutes: 20
+    defaults:
+      run:
+        # Not the default PowerShell 7: it hands its own modules to Windows PowerShell 5, which the ZIP test starts, and that one then can't unpack.
+        shell: cmd
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
