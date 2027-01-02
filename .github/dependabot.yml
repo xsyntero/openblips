@@ -1,0 +1,36 @@
+# Keeps npm packages and GitHub Actions up to date. Works only from the default branch (main).
+# At most one pull request a month for packages and one for actions. Security fixes come right away, all in one pull request.
+# Never merge these into main by hand: main is the released code. Take them into the branch of the next version.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    # A new version waits a week, so that a broken or hijacked one has time to be withdrawn.
+    cooldown:
+      default-days: 7
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      packages:
+        applies-to: version-updates
+        patterns: ["*"]
+    ignore:
+      # Big jumps can break the app. They are planned by hand.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # The engine of the team. Automatic checks can't try it with a real Claude account, so it is raised by hand.
+      - dependency-name: "@anthropic-ai/claude-agent-sdk"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

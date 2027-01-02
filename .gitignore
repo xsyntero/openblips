@@ -2,10 +2,12 @@
 /*
 !/.gitignore
 !/.gitattributes
+!/.github/
 !/README.md
 !/README.pl.md
 !/LICENSE.md
 !/NOTICE.md
+!/SECURITY.md
 !/images/
 !/src/
 !/renderer/
