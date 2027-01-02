@@ -109,6 +109,9 @@
 .section-row svg{flex:none;transition:transform .25s cubic-bezier(.3,1.5,.5,1)}.section-row:hover svg{transform:scale(1.12)}
 .ball{position:absolute;z-index:2;top:calc(var(--sec) / 2 - 5px);right:20px;width:10px;height:10px;border-radius:99px;background:var(--mint);box-shadow:inset 0 0 0 1px light-dark(var(--mint-line),transparent);pointer-events:none}
 .crowd .blip-eyes{transition:transform .1s linear}
+.cover{position:fixed;inset:0;z-index:70;overflow:hidden}.cover.opens{pointer-events:none}.cover.waits{background:var(--surface)}
+.cover-disk{position:absolute;border-radius:50%;background:var(--surface);will-change:transform}.cover-blip{position:absolute;top:50%;left:50%;margin:-46px;will-change:transform}
+#closingAsks::backdrop{background:rgb(0 0 0/.5)}
 .mark-eyes{transform-box:fill-box;transform-origin:center}
 .plus-turns svg{transition:transform .3s cubic-bezier(.3,1.5,.5,1)}.plus-turns:hover svg{transform:rotate(90deg)}
 

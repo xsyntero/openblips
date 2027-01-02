@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, ArrowUp, ExternalLink, FileArchive, FolderOpen, Monitor, MousePointerClick, RotateCw, Smartphone, X } from 'lucide-react';
-import { isUpdating, useStore, set, setPanel, newProject, openSettings, openInBrowser, files, focusField, sendMessage, pick, stopPicking, zip } from '../store.ts';
+import { current, isUpdating, useStore, set, setPanel, newProject, openSettings, openInBrowser, files, focusField, sendMessage, pick, stopPicking, zip } from '../store.ts';
 import { teamStatus, agentState, inRound, T } from '../text.ts';
 import { clsx, AgentName, Hint, Hints, Face } from './primitives.tsx';
 import { Sidebar } from './sidebar.tsx';
@@ -44,7 +44,7 @@ export function AppWindow() {
   const shortcuts = useRef<(e: KeyboardEvent) => void>(undefined); useEffect(() => { const f = (e: KeyboardEvent) => shortcuts.current?.(e); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
   if (!done) return <div className="drag-region h-full" />;
   const beside = wideView && panel, a = chat && inRound(state!, chat);
-  shortcuts.current = e => { if (!e.ctrlKey || e.altKey || e.shiftKey || intro || blocker || address || isUpdating()) return; const what = ({ n: () => { set({ section: null, agent: null }); newProject(); }, ',': () => openSettings(), k: () => { set({ section: null, agent: null, scope: 'everywhere' }); setTimeout(() => document.getElementById('search')?.focus()); }, b: () => !project || setPanel({ panel: !panel }) } as Record<string, () => unknown>)[e.key.toLowerCase()]; if (what) { e.preventDefault(); what(); } };
+  shortcuts.current = e => { if (!e.ctrlKey || e.altKey || e.shiftKey || intro || blocker || address || isUpdating() || current().closing) return; const what = ({ n: () => { set({ section: null, agent: null }); newProject(); }, ',': () => openSettings(), k: () => { set({ section: null, agent: null, scope: 'everywhere' }); setTimeout(() => document.getElementById('search')?.focus()); }, b: () => !project || setPanel({ panel: !panel }) } as Record<string, () => unknown>)[e.key.toLowerCase()]; if (what) { e.preventDefault(); what(); } };
   return <Hints><div id="window" className="grid h-full grid-rows-[minmax(0,1fr)] py-(--gap) pr-(--gap)" style={{ gridTemplateColumns: `var(--side) minmax(0,1fr)${project && beside ? ` calc(clamp(320px, ${width}px, calc(100vw - ${OUTSIDE_PANEL}px)) + var(--gap))` : ''}` }}>
     <div className="drag-region fixed inset-x-0 top-0 h-(--gap)" />
     <Sidebar />

@@ -1,7 +1,9 @@
 // Motion of the window: short moves on transform and opacity, run by the compositor. At rest nothing moves. The store adds .still to <html> when the user turned the animations off.
-const REDUCED = matchMedia('(prefers-reduced-motion:reduce)'), TEST = new URLSearchParams(location.search).has('still');
+const REDUCED = matchMedia('(prefers-reduced-motion:reduce)');
+/** A hidden test window: nothing fades in or out either. */
+export const INSTANT = new URLSearchParams(location.search).has('still');
 /** Everything changes at once: in tests, with the animations turned off and when Windows asks for less motion. */
-export const still = () => TEST || REDUCED.matches || document.documentElement.classList.contains('still');
+export const still = () => INSTANT || REDUCED.matches || document.documentElement.classList.contains('still');
 export const EASE = 'cubic-bezier(.2,.8,.3,1)';
 /** Plays once and leaves the element as the styles say. A new move does not wait for the old one. */
 export const play = (e: Element | null | undefined, frames: Keyframe[], o: KeyframeAnimationOptions) => (e && !still() ? e.animate(frames, { easing: EASE, fill: 'backwards', ...o }) : null);

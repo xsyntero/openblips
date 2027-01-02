@@ -6,19 +6,20 @@ import { COLORS } from '../src/appearance.ts';
 import { modelName } from '../src/model-names.ts';
 import { simplify } from '../src/search.ts';
 import { MAX_ROUTINES } from '../src/routines.ts';
+import { INSTANT } from './motion.ts';
 import { prepare } from './photos.ts';
 import { inOrder } from './order.ts';
 import type { RoleText } from '../src/i18n.ts';
 import type { AgentChange, AgentKey, AgentViews, Mode, ModelId, ModelInfo, Note, OwnSkill, ProjectChanges, Refusal, WebSkill } from '../src/shared/agents.ts';
 import type { Answer, Routine } from '../src/shared/conversation.ts';
-import type { LateRoutine, RoutineChange, Target, WindowApi } from '../src/shared/ipc.ts';
+import type { ClosingStep, LateRoutine, RoutineChange, Target, WindowApi } from '../src/shared/ipc.ts';
 import type { Choices, LanguageInfo } from '../src/shared/settings.ts';
 import type { OpenProject, Point, Scope, Section, SectionView, Tab, WindowDraft, WindowRole, WindowRoles, WindowState } from './types.ts';
 const api = window.team, listeners = new Set<() => void>(), drafts = new Map<string | null, WindowDraft>(), deleting = new Set<string | null>();
 /** The panel on the right remembers whether it was open, which tab it showed and how wide it was. */
 const OLD_TABS: Record<string, string> = { podglad: 'preview', postep: 'progress', pliki: 'files' };     // saved by versions up to 0.7.1
 const PANEL = ((): Pick<WindowState, 'panel' | 'tab' | 'panelWidth'> => { try { const d = JSON.parse(localStorage.getItem('panel')!) ?? {}, tab = d.tab ?? OLD_TABS[d.karta], panelWidth = d.panelWidth ?? d.szerPanelu; return { panel: d.panel === true, tab: ['preview', 'progress', 'files'].includes(tab) ? tab : 'progress', panelWidth: Number.isFinite(panelWidth) ? panelWidth : 440 }; } catch { return { panel: false, tab: 'progress', panelWidth: 440 }; } })();
-let s: WindowState = { done: false, roles: {}, agents: {}, projectAgents: {}, models: [], skills: [], language: null, version: '', folder: '', settings: {} as WindowState['settings'], section: null, agent: null, scope: 'everywhere', intro: false, claude: { ok: true }, checking: false, load: null, view: 'project', projects: {}, active: null, entries: [], state: null, thinking: null, unread: {}, archive: [], filter: 'all', search: '', found: {}, toast: null, speech: null, speechDialog: false, speechProblem: null, dictation: null, routinesOfProject: null, routine: null, lateRoutines: [], preview: null, chat: null, ...PANEL, renaming: null, fresh: null, newVersion: null, update: null, updateTo: null, updateOrigin: null, updateLater: false, updatedTo: null, photos: [] };
+let s: WindowState = { done: false, roles: {}, agents: {}, projectAgents: {}, models: [], skills: [], language: null, version: '', folder: '', settings: {} as WindowState['settings'], section: null, agent: null, scope: 'everywhere', intro: false, claude: { ok: true }, checking: false, load: null, view: 'project', projects: {}, active: null, entries: [], state: null, thinking: null, unread: {}, archive: [], filter: 'all', search: '', found: {}, toast: null, speech: null, speechDialog: false, speechProblem: null, dictation: null, routinesOfProject: null, routine: null, lateRoutines: [], preview: null, chat: null, ...PANEL, renaming: null, fresh: null, newVersion: null, update: null, updateTo: null, updateOrigin: null, updateLater: false, updatedTo: null, photos: [], opening: !INSTANT, closing: null };
 const set = (z: Partial<WindowState> | ((s: WindowState) => Partial<WindowState>)) => { s = { ...s, ...(typeof z === 'function' ? z(s) : z) }; listeners.forEach(f => f()); };
 const sub = (f: () => void) => { listeners.add(f); return () => listeners.delete(f); };
 export const useStore = <R>(f: (s: WindowState) => R) => useSyncExternalStore(sub, () => f(s));
@@ -149,7 +150,7 @@ export const files = (id?: string) => api.folder(id ?? s.active!), openInBrowser
 const working = () => Object.values(s.projects).some(p => p.phase === 'work');
 /** An update that waits starts when neither the team nor dictation is busy. */
 export function continueUpdate() { const free = () => s.update === 'waiting' && !working() && !s.dictation; if (free()) setTimeout(() => { if (free()) { set({ update: null }); startUpdate(); } }, TEST ? 0 : 2500); }
-export const painted = () => api.painted(), openApp = () => api.openApp(), dontWait = () => set({ update: null });
+export const painted = () => api.painted(), closingStep = (step: ClosingStep) => api.closing(step), openApp = () => api.openApp(), dontWait = () => set({ update: null });
 export async function startUpdate(origin: Point | null = null) {
   if (s.update === 'running' || !s.newVersion) return; if (working() || s.dictation) return set({ update: 'waiting', updateOrigin: null, updateLater: false });
   if (field()) drafts.set(s.active, { text: field()!.value, photos: s.photos });
@@ -204,6 +205,8 @@ api.listen((type, d, id) => {
     set({ projects: { ...s.projects, [id!]: d }, ...(isNew && { unread: { ...s.unread, [id!]: true } }) });
     return continueUpdate();
   }
+  // Without an answer the main process asks in a system window, so before the start there is none.
+  if (type === 'closing') return void (s.done && set({ closing: d }));
   if (type === 'lateRoutines') return set({ lateRoutines: d });
   if (type === 'dictation') return set({ speech: d });
   if (type === 'update') return set({ newVersion: d, updateLater: d === s.newVersion && s.updateLater });
@@ -225,7 +228,7 @@ export async function start() {
   // Routines and the speech model are asked for last: start() can take seconds, and a state read earlier would cover a newer one that came in the meantime.
   const r = await api.start(), [lateRoutines, speech] = await Promise.all([api.lateRoutines(), api.speech()]), projects = Object.fromEntries(r.projects.map(p => [p.id, p]));
   s = { ...s, settings: r.settings, skills: r.skills }; motion(); setClock(r.settings.clock); acceptLanguage(r.language, { models: r.models, agents: r.agents });
-  set({ done: true, lateRoutines, speech, newVersion: r.newVersion, folder: r.folder, load: s.load ?? r.load, version: r.version, claude: r.claude, intro: !r.settings.welcomed && !r.projects.length, projects, ...(r.restored?.fresh && r.restored.succeeded && { update: 'done', updateTo: r.version }) });
+  set({ done: true, lateRoutines, speech, newVersion: r.newVersion, folder: r.folder, load: s.load ?? r.load, version: r.version, claude: r.claude, intro: !r.settings.welcomed && !r.projects.length, projects, ...(r.restored?.fresh && r.restored.succeeded && { update: 'done', updateTo: r.version }), ...(r.restored?.fresh && { opening: false }) });
   for (const d of r.restored?.drafts ?? []) drafts.set(d.id, { text: d.text, photos: d.photos.map((z, i) => ({ ...z, id: `p${i}` })) });
   const p = r.restored, last = p?.fresh ? s.projects[p.active!] ?? (p.fromVersion && p.active === null ? null : inOrder(s.projects)[0]) : inOrder(s.projects)[0]; if (last) await open(last.id); else newProject(); refreshArchive();
   // The draft returns to the field only once the field is on the screen.

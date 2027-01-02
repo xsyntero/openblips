@@ -1,7 +1,7 @@
 // The state of the window and what the components pass to each other. Only types, nothing here runs.
 import type { AgentKey, AgentView, AgentViews, ModelId, ModelInfo, OwnSkill } from '../src/shared/agents.ts';
 import type { Entry, ProjectState } from '../src/shared/conversation.ts';
-import type { ArchivedProject, ClaudeStatus, LateRoutine, Load, ProjectRow, SpeechDownload, SpeechState } from '../src/shared/ipc.ts';
+import type { ArchivedProject, ClaudeStatus, ClosingOrder, LateRoutine, Load, ProjectRow, SpeechDownload, SpeechState } from '../src/shared/ipc.ts';
 import type { LanguageInfo, WindowSettings } from '../src/shared/settings.ts';
 import type { DraftPhoto } from '../src/shared/update.ts';
 
@@ -49,4 +49,6 @@ export interface WindowState {
   panel: boolean; tab: Tab; panelWidth: number;
   newVersion: string | null; update: 'waiting' | 'running' | 'done' | 'long' | 'manually' | null; updateTo: string | null; updateOrigin: Point | null; updateLater: boolean; updatedTo: string | null;
   photos: Photo[];
+  /** The window is still under the cover it opens with. `closing`: the projects it asks about before it closes, or the cover it closes with. */
+  opening: boolean; closing: ClosingOrder;
 }

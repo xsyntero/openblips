@@ -1,5 +1,5 @@
 // How smooth and how cheap the window is, without Claude. The numbers depend on the computer and nothing else may run at the same time. Data: node test/project-list-data.ts <root> 406
-// --what=frames (times of frames with the processor slowed down 4 times, or --rate=1), --what=idle (processor use of a standing window and with the team at work). --profile="<step>" adds the functions that took the most time in that step.
+// --what=frames (times of frames with the processor slowed down 4 times, or --rate=1), --what=idle (processor use of a standing window and with the team at work), --what=cover with --closing (opening and closing the window). --profile="<step>" adds the functions that took the most time in that step.
 import { app, nativeTheme, screen } from 'electron'; import type { Driver } from './driver.ts'; import type { WindowEvents } from '../src/shared/ipc.ts';
 const option = (n: string) => process.argv.find(a => a.startsWith(`--${n}=`))?.slice(n.length + 3);
 type ProfileNode = { id: number; callFrame: { functionName: string; url: string; lineNumber: number; columnNumber: number } };
@@ -23,6 +23,13 @@ export default async ({ w, js, sleep, waitFor }: Driver) => {
     work(await id(), 2); await idle('team at work'); await js(`document.getAnimations().forEach(a => { if (a.effect.getTiming().iterations === Infinity) a.effect.updateTiming({ easing: 'linear' }); })`); await idle('the same without the film rhythm'); return;
   }
   const debug = w.webContents.debugger; debug.attach('1.3'); await debug.sendCommand('Performance.enable');
+  if (what === 'cover') {
+    // The frames while the cover is on the screen, recorded by the page itself from its first moment.
+    const sum = (name: string, d: number[], rest: string) => { const x = d.toSorted((a, b) => a - b); console.log('cover', name, `median ${x[x.length >> 1]?.toFixed(1)}, worst ${x.at(-1)?.toFixed(1)}, over 20 ms: ${d.filter(v => v > 20).length} of ${d.length}; ${rest}`); };
+    await debug.sendCommand('Page.enable'); await debug.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: `window.seen = []; (f => requestAnimationFrame(f))(function f(now) { const c = document.querySelector('.cover'), moves = c?.getAnimations({ subtree: true }).length; if (moves) window.seen.push(now); window.ready ??= document.querySelector('.project-row') ? now : undefined; if (!window.over && window.seen.length && !c) window.over = now; requestAnimationFrame(f); });` });
+    const gaps = (t: number[]) => t.slice(1).map((x, i) => x - t[i]!); await debug.sendCommand('Emulation.setCPUThrottlingRate', { rate }); await open(); const o = await js<{ seen: number[]; ready: number; over: number }>(`({ seen: window.seen, ready: window.ready, over: window.over })`); sum('opens ', gaps(o.seen), `from the projects on the screen to the bare window ${Math.round(o.over - o.ready)} ms`);
+    await js(`window.seen.length = 0`); const last = js<number[]>(`new Promise(done => { const wait = setInterval(() => { if (window.seen.length && performance.now() - window.seen[0] > 215) { clearInterval(wait); done(window.seen); } }, 5); })`).then(d => sum('closes', gaps(d), ''), () => console.log('the window went before the frames were counted')), t = performance.now(), gone = new Promise<number>(r => w.once('closed', () => r(performance.now() - t))); app.on('will-quit', e => e.preventDefault()); w.close(); await last; console.log('cover closes, from the click to the end', Math.round(await gone), 'ms'); return;
+  }
   /** Where the time of the main thread goes, in milliseconds. */
   const spent = async () => { const { metrics } = await debug.sendCommand('Performance.getMetrics') as { metrics: { name: string; value: number }[] }; return ['ScriptDuration', 'RecalcStyleDuration', 'LayoutDuration'].map(n => 1000 * (metrics.find(m => m.name === n)?.value ?? 0)); }; const slow = (r: number) => debug.sendCommand('Emulation.setCPUThrottlingRate', { rate: r }); await slow(rate);
   const all: number[] = [], moved = new Set<string>();
