@@ -76,8 +76,8 @@ export default async ({ w, js, screenshot, sleep, click, waitFor, menu }: Driver
     await state(FOUR);
     assert.equal(await js(`getComputedStyle(document.body).backgroundColor`), 'rgb(17, 16, 19)');
     let [, g, , d] = await rectOf('#middle'); assert.deepEqual([g, d], [10, 850]); assert.equal(await js(`getComputedStyle(document.getElementById('middle')).borderTopLeftRadius`), '22px');
-    assert.equal((await rectOf('#rail'))[2], 1350); assert(await cornerFree(), 'something clickable under the window buttons (panel collapsed)');
-    await click('#rail-progress'); await sleep(400); const [pl, pg, rightGap] = await rectOf('#panel'); assert.deepEqual([pg, rightGap], [10, 1350]); assert.equal(pl - (await rectOf('#middle'))[2], 10); assert(await cornerFree(), 'something clickable under the window buttons (panel open)');
+    assert.equal((await rectOf('#middle'))[2], 1350, 'without the panel the conversation takes the whole width'); assert(await cornerFree(), 'something clickable under the window buttons (panel collapsed)');
+    await click('#tab-progress'); await sleep(400); const [pl, pg, rightGap] = await rectOf('#panel'); assert.deepEqual([pg, rightGap], [10, 1350]); assert.equal(pl - (await rectOf('#middle'))[2], 10); assert(await cornerFree(), 'something clickable under the window buttons (panel open)');
     assert((await rectOf('#middle'))[2] - (await rectOf('#middle'))[0] >= 420, 'conversation narrower than 420 next to the panel');
     // Grabbing does not move the panel, moving changes the width by the same amount, and at the maximum the conversation still has 420.
     assert.equal(await widthOf('#panel'), 440); assert.equal(await shiftDays(0), 440, 'panel jumps when grabbed'); assert.equal(await shiftDays(-40), 480); assert.equal(await shiftDays(40), 440);
@@ -85,8 +85,8 @@ export default async ({ w, js, screenshot, sleep, click, waitFor, menu }: Driver
     for (const x of [1360, 1500]) { w.setContentSize(x, 860); await sleep(300); const max = await shiftDays(-700); assert.equal(await shiftDays(-60), max, 'this is not the largest width yet'); assert(await widthOf('#middle') >= 420, `conversation narrower than 420 with the widest panel, window ${x}`); }
     w.setContentSize(1360, 860); await sleep(300); assert.equal(await shiftDays(await widthOf('#panel') - 440), 440); w.webContents.sendInputEvent({ type: 'mouseMove', x: 640, y: 640 });     // the cursor leaves the handle so as not to highlight it in the screenshots
     // A hidden window draws a frame per second and switches the layout only in it, so we wait for the layout, not for time.
-    w.setContentSize(1000, 700); await waitFor(`document.getElementById('rail')`, 5000); await sleep(400); assert(await cornerFree(), 'something clickable under the window buttons (panel on top)'); assert.deepEqual(await overflowText(), []);
-    w.setContentSize(1360, 860); await waitFor(`!document.getElementById('rail')`, 5000); await sleep(300); await screenshot('layout'); await click('#collapsePanel'); await sleep(300);
+    w.setContentSize(1000, 700); await waitFor(`!document.getElementById('handle')`, 5000); await sleep(400); assert(await cornerFree(), 'something clickable under the window buttons (panel on top)'); assert.deepEqual(await overflowText(), []);
+    w.setContentSize(1360, 860); await waitFor(`document.getElementById('handle')`, 5000); await sleep(300); await screenshot('layout'); await click('#collapsePanel'); await sleep(300);
   };
 
   // 2. The left sidebar: project card, team row, agent rows.
@@ -114,7 +114,7 @@ export default async ({ w, js, screenshot, sleep, click, waitFor, menu }: Driver
     assert.deepEqual(await js(`[...document.querySelectorAll('#relay .segment')].map(o => o.classList.contains('full'))`), [true, true, false]);
     assert.deepEqual(await js(`[...document.querySelectorAll('#relay .relay-stop')].map(p => [p.classList.contains('working'), p.classList.contains('waiting')].join())`), ['false,false', 'false,false', 'true,false', 'false,true']);
     // A link goes from the agent's color to the color of the next one, and a waiting agent has its name in the quiet color without transparency.
-    assert(await js(`(() => { const o = document.querySelector('#relay .segment.full'), color = k => getComputedStyle(document.querySelector('#relay .relay-stop[data-k=' + k + ']')).getPropertyValue('--a'), c = getComputedStyle(o); return c.getPropertyValue('--a') === color('planner') && c.getPropertyValue('--b') === color('coder') && c.backgroundImage.startsWith('linear-gradient'); })()`), 'the segment does not blend from color to color');
+    assert(await js(`(() => { const o = document.querySelector('#relay .segment.full'), color = k => getComputedStyle(document.querySelector('#relay .relay-stop[data-k=' + k + ']')).getPropertyValue('--a'), c = getComputedStyle(o, '::after'); return c.getPropertyValue('--a') === color('planner') && c.getPropertyValue('--b') === color('coder') && c.backgroundImage.startsWith('linear-gradient'); })()`), 'the segment does not blend from color to color');
     assert.deepEqual(await js(`(() => { const p = document.querySelector('#relay .waiting'), b = p.querySelector('b'); return [getComputedStyle(b).color, getComputedStyle(b).opacity, getComputedStyle(p).opacity, getComputedStyle(p.firstElementChild).opacity]; })()`), ['rgb(169, 166, 174)', '1', '1', '0.45']);
     assert((await js<string>(`document.getElementById('sentence').textContent`)).includes('Grafik')); assert.equal(await js(`document.getElementById('relay').dataset.mode`), 'full');
     await click('#relay .relay-stop[data-k=coder]'); await waitFor(`document.getElementById('profile')`, 3000); assert.equal(await js(`document.querySelector('#relay [aria-current=true]').dataset.k`), 'coder'); await screenshot('relay-agent'); await click('#team-chat'); await sleep(200);
@@ -141,9 +141,10 @@ export default async ({ w, js, screenshot, sleep, click, waitFor, menu }: Driver
     // Three agents have whole names in the smallest window, and a long sentence does not eat up the project name.
     await state(['planner', 'coder', 'tester']); assert.equal(await js(`document.getElementById('relay').dataset.mode`), 'names'); assert(await js(`[...document.querySelectorAll('#relay b')].every(b => b.scrollWidth <= b.clientWidth)`), 'names of three agents are cut off'); await screenshot('relay-3-900-1.3');
     const title = () => js<{ name: number; wholePage: boolean; sentence: number; ellipsis: string; overflowing: number }>(`(() => { const n = document.getElementById('name'), z = document.getElementById('sentence'); return { name: n.clientWidth, wholePage: n.scrollWidth <= n.clientWidth, sentence: z.clientWidth, ellipsis: getComputedStyle(z).textOverflow, overflowing: n.parentElement.scrollWidth - n.parentElement.clientWidth }; })()`);
-    await state(['planner', 'tester', 'builder'], { name: 'Bardzo długa nazwa projektu o kotach w porcie' }); let tt = await title(); assert(tt.name >= 90 && tt.sentence >= 120 && tt.ellipsis === 'ellipsis' && tt.overflowing <= 0, `header with long texts: ${JSON.stringify(tt)}`); await screenshot('header-900-1.3');
-    await state(['planner', 'tester', 'builder'], { name: 'Kot' }); tt = await title(); assert(tt.wholePage && tt.name < 60 && tt.sentence > 200, `a short name takes too much space: ${JSON.stringify(tt)}`); await state(TEN);
-    await click('#rail-progress'); await sleep(400); assert(await cornerFree(), 'something clickable under the window buttons (panel on top, text 1.3)'); await click('#collapsePanel'); await sleep(300);
+    await state(['planner', 'tester', 'builder'], { name: 'Bardzo długa nazwa projektu o kotach w porcie' }); let tt = await title(); assert(tt.name >= 90 && tt.sentence === 1 && tt.overflowing <= 0, `in a narrow header the sentence gives its place to the name: ${JSON.stringify(tt)}`); await screenshot('header-900-1.3');
+    await state(['planner', 'tester', 'builder'], { name: 'Kot' }); tt = await title(); assert(tt.wholePage && tt.name < 60, `a short name takes too much space: ${JSON.stringify(tt)}`);
+    await size(1120, 860, 1); tt = await title(); assert(tt.wholePage && tt.name < 60 && tt.sentence > 200, `a short name takes too much space, 1120: ${JSON.stringify(tt)}`); await state(['planner', 'tester', 'builder'], { name: 'Bardzo długa nazwa projektu o kotach w porcie' }); tt = await title(); assert(tt.name >= 90 && tt.sentence >= 120 && tt.ellipsis === 'ellipsis' && tt.overflowing <= 0, `header with long texts: ${JSON.stringify(tt)}`); await screenshot('header-1120'); await size(900, 580, 1.3); await state(TEN);
+    await click('#tab-progress'); await sleep(400); assert(await cornerFree(), 'something clickable under the window buttons (panel on top, text 1.3)'); await click('#collapsePanel'); await sleep(300);
     await size(1360, 860, 1); await state(FOUR);
   };
 
@@ -152,7 +153,7 @@ export default async ({ w, js, screenshot, sleep, click, waitFor, menu }: Driver
     const bar = () => js<{ mode: string; times: number; cut: string[]; overflowing: boolean }>(`(() => { const n = document.getElementById('relay'); return { mode: n.dataset.mode, times: [...n.querySelectorAll('.time')].filter(e => e.textContent).length, cut: [...n.querySelectorAll('b')].filter(b => b.scrollWidth > b.clientWidth).map(b => b.textContent), overflowing: n.scrollWidth > n.clientWidth }; })()`);
     const LONG_NAME = 'Budowniczy Wielkich Gier', THREE = ['planner', 'coder', 'builder'], RANK = ['faces', 'names', 'full'];
     await state(THREE); assert.deepEqual(await bar(), { mode: 'full', times: 3, cut: [LONG_NAME], overflowing: false }, 'wide conversation');
-    await click('#rail-progress'); await waitFor(`document.getElementById('relay').dataset.mode === 'names'`, 5000);
+    await click('#tab-progress'); await waitFor(`document.getElementById('relay').dataset.mode === 'names'`, 5000);
     for (const k of [null, 'planner', 'builder']) { await click(k ? `.chat-row[data-k=${k}]` : '#team-chat'); await sleep(200); assert.deepEqual(await bar(), { mode: 'names', times: 0, cut: [LONG_NAME], overflowing: false }, `panel open, long name, conversation: ${k}`); await screenshot(`bar-long-name-${k ?? 'team'}`); } await click('#team-chat');
     // The wider the conversation, the more details, and at no width is a short name cut. A clock growing from seconds to two hours does not change the mode.
     const results: [width: number, rank: number][] = [], AFTER = [5e3, 59e3, 119e3, 12e4, 72e5];
@@ -192,7 +193,7 @@ export default async ({ w, js, screenshot, sleep, click, waitFor, menu }: Driver
     };
     await state(['planner', 'coder', 'builder']);
     for (const [width, height, zoom] of [[900, 580, 1.15], [900, 580, 1.3], [900, 800, 1.3]] as const) { await size(width, height, zoom); for (const k of ['coder', 'builder']) await tab(k, 56, `${width}×${height}, text ${zoom}`); await screenshot(`agent-card-${width}x${height}-${zoom}`); }
-    await size(1360, 860, 1); await click('#rail-progress'); await sleep(400); await tab('builder', 84, 'normal panel'); await screenshot('agent-card-panel');
+    await size(1360, 860, 1); await click('#tab-progress'); await sleep(400); await tab('builder', 84, 'normal panel'); await screenshot('agent-card-panel');
     await shiftDays(-700); for (const k of ['coder', 'builder']) await tab(k, 56, 'panel at its maximum'); await screenshot('agent-card-panel-max'); await shiftDays(await widthOf('#panel') - 440); await click('#collapsePanel'); await sleep(300);
     await state(FOUR); await tab('artist', 84, 'no panel'); assert.equal(await js(`getComputedStyle(document.getElementById('profile')).borderTopLeftRadius`), '22px'); await screenshot('agent-card'); await click('#team-chat'); await sleep(200);
   };
@@ -249,7 +250,7 @@ export default async ({ w, js, screenshot, sleep, click, waitFor, menu }: Driver
     await enter(['shift']); assert.equal(await js(`document.getElementById('field').value`), 'raz\n', 'Shift+Enter does not make a new line'); assert.equal(sentMessages.length, 0, 'Shift+Enter sends');
     await enter([]); assert.deepEqual(sentMessages.map(([p, text, o]) => [p, text, o.chat]), [[id, 'raz', null]], 'Enter does not send'); assert.equal(await js(`document.getElementById('field').value`), '', 'the field is not empty after sending');
     // A long name in a narrow conversation does not push the buttons out of the row.
-    await state(['planner', 'coder', 'builder']); await click('#rail-progress'); await sleep(400); await shiftDays(-700);
+    await state(['planner', 'coder', 'builder']); await click('#tab-progress'); await sleep(400); await shiftDays(-700);
     await click('.chat-row[data-k=builder]'); await waitFor(`document.querySelector('#profile.ag-builder')`, 3000); await frames(); await sleep(150);
     assert.deepEqual(await rows(), { over: true, level: true, send: '40,40' }, 'rows with a long name'); assert.deepEqual(await overflowText(), [], 'overflow with a long name');
     assert(await js(`document.getElementById('chip').getBoundingClientRect().right <= document.getElementById('stop').getBoundingClientRect().left`), 'the chip overlaps Stop');
@@ -275,7 +276,7 @@ export default async ({ w, js, screenshot, sleep, click, waitFor, menu }: Driver
       // A scrolled card stays in place when the field grows while typing. Without entries there is also nowhere to go back to.
       await inField('raz\ndwa\ntrzy'); await scrollUp(1e6); const scrolled = await listPosition(); assert(scrolled > 0, `the whole card fits, so this checks nothing, ${where}`);
       await inField(NINE); assert.equal(await listPosition(), scrolled, `the card ran away while typing, ${where}`);
-      await scrollUp(5); await inField('raz\ndwa'); assert.equal(await listPosition(), 5, `a slightly scrolled card ran away while typing, ${where}`);
+      await scrollUp(5); await inField('raz\ndwa'); assert.equal(await listPosition(), await js(`(l => Math.min(5, l.scrollHeight - l.clientHeight))(document.getElementById('list'))`), `a slightly scrolled card ran away while typing, ${where}`);
       assert(!(await js(`!!document.getElementById('newest')`)), `"Najnowsze" with only the agent card, ${where}`);
       await inField(''); await click('#team-chat'); await waitFor(`${MEASURED} && ${AT_BOTTOM} && ${ABOVE}`, 5000);
       if (zoom === 1.15) continue;
@@ -310,16 +311,16 @@ export default async ({ w, js, screenshot, sleep, click, waitFor, menu }: Driver
     assert.equal(await js(`document.getElementById('field').value`), 'draft', 'the project draft did not come back'); await waitFor(`${MEASURED} && ${AT_BOTTOM} && ${ABOVE}`, 5000); await inField('');
   };
 
-  // 6a. The panel: a caption only on the selected tab, agent cards, the card of the one working in its color, the surfaces of Preview and Files.
-  const PILL = `[...document.querySelectorAll('#panel [role=tab]')].map(e => !!e.querySelector('i')).join()`, captions = () => js(`['preview', 'progress', 'files'].map(k => document.getElementById('tab-' + k).innerText.trim())`);
+  // 6a. The panel and its buttons in the header: the pressed one, agent cards, the card of the one working in its color, the surfaces of Preview and Files.
+  const PRESSED = `[...document.querySelectorAll('#panelTabs button')].map(e => e.getAttribute('aria-pressed')).join()`, NAMES = ['Podgląd', 'Zespół', 'Pliki'], captions = () => js(`['preview', 'progress', 'files'].map(k => document.getElementById('tab-' + k).innerText.trim())`);
   // The moving pill passes under the icons, not over them. There are no animations here, so it is pulled left by hand. Returns whether each of the icons lies above it.
   const underIcons = (pill: string, ...icons: string[]) => js<boolean[]>(`(i => { i.style.left = '-200px'; const over = ${JSON.stringify(icons)}.map(x => { const z = document.querySelector(x), b = z.getBoundingClientRect(), stos = document.elementsFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2), where = stos.findIndex(e => z.contains(e)); return stos.includes(i) && where >= 0 && where < stos.indexOf(i); }); i.style.left = ''; return over; })(document.querySelector(${JSON.stringify(pill)}))`);
   const panel = async () => {
     entry({ id: 'p1', t: 'steps', who: 'artist', list: [['reads', 'gra.js'], ['clicks', 'Graj']], now: ['fixes', 'gra.js'], running: true });
-    await click('#rail-progress'); await waitFor(`document.querySelectorAll('.station').length === 4`, 3000); await sleep(300);
-    assert.deepEqual(await captions(), ['', 'Postęp', '']); assert.equal(await js(PILL), 'false,true,false');
+    await click('#tab-progress'); await waitFor(`document.querySelectorAll('.station').length === 4`, 3000); await sleep(300);
+    assert.deepEqual(await captions(), NAMES); assert.equal(await js(PRESSED), 'false,true,false');
     const steps = await js<string[]>(`[...document.querySelectorAll('.station .rise')].map(e => e.innerText.trim())`); assert(steps.length === 2 && steps.every(x => /^\p{Lu}/u.test(x)), `steps on the card in lower case: ${steps}`);
-    assert.deepEqual(await js(`[...document.querySelectorAll('#panel [role=tab]')].map(e => [e.getAttribute('aria-label'), e.title, e.getAttribute('aria-selected')].join())`), ['Podgląd,Podgląd,false', 'Postęp,Postęp,true', 'Pliki,Pliki,false']);
+    assert.deepEqual(await js(`[...document.querySelectorAll('#panelTabs button')].map(e => [e.getAttribute('aria-label'), e.title].join())`), NAMES.map(n => `${n},${n}`)); assert.equal(await js(`document.querySelector('#panel h2').textContent`), 'Zespół projektu');
     const heading = () => js(`(h => [Math.round(h.getBoundingClientRect().height), parseFloat(getComputedStyle(h).borderBottomWidth) > 0, getComputedStyle(h).paddingRight, Math.round(document.getElementById('tab-progress').getBoundingClientRect().height)].join())(document.querySelector('#panel header'))`);
     assert.equal(await heading(), '64,true,136px,32');
     assert.deepEqual(await js(`[...document.querySelectorAll('.station')].map(e => e.classList.contains('working'))`), [false, false, true, false]); assert.equal(await js(`document.querySelectorAll('.station')[2].innerText.split('\\n')[0]`), 'Grafik');
@@ -333,9 +334,8 @@ export default async ({ w, js, screenshot, sleep, click, waitFor, menu }: Driver
       w.webContents.sendInputEvent({ type: 'mouseMove', x, y }); await waitFor(`(c => c.backgroundColor + c.boxShadow)(getComputedStyle(document.querySelectorAll('.station .agent')[${n}])) !== ${JSON.stringify(without)}`, 5000); if (n === 3) await screenshot('panel-card-hovered'); w.webContents.sendInputEvent({ type: 'mouseMove', x: 640, y: 640 }); await sleep(100);
     }
     assert(await js(`(() => { const p = document.querySelector('#team').parentElement.getBoundingClientRect(); return [...document.querySelectorAll('.station .agent')].every(e => { const b = e.getBoundingClientRect(); return b.left - 4 >= p.left && b.right + 4 <= p.right; }); })()`), 'the panel cuts off the focus ring of a card');
-    await click('#tab-files'); await waitFor(`document.getElementById('files') && ${PILL} === 'false,false,true'`, 3000); assert.deepEqual(await captions(), ['', '', 'Pliki']);
-    assert.deepEqual(await underIcons('#tab-files i', '#tab-preview svg', '#tab-progress svg'), [true, true], 'the tab pill covers the icon');
-    await click('#tab-preview'); await waitFor(`document.getElementById('previewPanel') && ${PILL} === 'true,false,false'`, 3000); assert.deepEqual(await captions(), ['Podgląd', '', '']);
+    await click('#tab-files'); await waitFor(`document.getElementById('files') && ${PRESSED} === 'false,false,true'`, 3000);
+    await click('#tab-preview'); await waitFor(`document.getElementById('previewPanel') && ${PRESSED} === 'true,false,false'`, 3000);
     await click('#previewPanel [aria-pressed]', 1); await waitFor(`document.querySelector('#previewPanel [aria-label=Telefon] i')`, 3000); assert.deepEqual(await underIcons('#previewPanel [aria-label=Telefon] i', '#previewPanel [aria-label=Komputer] svg'), [true], 'the width pill in the panel covers the icon'); await click('#previewPanel [aria-pressed]', 0);
     await click('#tab-progress'); await sleep(300); await click('.station .agent', 1); await waitFor(`document.getElementById('profile')`, 3000); await click('#team-chat');
     // Tight: ten agents, the longest name, the narrowest panel, all sizes. The corner with the Windows buttons (146 × 52 window points) stays free.
@@ -343,21 +343,23 @@ export default async ({ w, js, screenshot, sleep, click, waitFor, menu }: Driver
     const inPanel = () => js(`(() => { const p = document.getElementById('panel').getBoundingClientRect(); return [...document.querySelectorAll('#team *')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.left < p.left || b.right > p.right); }).length; })()`);
     const tight = async (where: string, zoom: number, headingHas: string) => {
       await state(TEN.with(2, 'builder').with(1, 'coder')); await click('#team-chat');
-      for (const k of ['preview', 'files', 'progress']) { await click(`#tab-${k}`); await waitFor(`document.querySelector('#tab-${k} i')?.style.transform === 'none'`, 5000); assert.deepEqual(await corner(zoom), [], `${k} under the window buttons, ${where}`); }
+      for (const k of ['preview', 'files', 'progress']) { await click(`#tab-${k}`); await waitFor(`document.getElementById('tab-${k}').getAttribute('aria-pressed') === 'true' && document.getElementById('panel')`, 5000); assert.deepEqual(await corner(zoom), [], `${k} under the window buttons, ${where}`); }
       assert.equal(await heading(), headingHas, where); assert.deepEqual(await overflowText(), [], where); assert.equal(await inPanel(), 0, `something sticks out of the panel, ${where}`);
       assert(await js(`(l => { l.scrollTop = 1e6; const ok = l.scrollTop > 0 && document.getElementById('changeLineup').getBoundingClientRect().bottom <= l.getBoundingClientRect().bottom; l.scrollTop = 0; return ok; })(document.querySelector('#team').parentElement)`), `the list of agents does not scroll, ${where}`);
       await screenshot(`panel-10-${where}`);
     };
     await shiftDays(await widthOf('#panel') - 320); assert.equal(await widthOf('#panel'), 320); await tight('320', 1, '64,true,136px,32'); await shiftDays(-120);
-    await size(1120, 860, 1); assert.deepEqual(await captions(), ['', 'Postęp', ''], 'label in a 1120 window'); await tight('1120', 1, '64,true,136px,32');
-    for (const zoom of [1, 1.15, 1.3]) { await size(900, 580, zoom); await waitFor(`document.getElementById('rail')`, 5000); await sleep(300); await tight(`900-${zoom}`, zoom, `${zoom === 1 ? 64 : 52},true,136px,32`); }
-    w.setMinimumSize(900, 400); await size(1360, 540, 1); await waitFor(`!document.getElementById('rail')`, 5000); await tight('short', 1, '52,true,136px,32'); w.setMinimumSize(900, 580);
-    await size(1360, 860, 1); await click('#collapsePanel'); await sleep(300); assert.deepEqual(await js(`[...document.querySelectorAll('#rail button')].map(b => b.getBoundingClientRect().width).concat(document.getElementById('rail').getBoundingClientRect().width)`), [36, 36, 36, 60]); await state(FOUR);
+    await size(1120, 860, 1); assert.deepEqual(await captions(), NAMES, 'captions in a 1120 window'); await tight('1120', 1, '64,true,136px,32');
+    for (const zoom of [1, 1.15, 1.3]) { await size(900, 580, zoom); await waitFor(`!document.getElementById('handle')`, 5000); await sleep(300); assert.deepEqual(await captions(), zoom === 1 ? NAMES : ['', '', ''], `in a narrow header only the icons stay, text ${zoom}`); await tight(`900-${zoom}`, zoom, '48,true,16px,32'); }
+    w.setMinimumSize(900, 400); await size(1360, 540, 1); await waitFor(`document.getElementById('handle')`, 5000); await tight('short', 1, '52,true,136px,32'); w.setMinimumSize(900, 580);
+    await size(1360, 860, 1); await click('#collapsePanel'); await sleep(300); assert.equal(await js(PRESSED), 'false,false,false'); assert.equal(await js(`document.activeElement.id`), 'tab-progress', 'after closing, focus goes back to the button that opened the panel'); assert.equal((await rectOf('#middle'))[2], 1350);
+    // A second click on the same button closes the panel. The dot next to the team has the color of whoever is working.
+    await state(FOUR); assert(await js(`document.querySelector('#tab-progress .working-dot').classList.contains('ag-artist')`)); await click('#tab-files'); await waitFor(`document.getElementById('files')`, 3000); await click('#tab-files'); await waitFor(`!document.getElementById('panel')`, 3000); await state(FOUR, { phase: 'idle', holder: null }); assert.equal(await js(`document.querySelectorAll('.working-dot').length`), 0); await state(FOUR);
   };
 
   // 6b. Whoever has not started in this round is waiting everywhere: in the Progress tab, in the left sidebar and on the agent's card. Block 3 checks the relay bar.
   const round = async () => {
-    w.webContents.sendInputEvent({ type: 'mouseMove', x: 640, y: 640 }); await secondRound(); await click('#rail-progress'); await waitFor(`document.querySelectorAll('.station').length === 4`, 3000);
+    w.webContents.sendInputEvent({ type: 'mouseMove', x: 640, y: 640 }); await secondRound(); await click('#tab-progress'); await waitFor(`document.querySelectorAll('.station').length === 4`, 3000);
     const progress = () => js<string[]>(`[...document.querySelectorAll('.station')].map(e => [...e.querySelector('.agent').innerText.split('\\n').filter(x => x.trim()), e.querySelector('.blip').dataset.mood, e.querySelector('.state svg') ? 'tick' : '-', e.querySelector('.agent').getAttribute('aria-label').split('.')[0]].join('|').replace(/\\d+ s/, 'N s'))`);
     const left = () => js<string[]>(`[...document.querySelectorAll('.chat-row')].map(e => [e.querySelector('small').textContent, e.querySelector('.blip').dataset.mood, e.querySelector('.text-good') ? 'tick' : '-', e.getAttribute('aria-label').split('.')[0], e.getAttribute('aria-description')].join('|'))`);
     assert.deepEqual((await progress()).map(x => x.replace('1 min N s', '1 min 1 s')), ['Planista|Praca oddana|1 min 1 s|Opus 5.6|done|tick|Planista, gotowe', 'Programista|pracuje|Poprawia gra.js|N s|Opus 5.6|writes|-|Programista, pracuje', 'Grafik|czeka|Czeka na zadanie|waiting|-|Grafik, czeka', 'Tester|czeka|Czeka na zadanie|waiting|-|Tester, czeka']);
@@ -396,7 +398,7 @@ export default async ({ w, js, screenshot, sleep, click, waitFor, menu }: Driver
     const f = path.join(process.argv.find(a => a.startsWith('--root='))!.slice(7), 'projekty', id); fs.mkdirSync(path.join(f, 'obrazki'), { recursive: true });
     fs.writeFileSync(path.join(f, 'index.html'), '<!doctype html><meta charset="utf-8"><title>Kot w porcie</title><body style="margin:0;height:100vh;display:grid;place-items:center;background:#f4d7a6;font:700 64px system-ui;color:#2b2140">Kot w porcie</body>'); fs.writeFileSync(path.join(f, 'gra.js'), '// gra\n'.repeat(200)); fs.writeFileSync(path.join(f, 'styl.css'), 'body{}'); fs.writeFileSync(path.join(f, 'obrazki', 'szalik.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#e0452b"/></svg>');
     entry({ id: 'z1', t: 'handover', from: 'coder', to: 'artist', title: 'Rudy kot', description: 'Kot ma nowy kolor.', points: [], files: [{ file: 'gra.js', how: 'modified' }, { file: 'obrazki/szalik.svg', how: 'created' }] }); entry({ id: 'z2', t: 'steps', who: 'artist', list: [['reads', 'gra.js'], ['clicks', 'Graj'], ['screen']], now: ['fixes', 'rysunki.js'], running: true });
-    await size(1440, 900, 1); await click('#rail-files'); await waitFor(`document.querySelectorAll('#files li').length === 4`, 5000);
+    await size(1440, 900, 1); await click('#tab-progress'); await waitFor(`document.getElementById('team')`, 5000);
     for (const theme of ['dark', 'light'] as const) {
       nativeTheme.themeSource = theme; await sleep(400);
       await click('#tab-files'); await waitFor(`document.querySelectorAll('#files li').length === 4`, 5000); await sleep(300); assert.deepEqual(await js(`[...document.querySelectorAll('#files .badge')].map(e => e.textContent)`), ['nowy', 'zmieniony'].sort((a, b) => b.localeCompare(a))); await screenshot(`tab-files-${theme}`);
@@ -463,8 +465,8 @@ export default async ({ w, js, screenshot, sleep, click, waitFor, menu }: Driver
     const esc = async (disappears: string) => { for (const type of ['keyDown', 'keyUp'] as const) w.webContents.sendInputEvent({ type, keyCode: 'Escape' }); await waitFor(`!document.querySelector('${disappears}')`, 3000); await sleep(200); };
     await check('conversation', [], '#middle header'); await menu(0); await sleep(200); await check('project menu', ['#menu'], '#middle header'); await esc('#menu');
     await click('#showSettings'); await waitFor(`document.getElementById('settings')`, 3000); await click('#settings [data-section=team]'); await sleep(200); await click('#agents [data-k=artist]'); await waitFor(`document.getElementById('backToAgents')`, 3000); await check('agent settings', ['#settings'], '#settings > div > header'); await click('#closeSettings'); await waitFor(`!document.getElementById('settings')`, 3000);
-    await click('#rail-progress'); await waitFor(`document.getElementById('handle')`, 3000); await sleep(300); await check('panel on the side', ['#panel', '#handle'], '#panel header'); await click('#collapsePanel'); await waitFor(`!document.getElementById('panel')`, 3000);
-    await size(1000, 700, 1); await click('#rail-preview'); await waitFor(`document.querySelector('#previewPanel iframe')`, 5000); await sleep(300); await check('panel on top', ['#panel'], '#panel header');
+    await click('#tab-progress'); await waitFor(`document.getElementById('handle')`, 3000); await sleep(300); await check('panel on the side', ['#panel', '#handle'], '#panel header'); await click('#collapsePanel'); await waitFor(`!document.getElementById('panel')`, 3000);
+    await size(1000, 700, 1); await click('#tab-preview'); await waitFor(`document.querySelector('#previewPanel iframe')`, 5000); await sleep(300); await check('panel on top', ['#panel'], '#middle header');
     await click('#previewPanel [aria-label="Powiększ"]'); await waitFor(`document.querySelector('#preview iframe')`, 5000); await sleep(400); await check('preview in the whole window', ['#preview'], '#preview > header'); await click('#phone'); await waitFor(`document.querySelector('#phone i')`, 3000); assert.deepEqual(await underIcons('#phone i', '#computer svg'), [true], 'the width pill in the preview covers the icon'); await click('#back'); await waitFor(`!document.getElementById('preview')`, 3000);
     await size(900, 580, 1); await state(TEN, { phase: 'idle', holder: null, finished: TEN }); await click('#tab-progress'); await waitFor(`document.querySelector('#changeLineup:enabled')`, 3000); await click('#changeLineup'); await waitFor(`document.querySelector('[role=dialog]')`, 3000); await sleep(300); await check('Zmień zespół', ['[role=dialog]'], '#middle header'); await esc('[role=dialog]');
     await click('#collapsePanel'); await size(1360, 860, 1); await click('#showSettings'); await waitFor(`document.getElementById('settings')`, 3000); await click('#settings [data-section=o]'); await sleep(200); await click('#showIntroduction'); await waitFor(`document.getElementById('next')`, 3000); await sleep(300); await check('introduction', [], '#intro'); await click('#next'); await waitFor(`document.getElementById('getStarted')`, 20000); await sleep(300); await check('introduction, step 2', [], '#intro'); await click('#getStarted'); await waitFor(`!document.getElementById('intro')`, 3000);

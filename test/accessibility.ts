@@ -9,7 +9,7 @@ export default async ({ w, js, sleep, click, menu, waitFor }: Driver) => {
   for (const m of ['dark', 'light'] as const) {
     nativeTheme.themeSource = m; await sleep(400); await click('.project-row', 0); await sleep(400); await examine('conversation');
     await click('.chat-row', 1); await sleep(300); await examine('chat with an agent'); await click('#team-chat'); await sleep(200);
-    for (const k of ['progress', 'files', 'preview']) { await click(k === 'progress' ? '#rail-progress' : `#tab-${k}`); await sleep(700); await examine(`panel: ${k}`); } await click('#collapsePanel'); await sleep(300);
+    for (const k of ['progress', 'files', 'preview']) { await click(`#tab-${k}`); await sleep(700); await examine(`panel: ${k}`); } await click('#collapsePanel'); await sleep(300);
     await menu(0); await sleep(200); await examine('menu'); await js(`document.getElementById('menu').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await sleep(200);
     await click('#newProject'); await sleep(300); await examine('new project');
     // Entrance animations make texts lighter, so the check waits until they end.

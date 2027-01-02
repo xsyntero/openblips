@@ -16,7 +16,7 @@ export default async ({ w, js, screenshot, sleep, click, waitFor }: Driver) => {
   s('entry', { id: 'x3', t: 'steps', who: 'artist', time: t, list: [['looksThrough'], ['reads', 'rysunki.js'], ['opensDesktop'], ['clicks', 'Graj'], ['screen']], now: ['fixes', 'rysunki.js'], running: true });
   await js(`document.getElementById('list').scrollTop = 1e6`); await sleep(1200); await screenshot('work'); console.log('overflows', await overflowText());
   // The panel on the right: three tabs, then collapsing.
-  await click('#rail-progress'); await sleep(700); await screenshot('progress'); await click('#tab-files'); await waitFor(`document.querySelector('#files li')`, 5000); await sleep(400); await screenshot('files');
+  await click('#tab-progress'); await sleep(700); await screenshot('progress'); await click('#tab-files'); await waitFor(`document.querySelector('#files li')`, 5000); await sleep(400); await screenshot('files');
   await click('#tab-preview'); await waitFor(`document.querySelector('#previewPanel iframe')`, 5000); await sleep(1500); await screenshot('preview-in-panel'); console.log('overflows', await overflowText()); await click('#collapsePanel'); await sleep(500);
   // A chat with one agent and its trace in the team conversation.
   await click('.chat-row[data-k=artist]'); await sleep(600); await screenshot('agent-chat'); console.log('overflows', await overflowText());
