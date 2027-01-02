@@ -9,7 +9,6 @@ import { Sidebar } from './sidebar.tsx';
 import { Middle } from './screens.tsx';
 import { Conversation } from './conversation.tsx';
 import { Panel, PanelTabs, OUTSIDE_PANEL, Relay } from './team.tsx';
-import { Settings } from './settings.tsx';
 import { Blocker, Introduction } from './introduction.tsx';
 import { UpdateOverlay } from './update.tsx';
 import { SpeechDialog } from './dictation.tsx';
@@ -40,12 +39,12 @@ function Preview({ address }: { address: string }) {
 /** The state of the team next to the name. In a narrow header only a screen reader gets it: the bar below and the sidebar show the same. */
 const SENTENCE = 'sr-only @[540px]:not-sr-only @[540px]:min-w-0 @[540px]:truncate text-[14px] text-quiet';
 export function AppWindow() {
-  const done = useStore(s => s.done && !!s.state), active = useStore(s => s.active), isNew = active === null, blocker = useStore(s => !s.claude.ok && !s.section), intro = useStore(s => s.intro), section = useStore(s => s.section), state = useStore(s => s.state), roles = useStore(s => s.roles), address = useStore(s => s.preview), panel = useStore(s => s.panel), width = useStore(s => s.panelWidth), chat = useStore(s => s.chat), project = useStore(s => s.view === 'project'), wideView = useWideView();
+  const done = useStore(s => s.done && !!s.state), active = useStore(s => s.active), isNew = active === null, blocker = useStore(s => !s.claude.ok && !s.section), intro = useStore(s => s.intro), state = useStore(s => s.state), roles = useStore(s => s.roles), address = useStore(s => s.preview), panel = useStore(s => s.panel), width = useStore(s => s.panelWidth), chat = useStore(s => s.chat), project = useStore(s => s.view === 'project' && !s.section), wideView = useWideView();
   const name = state?.name || state?.title; useEffect(() => { document.title = name ? `${name} – OpenBlips` : 'OpenBlips'; }, [name]);
   const shortcuts = useRef<(e: KeyboardEvent) => void>(undefined); useEffect(() => { const f = (e: KeyboardEvent) => shortcuts.current?.(e); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
   if (!done) return <div className="drag-region h-full" />;
   const beside = wideView && panel, a = chat && inRound(state!, chat);
-  shortcuts.current = e => { if (!e.ctrlKey || e.altKey || e.shiftKey || intro || blocker || address || isUpdating()) return; const what = ({ n: () => { set({ section: null, agent: null }); newProject(); }, ',': () => openSettings(), k: () => document.getElementById('search')?.focus(), b: () => section || !project || setPanel({ panel: !panel }) } as Record<string, () => unknown>)[e.key.toLowerCase()]; if (what) { e.preventDefault(); what(); } };
+  shortcuts.current = e => { if (!e.ctrlKey || e.altKey || e.shiftKey || intro || blocker || address || isUpdating()) return; const what = ({ n: () => { set({ section: null, agent: null }); newProject(); }, ',': () => openSettings(), k: () => { set({ section: null, agent: null, scope: 'everywhere' }); setTimeout(() => document.getElementById('search')?.focus()); }, b: () => !project || setPanel({ panel: !panel }) } as Record<string, () => unknown>)[e.key.toLowerCase()]; if (what) { e.preventDefault(); what(); } };
   return <Hints><div id="window" className="grid h-full grid-rows-[minmax(0,1fr)] py-(--gap) pr-(--gap)" style={{ gridTemplateColumns: `var(--side) minmax(0,1fr)${project && beside ? ` calc(clamp(320px, ${width}px, calc(100vw - ${OUTSIDE_PANEL}px)) + var(--gap))` : ''}` }}>
     <div className="drag-region fixed inset-x-0 top-0 h-(--gap)" />
     <Sidebar />
@@ -60,7 +59,6 @@ export function AppWindow() {
     {project && beside && <div className="grid min-h-0 pl-(--gap)"><Panel /></div>}
     {project && panel && !wideView && <div className="fixed top-[calc(var(--gap)+55px)] right-(--gap) bottom-(--gap) z-10 w-[min(420px,calc(100vw-120px))] rounded-[22px] shadow-[0_0_0_1px_var(--line-strong),-12px_0_32px_-12px_rgb(0_0_0/.3)] short:top-[calc(var(--gap)+44px)]"><Panel overlay /></div>}
     <AnimatePresence>{address && <Preview key="preview" address={address} />}</AnimatePresence>
-    <Settings />
     <SpeechDialog />
     {intro ? <Introduction /> : blocker && <Blocker />}
     <UpdateOverlay />

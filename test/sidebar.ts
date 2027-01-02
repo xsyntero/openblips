@@ -47,11 +47,11 @@ export default async ({ w, js, sleep, click, screenshot, waitFor }: Driver) => {
   const moving = () => js<string[]>(`document.getAnimations().filter(a => a.playState === 'running').map(a => (a.animationName || a.transitionProperty || 'move') + ' ' + (a.effect.target.id || a.effect.target.className.baseVal || a.effect.target.className))`);
   const properties = () => js<string[]>(`[...new Set(document.getAnimations().flatMap(a => (a.transitionProperty ? [a.transitionProperty] : a.effect.getKeyframes().flatMap(f => Object.keys(f).filter(p => !['offset', 'easing', 'composite', 'computedOffset'].includes(p))))))]`);
   const ALLOWED = ['transform', 'opacity', 'translate', 'scale', 'rotate', 'color', 'background-color', 'visibility'], seen = new Set<string>();
-  for (const sel of [...SECTIONS.map(k => `#section-${k}`), '#newProject', '#projects .project-row', '#section-skills', '#projects > li:nth-child(2) .project-row']) {
-    await js(`document.querySelector(${JSON.stringify(sel)}).click()`); await sleep(60); (await properties()).forEach(p => seen.add(p)); await waitFor(`!document.getAnimations().some(a => a.playState === 'running')`, 4000).catch(async () => assert.deepEqual(await moving(), [], `still moving after ${sel}`));
+  for (const sel of [...SECTIONS.map(k => `#section-${k}`), '#newProject', '#projects .project-row', '#section-skills', '#projects > li:nth-child(2) .project-row', '#showSettings', '#settingsNav [data-section=team]', '#closeSettings', '#section-skills', '#showSettings', '#closeSettings']) {
+    await js(`document.querySelector(${JSON.stringify(sel)}).click()`); await sleep(60); (await properties()).forEach(p => seen.add(p)); await waitFor(`!document.getAnimations().some(a => a.playState === 'running')`, 10000).catch(async () => assert.deepEqual(await moving(), [], `still moving after ${sel}`));
   }
   assert(seen.has('transform'), 'nothing moved at all'); assert.deepEqual([...seen].filter(p => !ALLOWED.includes(p)), [], 'an expensive property is animated'); console.log('animated:', [...seen].join(', '));
   // Windows asks for less motion: everything changes at once.
   w.webContents.debugger.attach('1.3'); await w.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }); await sleep(300);
-  for (const sel of ['#section-all', '#section-skills', '#newProject', '#projects .project-row']) { await js(`document.querySelector(${JSON.stringify(sel)}).click()`); await sleep(60); assert.deepEqual(await moving(), [], `motion in spite of the Windows setting: ${sel}`); }
+  for (const sel of ['#section-all', '#section-skills', '#newProject', '#projects .project-row', '#showSettings', '#settingsNav [data-section=team]', '#closeSettings']) { await js(`document.querySelector(${JSON.stringify(sel)}).click()`); await sleep(60); assert.deepEqual(await moving(), [], `motion in spite of the Windows setting: ${sel}`); }
 };

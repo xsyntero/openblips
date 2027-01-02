@@ -10,6 +10,7 @@ import { simplify } from '../../src/search.ts';
 import { projectStatus, whenText, T } from '../text.ts';
 import { agentIcon, clsx, Face, Faces, FIELD, lookOf, Menu, MenuItem, Modal, Small, Toggle } from './primitives.tsx';
 import { atTime, routineWhen } from './routines.tsx';
+import { SettingsScreen } from './settings.tsx';
 import { SkillContent, type AnySkill } from './skill-content.tsx';
 import { WebSkillWindow } from './web-skill.tsx';
 import type { AgentKey } from '../../src/shared/agents.ts';
@@ -86,12 +87,17 @@ function AllSkills() {
 }
 /** Where each view stands in the sidebar, from the top: a new one comes from that side. */
 const ORDER: View[] = ['all', 'routines', 'skills', 'project'], SCREENS = { all: AllProjects, routines: AllRoutines, skills: AllSkills };
-/** The inside of the middle island. The old screen is gone at once and the new one glides in over 16 px. */
+const HIDDEN = { contentVisibility: 'hidden', visibility: 'hidden' } as const;
+/** The inside of the middle island. The old screen is gone at once and the new one glides in over 16 px. The settings come from the side, and what they cover waits underneath as it was. */
 export function Middle({ children }: { children: ReactNode }) {
-  const view = useStore(s => s.view), box = useRef<HTMLDivElement>(null), before = useRef(view), Screen = view === 'project' ? null : SCREENS[view];
-  useLayoutEffect(() => { const from = before.current; before.current = view; if (from === view) return; const a = play(box.current!.lastElementChild!.matches('.section-screen') ? box.current!.lastElementChild : box.current!.firstElementChild, [{ transform: `translateY(${ORDER.indexOf(view) > ORDER.indexOf(from) ? 16 : -16}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240 }); return () => a?.cancel(); }, [view]);
+  const view = useStore(s => s.view), settings = useStore(s => !!s.section), box = useRef<HTMLDivElement>(null), before = useRef({ view, settings }), Screen = view === 'project' ? null : SCREENS[view];
+  useLayoutEffect(() => {
+    const from = before.current; before.current = { view, settings }; if (settings || (from.view === view && !from.settings)) return;
+    const a = play(box.current!.querySelector(':scope > .section-screen') ?? box.current!.firstElementChild, [{ transform: from.view === view ? 'translateX(-18px)' : `translateY(${ORDER.indexOf(view) > ORDER.indexOf(from.view) ? 16 : -16}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240 }); return () => a?.cancel();
+  }, [view, settings]);
   return <div id="middle" ref={box} className="island relative min-h-0 min-w-0 overflow-hidden rounded-[22px] [--base:var(--surface)]">
-    <div className="absolute inset-0 flex flex-col" inert={!!Screen} style={Screen ? { contentVisibility: 'hidden', visibility: 'hidden' } : undefined}>{children}</div>
-    {Screen && <div key={view} className="section-screen absolute inset-0 flex flex-col"><div className="drag-region h-9 flex-none" /><Screen /></div>}
+    <div className="absolute inset-0 flex flex-col" inert={!!Screen || settings} style={Screen || settings ? HIDDEN : undefined}>{children}</div>
+    {Screen && <div key={view} className="section-screen absolute inset-0 flex flex-col" inert={settings} style={settings ? HIDDEN : undefined}><div className="drag-region h-9 flex-none" /><Screen /></div>}
+    {settings && <SettingsScreen />}
   </div>;
 }

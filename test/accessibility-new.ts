@@ -13,7 +13,7 @@ export default async ({ w, js, sleep, click, menu, waitFor }: Driver) => {
     await open('#model'); await examine('model picker'); await esc();
     await js(`(() => { const p = document.getElementById('search'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(p, 'odpowiedz 3'); p.dispatchEvent(new Event('input', { bubbles: true })); })()`); await sleep(500); await examine('search'); await click('#searchClear'); await sleep(300);
     await menu(1, 'menuRoutines'); await sleep(600); await examine('routines: list'); await click('#newRoutine'); await sleep(300); await examine('routines: form'); await esc();
-    await click('#showSettings'); await sleep(600); for (const d of ['work', 'data', 'team']) { await click(`#settings [data-section=${d}]`); await sleep(700); await examine(`settings: ${d}`); }
+    await click('#showSettings'); await sleep(600); for (const d of ['work', 'data', 'team']) { await click(`#settingsNav [data-section=${d}]`); await sleep(700); await examine(`settings: ${d}`); }
     await click('#agents [data-k=planner]'); await sleep(700); for (let i = 0, n = await js<number>(`document.querySelectorAll('#settings [role=tab]').length`); i < n; i++) { await click('#settings [role=tab]', i); await sleep(600); assert.equal(await js(`document.querySelectorAll('#settings [role=tab]')[${i}].getAttribute('aria-selected')`), 'true'); await examine(`agent: ${await js(`document.querySelectorAll('#settings [role=tab]')[${i}].innerText`)}`); }
     await js('location.reload()'); await sleep(900); await waitFor(`document.querySelector('.project-row')`, 4000); await js(`${fs.readFileSync(path.join(Z, 'axe.min.js'), 'utf8')}\n; 1`);
   }

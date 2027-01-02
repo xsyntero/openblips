@@ -14,9 +14,9 @@ export default async ({ w, js, sleep, click, menu, waitFor }: Driver) => {
     await click('#newProject'); await sleep(300); await examine('new project');
     // Entrance animations make texts lighter, so the check waits until they end.
     await click('#showSettings'); await sleep(600); w.webContents.send('event', 'limit', { when: Date.now(), fiveHours: { count: .42, resetsAt: Date.now() / 1000 + 7200 }, week: { count: .93, resetsAt: Date.now() / 1000 + 3e5 } }, null);
-    for (const d of ['general', 'look', 'claude', 'o', 'team']) { await click(`#settings [data-section=${d}]`); await sleep(700); await examine(`settings: ${d}`); }
+    for (const d of ['general', 'look', 'claude', 'o', 'team']) { await click(`#settingsNav [data-section=${d}]`); await sleep(700); await examine(`settings: ${d}`); }
     await click('#agents [data-k=builder]'); await sleep(700); await examine('editing an agent'); await click('#backToAgents'); await sleep(400); await click('#addAgent'); await sleep(700); await examine('new agent'); await click('#backToAgents'); await sleep(300);
-    await click('#settings [data-section=o]'); await sleep(400); await click('#showIntroduction'); await sleep(2500); await examine('introduction: team'); await click('#next'); await sleep(900); await examine('introduction: Claude'); await click('#getStarted'); await waitFor(`!document.getElementById('intro')`, 3000); await sleep(300);
+    await click('#settingsNav [data-section=o]'); await sleep(400); await click('#showIntroduction'); await sleep(2500); await examine('introduction: team'); await click('#next'); await sleep(900); await examine('introduction: Claude'); await click('#getStarted'); await waitFor(`!document.getElementById('intro')`, 3000); await sleep(300);
     w.webContents.send('event', 'update', m === 'dark' ? '9.9.8' : '9.9.9', null); await sleep(700); await examine('new version card');
   }
   ipcMain.removeHandler('installUpdate'); ipcMain.handle('installUpdate', () => new Promise(() => {})); await click('#startUpdate'); await sleep(900); for (const m of ['light', 'dark'] as const) { nativeTheme.themeSource = m; await sleep(400); await examine('update overlay'); }

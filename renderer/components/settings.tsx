@@ -1,8 +1,8 @@
-// Full window settings: sections on the left, content on the right. The "Team" section also opens the agent editor.
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { Dialog } from 'radix-ui';
+// Settings: the sections take the place of the projects in the sidebar, the content is in the middle. The "Team" section also opens the agent editor.
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { ArrowLeft, ChevronRight, Database, Info, Palette, Plus, RotateCw, SlidersHorizontal, UsersRound, Workflow } from 'lucide-react';
-import { useStore, set, closeSettings, changeLanguage, changeTeamModel, saveBackup, loadBackup, changeMode, changeSetting, checkClaude, checkForUpdates, projectsFolder, page, signInNow, startUpdate, dontWait } from '../store.ts';
+import { play } from '../motion.ts';
+import { isUpdating, useStore, set, closeSettings, changeLanguage, changeTeamModel, saveBackup, loadBackup, changeMode, changeSetting, checkClaude, checkForUpdates, projectsFolder, page, signInNow, startUpdate, dontWait } from '../store.ts';
 import { fromButton } from './update.tsx';
 import { momentOf, due, T } from '../text.ts';
 import { LANGUAGES } from '../../src/i18n.ts';
@@ -12,7 +12,7 @@ import { Agent, ScopeChoice } from './agent.tsx';
 import { ModelList, ProjectRow } from './model.tsx';
 import { clsx, AgentName, FIELD, Toggle, Face, Choice } from './primitives.tsx';
 import { Connect } from './introduction.tsx';
-import { Toast } from './projects.tsx';
+import { Ball, Tongue } from './tongue.tsx';
 import { Wordmark, LogoMark } from './logo.tsx';
 import { MintButton, SpeechProgress } from './dictation.tsx';
 import { deleteSpeech, stopDownload } from '../dictation.ts';
@@ -93,16 +93,23 @@ function AboutApp() {
 }
 const CONTENT = { general: General, look: Appearance, team: Team, work: WorkSection, claude: Claude, data: DataSection, o: AboutApp };
 
-export function Settings() {
-  const section = useStore(s => s.section), agent = useStore(s => s.agent), stateRange = useStore(s => s.scope), isHere = useStore(s => !!s.active && !!s.agent && !!s.state?.lineup.includes(s.agent)), onlyHere = useStore(s => !!s.projectAgents[s.agent!]?.onlyHere), scope = onlyHere || (isHere && stateRange === 'project') ? 'project' : 'everywhere', project = useStore(s => s.projects[s.active!]?.name), Content = CONTENT[section!], scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => { scroller.current?.scrollTo(0, 0); }, [section, agent]);
-  return <Dialog.Root open={!!section} onOpenChange={o => !o && closeSettings()}><Dialog.Portal>{section && <Dialog.Content id="settings" aria-describedby={undefined} onOpenAutoFocus={e => { e.preventDefault(); document.querySelector<HTMLElement>('#settings [aria-current]')?.focus(); }} onCloseAutoFocus={e => e.preventDefault()} onEscapeKeyDown={e => { if (agent) { e.preventDefault(); set({ agent: null }); } }} onInteractOutside={e => e.preventDefault()} className="modal no-drag fixed inset-0 z-20 grid grid-cols-[272px_minmax(0,1fr)] bg-surface outline-none">
-    <aside className="flex min-h-0 flex-col border-r border-line bg-side"><header className="drag-region flex h-13 flex-none items-center px-3"><button type="button" id="closeSettings" className="no-drag flex h-8 items-center gap-1.5 rounded-full pr-3.5 pl-2.5 text-quiet hover:bg-tint hover:text-ink" onClick={closeSettings}><ArrowLeft size={16} />{T.backToSettings}</button></header>
-      <Dialog.Title className="px-5 pt-1 pb-3 text-[19px] font-semibold tracking-[-.015em]">{T.settings}</Dialog.Title>
-      <nav aria-label={T.settings} className="flex-1 px-2"><ul className="grid gap-0.5">{(Object.entries(SECTIONS) as [Section, ComponentType<{ size: number }>][]).map(([k, Z]) => <li key={k}><button type="button" data-section={k} aria-current={section === k ? 'page' : undefined} className={clsx('flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left font-medium transition-colors', section === k ? 'bg-[color-mix(in_srgb,var(--ink)_9%,transparent)]' : 'text-quiet hover:bg-tint hover:text-ink')} onClick={() => set({ section: k, agent: null })}><Z size={17} />{T.sections[k]}</button></li>)}</ul></nav><Toast /></aside>
-    <div className="flex min-h-0 flex-col [--base:var(--surface)]"><header className="drag-region h-13 flex-none" />
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto"><div className="mx-auto max-w-[800px] px-10 pb-14">
-        {agent && <button type="button" id="backToAgents" className="-ml-2.5 mb-1 flex h-8 items-center gap-1.5 rounded-full pr-3.5 pl-2 text-quiet hover:bg-tint hover:text-ink" onClick={() => set({ agent: null })}><ArrowLeft size={16} />{T.sections.team}</button>}
-        <h2 className="mb-5 text-[26px] leading-tight font-semibold tracking-[-.02em]">{agent ? (agent === 'new' ? T.newAgent : T.editAgent) : T.sections[section]}</h2>{agent && isHere && !onlyHere && <div className="-mt-2 mb-7 flex flex-wrap items-center gap-x-4 gap-y-2"><ScopeChoice scope={scope} />{scope === 'project' && <span className="min-w-0 truncate text-[13.5px] text-quiet">{project}</span>}</div>}{agent ? <Agent key={`${agent}:${scope}`} k={agent} scope={scope} /> : <Content />}</div></div></div>
-  </Dialog.Content>}</Dialog.Portal></Dialog.Root>;
+/** The list of settings sections. It takes the place of the projects in the sidebar. */
+export function SettingsNav() {
+  const section = useStore(s => s.section), latest = useRef<Section>('general'), list = Object.keys(SECTIONS) as Section[]; if (section) latest.current = section; const at = list.indexOf(latest.current);
+  return <><header className="drag-region flex h-[58px] flex-none items-center px-3 short:h-12"><button type="button" id="closeSettings" className="btn on-backdrop small no-drag" onClick={closeSettings}><ArrowLeft size={15} />{T.backToProjects}</button></header>
+    <h1 className="flex-none px-5.5 pt-2 pb-3 text-[20px] font-semibold tracking-[-.02em] short:pt-0 short:pb-2">{T.settings}</h1>
+    <nav id="settingsNav" aria-label={T.settings} className="relative grid flex-none auto-rows-(--sec) pl-2"><Tongue at={at} />
+      {list.map(k => { const Icon = SECTIONS[k]; return <button key={k} type="button" data-section={k} className="section-row" aria-current={section === k ? 'page' : undefined} onClick={() => set({ section: k, agent: null })}><Icon size={18} /><span>{T.sections[k]}</span></button>; })}<Ball at={at} /></nav></>;
+}
+/** The chosen section, or the editor of an agent, in the middle island. Escape goes one step back: from an agent to the team, from a section to where you were. */
+export function SettingsScreen() {
+  const section = useStore(s => s.section)!, agent = useStore(s => s.agent), stateRange = useStore(s => s.scope), isHere = useStore(s => !!s.active && !!s.agent && !!s.state?.lineup.includes(s.agent)), onlyHere = useStore(s => !!s.projectAgents[s.agent!]?.onlyHere), scope = onlyHere || (isHere && stateRange === 'project') ? 'project' : 'everywhere', project = useStore(s => s.projects[s.active!]?.name), Content = CONTENT[section], scroller = useRef<HTMLDivElement>(null), page = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { scroller.current!.scrollTo(0, 0); const a = play(page.current, [{ transform: 'translateX(18px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240 }); return () => a?.cancel(); }, [section, agent]);
+  useEffect(() => { document.querySelector<HTMLElement>('#settingsNav [aria-current]')?.focus(); }, []);
+  // A dialog or a menu on top takes Escape first and marks the event as used.
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key !== 'Escape' || e.defaultPrevented || isUpdating()) return; agent ? set({ agent: null }) : closeSettings(); }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, [agent]);
+  return <section id="settings" aria-label={T.settings} className="absolute inset-0 flex flex-col"><div className="drag-region h-9 flex-none" />
+    <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto"><div ref={page} className="mx-auto max-w-[880px] px-[clamp(28px,4vw,64px)] pt-2 pb-14">
+      {agent && <button type="button" id="backToAgents" className="-ml-2.5 mb-1 flex h-8 items-center gap-1.5 rounded-full pr-3.5 pl-2 text-quiet hover:bg-tint hover:text-ink" onClick={() => set({ agent: null })}><ArrowLeft size={16} />{T.sections.team}</button>}
+      <h2 className="mb-5 text-[28px] leading-[1.15] font-semibold tracking-[-.03em]">{agent ? (agent === 'new' ? T.newAgent : T.editAgent) : T.sections[section]}</h2>{agent && isHere && !onlyHere && <div className="-mt-2 mb-7 flex flex-wrap items-center gap-x-4 gap-y-2"><ScopeChoice scope={scope} />{scope === 'project' && <span className="min-w-0 truncate text-[13.5px] text-quiet">{project}</span>}</div>}{agent ? <Agent key={`${agent}:${scope}`} k={agent} scope={scope} /> : <Content />}</div></div></section>;
 }
