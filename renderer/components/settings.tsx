@@ -109,7 +109,7 @@ export function SettingsScreen() {
   // A dialog or a menu on top takes Escape first and marks the event as used.
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key !== 'Escape' || e.defaultPrevented || isUpdating()) return; agent ? set({ agent: null }) : closeSettings(); }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, [agent]);
   return <section id="settings" aria-label={T.settings} className="absolute inset-0 flex flex-col"><div className="drag-region h-9 flex-none" />
-    <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto"><div ref={page} className="mx-auto max-w-[880px] px-[clamp(28px,4vw,64px)] pt-2 pb-14">
+    <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"><div ref={page} className="mx-auto max-w-[880px] px-[clamp(28px,4vw,64px)] pt-2 pb-14">
       {agent && <button type="button" id="backToAgents" className="-ml-2.5 mb-1 flex h-8 items-center gap-1.5 rounded-full pr-3.5 pl-2 text-quiet hover:bg-tint hover:text-ink" onClick={() => set({ agent: null })}><ArrowLeft size={16} />{T.sections.team}</button>}
       <h2 className="mb-5 text-[28px] leading-[1.15] font-semibold tracking-[-.03em]">{agent ? (agent === 'new' ? T.newAgent : T.editAgent) : T.sections[section]}</h2>{agent && isHere && !onlyHere && <div className="-mt-2 mb-7 flex flex-wrap items-center gap-x-4 gap-y-2"><ScopeChoice scope={scope} />{scope === 'project' && <span className="min-w-0 truncate text-[13.5px] text-quiet">{project}</span>}</div>}{agent ? <Agent key={`${agent}:${scope}`} k={agent} scope={scope} /> : <Content />}</div></div></section>;
 }

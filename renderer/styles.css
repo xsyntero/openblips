@@ -99,8 +99,9 @@
 .tongue::after{top:100%;background:radial-gradient(circle at 0 100%,transparent 13px,var(--line) 13.4px 14px,var(--surface) 14.4px)}
 .tongue.of-card{bottom:8px}
 /* The two contents of the sidebar: the projects and the settings pass each other by 28 px. */
-.side-pane{position:absolute;inset:0;display:flex;flex-direction:column;transition:transform .26s cubic-bezier(.2,.8,.3,1),opacity .18s,visibility .26s}
-.side-pane[data-away]{transform:translateX(-28px);opacity:0;visibility:hidden}
+.side-pane{position:absolute;inset:0;display:flex;flex-direction:column;transition:transform .26s cubic-bezier(.2,.8,.3,1),opacity .18s}
+/* No visibility here: it is inherited, so even as a transition it made the browser work out the styles of the whole pane in every frame. The pane is inert, and at no opacity it is not drawn. */
+.side-pane[data-away]{transform:translateX(-28px);opacity:0;pointer-events:none}
 .tongue.of-section{left:8px;bottom:auto;height:var(--sec);border-radius:13px 0 0 13px;transform:translateY(calc(var(--at) * var(--sec)));transition:transform .34s cubic-bezier(.3,1.25,.5,1),opacity .2s}
 .tongue.of-section[data-out]{transform:translate(44px,calc(var(--at) * var(--sec)));opacity:0}
 .section-row{position:relative;z-index:1;display:flex;align-items:center;gap:12px;padding:0 40px 0 14px;border-radius:12px;color:var(--quiet);font-weight:550;text-align:left;transition:color .15s}
