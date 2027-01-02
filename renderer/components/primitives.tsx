@@ -1,11 +1,13 @@
 // Shared building blocks: agent faces, menus, tooltips, dialogs. Behavior from Radix, patterns from shadcn/ui.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { DropdownMenu, Tooltip, Dialog, Switch } from 'radix-ui';
 import { clsx } from 'clsx';
 import { Brush, Gamepad2, Hammer, Map, ScanSearch, X, FilePen, BookOpen, Monitor, Smartphone, MousePointerClick, TextCursorInput, Image, Keyboard, Shapes, Type, ScanEye, Search, Check, Puzzle, GraduationCap, Globe, Sparkles, Library, ChartColumn, AudioLines, SpellCheck, Languages, SquareTerminal, Wrench, type LucideIcon, type LucideProps } from 'lucide-react';
 import { useStore } from '../store.ts';
 import { duration, T } from '../text.ts';
-import { Blip, type Mood } from './blip.tsx';
+import { film } from '../motion.ts';
+import { COLORS } from '../../src/appearance.ts';
+import { Blip, picture, type Mood } from './blip.tsx';
 import type { AgentKey } from '../../src/shared/agents.ts';
 import type { Activity, AgentState, AgentStatus, FileChange as Change } from '../../src/shared/conversation.ts';
 
@@ -28,12 +30,16 @@ const MOOD = (state: AgentStatus | undefined, now: Activity | undefined): Mood =
 export function Face({ k, state, now, size = 36, icon = false, celebrating = false, className }: { k: AgentKey; state?: AgentStatus | undefined; now?: Activity | undefined; size?: number; icon?: boolean; celebrating?: boolean | undefined; className?: string | undefined }) {
   const head = useStore(s => s.roles[k]!.head), Icon = agentIcon(k), [freshly, setFreshly] = useState(false), finish = state === 'finished';
   useEffect(() => { if (!finish) return setFreshly(true); const t = setTimeout(() => setFreshly(false), 4500); return () => clearTimeout(t); }, [finish]);
-  const alive = !STILL && (celebrating || state === 'working' || state === 'asks' || (finish && freshly));
-  return <span className={clsx(`ag-${k} relative inline-block flex-none`, className)} style={{ width: size, height: size }} aria-hidden="true">
-    <Blip head={head} size={size} mood={celebrating ? 'party' : MOOD(state, now)} alive={alive} />
+  const alive = !STILL && (celebrating || state === 'working' || state === 'asks' || (finish && freshly)), mood = celebrating ? 'party' : MOOD(state, now), box = useRef<HTMLSpanElement>(null);
+  // The update scene keeps its own clock, shared by three programs, so it stays as it is.
+  useLayoutEffect(() => { if (alive && !box.current!.closest('.update-scene')) film(box.current!); }, [alive, mood, head]);
+  return <span ref={box} className={clsx(`ag-${k} relative inline-block flex-none`, className)} style={{ width: size, height: size }} aria-hidden="true">
+    <Blip head={head} size={size} mood={mood} alive={alive} />
     {icon && <span className="absolute -right-2 -bottom-1.5 grid place-items-center rounded-full bg-[var(--base,var(--surface))] text-at" style={{ width: size * .42, height: size * .42 }}><Icon size={size * .3} strokeWidth={2.4} /></span>}
   </span>;
 }
+/** A small face that only stands there: one picture instead of a drawing of a dozen elements. For lists with many of them. */
+export const Small = ({ k, size, className }: { k: AgentKey; size: number; className?: string | undefined }) => { const { head, color } = useStore(s => s.roles[k]!); return <img src={picture(head, COLORS[color][0])} width={size} height={size * 122 / 110} style={{ marginTop: -size * 12 / 110 }} className={clsx('small-face max-w-none flex-none', className)} alt="" draggable={false} />; };
 export const AgentName = ({ k, className }: { k: AgentKey; className?: string | undefined }) => <b className={clsx(`ag-${k} font-semibold text-at`, className)}>{useStore(s => s.roles[k]!.name)}</b>;
 
 /** The work clock: it ticks only for the one who is working. */

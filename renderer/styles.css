@@ -17,6 +17,7 @@
   --on-solid:light-dark(#ffffff,#1a191c);
   --good:light-dark(#1b7a50,#5fd39c);
   --bad:light-dark(#c23b22,#ff8a6b);
+  --mint:#98f5e1;--mint-line:light-dark(#0b6b5b,#98f5e1);     /* the mint alone is too pale on a light background, so rings and bars take --mint-line */
   --sheen:light-dark(rgb(255 255 255/.9),rgb(255 255 255/.12));
   --backdrop:light-dark(#efedf3,#111013);
   --shade:light-dark(rgb(40 30 70/.22),rgb(0 0 0/.6));
@@ -32,7 +33,7 @@
   --font-sans:"Onest Variable","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
   --color-backdrop:var(--backdrop);--color-surface:var(--surface);--color-side:var(--side);--color-raised:var(--raised);--color-elevated:var(--elevated);--color-tint:var(--tint);
   --color-line:var(--line);--color-line-strong:var(--line-strong);--color-ink:var(--ink);--color-quiet:var(--quiet);--color-solid:var(--solid);--color-on-solid:var(--on-solid);
-  --color-good:var(--good);--color-bad:var(--bad);--color-a:var(--a);--color-at:var(--at);
+  --color-good:var(--good);--color-bad:var(--bad);--color-a:var(--a);--color-at:var(--at);--color-mint:var(--mint);--color-mint-line:var(--mint-line);
   /* A bridge to shadcn: components taken from shadcn, Watermelon and prompt-kit (renderer/ui) look for these names and get our colors. */
   --color-background:var(--surface);--color-foreground:var(--ink);--color-card:var(--raised);--color-card-foreground:var(--ink);--color-popover:var(--elevated);--color-popover-foreground:var(--ink);
   --color-primary:var(--solid);--color-primary-foreground:var(--on-solid);--color-secondary:var(--tint);--color-secondary-foreground:var(--ink);--color-muted:var(--tint);--color-muted-foreground:var(--quiet);
@@ -80,10 +81,10 @@
 .link{color:var(--quiet);font-weight:550;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:4px}
 .link:hover{color:var(--ink)}
 
-/* Live text (pattern: prompt-kit, MIT) */
-.live-text{background:linear-gradient(90deg,var(--quiet) 40%,var(--ink) 50%,var(--quiet) 60%) 100% 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:live-text 2.4s linear infinite}
+/* Live text (pattern: prompt-kit, MIT). It and the dots move 24 times a second, like the agents (renderer/motion.ts). */
+.live-text{background:linear-gradient(90deg,var(--quiet) 40%,var(--ink) 50%,var(--quiet) 60%) 100% 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:live-text 2.4s steps(58) infinite}
 @keyframes live-text{to{background-position:0 0}}
-.dots{display:inline-flex;gap:4px}.dots i{width:5px;height:5px;border-radius:9px;background:var(--a);animation:dot 1.2s infinite}
+.dots{display:inline-flex;gap:4px}.dots i{width:5px;height:5px;border-radius:9px;background:var(--a);animation:dot 1.2s steps(9) infinite}
 .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
 @keyframes dot{0%,60%,100%{opacity:.3}30%{opacity:1}}
 .rise{animation:rise .28s cubic-bezier(.2,.8,.3,1)}

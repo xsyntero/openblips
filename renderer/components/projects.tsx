@@ -6,7 +6,7 @@ import { useStore, set, open, newProject, remove, files, rename, pin, searchConv
 import { forSidebar } from '../order.ts';
 import { simplify } from '../../src/search.ts';
 import { activity, capitalize, whenText, stateName, projectStatus, agentState, inRound, T } from '../text.ts';
-import { clsx, Menu, Modal, Hint, MenuItem, Face } from './primitives.tsx';
+import { clsx, Menu, Modal, Hint, MenuItem, Face, Small } from './primitives.tsx';
 import { Wordmark, LogoMark } from './logo.tsx';
 import { VersionCard } from './update.tsx';
 import { RoutineCard, Routines } from './routines.tsx';
@@ -27,7 +27,7 @@ function Conversations({ name }: { name: string }) {
   if (n < 2) return null;
   return <ul id="conversations" aria-label={T.chats(name)} className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-0.5">
     <li><button type="button" id="team-chat" className={clsx(CONVERSATION, chat === null ? SELECTED : 'hover:bg-tint')} aria-current={chat === null || undefined} onClick={() => openChat(null)}>
-      <span className="faces grid size-[34px] flex-none grid-cols-[16px_16px] place-content-center gap-px" aria-hidden="true">{lineup.slice(0, n > 4 ? 3 : 4).map(k => <Face key={k} k={k} size={16} />)}{n > 4 && <span className="rest grid place-items-center text-[11px] leading-none text-quiet">+{n - 3}</span>}</span>
+      <span className="faces grid size-[34px] flex-none grid-cols-[16px_16px] place-content-center gap-px" aria-hidden="true">{lineup.slice(0, n > 4 ? 3 : 4).map(k => <Small key={k} k={k} size={16} />)}{n > 4 && <span className="rest grid place-items-center text-[11px] leading-none text-quiet">+{n - 3}</span>}</span>
       <Lines wrap who={T.wholeTeam} what={T.teamSize(n, lineup.filter(k => finished.includes(k) && holder !== k).length)} />
     </button></li>
     {lineup.map(k => { const a = inRound(projectState, k), state = a?.state ?? 'waiting', chosenOne = chat === k, now = capitalize(activity(a?.now)), icon = state === 'working' ? <span className="dots"><i /><i /><i /></span> : state === 'asks' ? <span className="rounded-full bg-solid px-2 text-[12px] font-semibold text-on-solid">{T.state.asks}</span> : finished.includes(k) && holder !== k ? <Check size={15} strokeWidth={2.6} className="text-good" /> : null; return <li key={k} className={`ag-${k} group/a relative`}>
@@ -49,7 +49,7 @@ function ProjectRow({ p, found }: { p: Row; found: string | null | undefined }) 
       <span className="flex items-baseline gap-2"><b className={clsx('min-w-0 flex-1 truncate', active ? 'text-[16px] font-semibold' : 'font-medium')}>{p.name}</b>{p.routines?.some(r => r.enabled) && <CalendarClock size={12} role="img" aria-label={T.hasRoutines} className="has-routines flex-none self-center text-quiet group-hover:invisible group-has-[.more-btn[data-state=open]]:invisible" />}{p.pinned && <Pin size={12} role="img" aria-label={T.pinned} className="pinned flex-none self-center text-quiet group-hover:invisible group-has-[.more-btn[data-state=open]]:invisible" />}<time className="text-xs text-quiet group-hover:invisible group-has-[.more-btn[data-state=open]]:invisible">{whenText(p.changedAt)}</time></span>
       {found ? <small className="found mt-1 line-clamp-2 text-[13px] leading-snug text-quiet">{found}</small> : <span className="mt-1 flex items-center gap-2"><small className={clsx('min-w-0 flex-1 truncate text-[13px]', p.asks ? 'font-semibold text-ink' : p.who ? `ag-${p.who} text-at` : 'text-quiet')}>{t}</small>
         {isNew && <i className="size-2 rounded-full bg-ink" />}
-        {!(active && lineup.length > 1) && <span className="flex">{lineup.map((k, i) => <Face key={k} k={k} size={18} state={p.who === k ? (p.asks ? 'asks' : 'working') : 'waiting'} className={clsx(i && '-ml-1', p.phase === 'work' && p.who !== k && 'opacity-40')} />)}</span>}</span>}
+        {!(active && lineup.length > 1) && <span className="flex">{lineup.map((k, i) => (p.who === k ? <Face key={k} k={k} size={18} state={p.asks ? 'asks' : 'working'} className={clsx(i && '-ml-1')} /> : <Small key={k} k={k} size={18} className={clsx(i && '-ml-1', p.phase === 'work' && 'opacity-40')} />))}</span>}</span>}
     </button>
     <Menu open={menu} onOpenChange={setMenu} onCloseAutoFocus={e => { if (change.current) { e.preventDefault(); change.current = false; set({ renaming: p.id }); } }}
       trigger={<button type="button" className={clsx('more-btn icon-btn absolute! right-2.5 size-7! opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100', active ? 'top-3' : 'top-1.5')} aria-label={T.options(p.name)}><Ellipsis size={17} /></button>}>

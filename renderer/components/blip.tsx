@@ -1,6 +1,6 @@
 // Blips: the head shape and the eyes say who it is, the sign above the head says what it is doing. Resting, the sign is a plain ball. The motion is in styles.css (.blip).
 // The user picks the shape and the color. Head keys are in src/appearance.ts. The heads are flat outlines on a 120 grid.
-import type { CSSProperties, ReactNode } from 'react';
+import { isValidElement, type CSSProperties, type ReactNode } from 'react';
 import type { Head } from '../../src/appearance.ts';
 
 export type Mood = 'waiting' | 'working' | 'writes' | 'looks' | 'thinking' | 'asks' | 'sleeps' | 'done' | 'party';
@@ -62,4 +62,20 @@ export function Blip({ head, mood = 'waiting', alive = false, size = 36 }: { hea
       {sign ? <g key={mood} className="blip-pop">{sign}</g> : [-50, 0, 50].map(x => <g key={x} className="blip-dot" style={{ '--x': `${x}px` } as CSSProperties}><circle cx="128" cy="34" r="21" fill="var(--a)" /></g>)}
     </g></g>
   </svg>;
+}
+
+/** The same drawing as text, for a picture. It knows only what the resting Blip uses: plain elements and components without state. */
+function markup(n: ReactNode): string {
+  if (Array.isArray(n)) return n.map(markup).join('');
+  if (!isValidElement<Record<string, unknown>>(n)) return '';
+  const { children, ...rest } = n.props; if (typeof n.type === 'function') return markup((n.type as (p: object) => ReactNode)(n.props));
+  if (typeof n.type !== 'string') return markup(children as ReactNode);
+  return `<${n.type}${Object.entries(rest).filter(([k]) => k !== 'className' && k !== 'style').map(([k, v]) => ` ${k.replace(/^stroke[WL]\w+$/, x => x.replace(/[A-Z]/g, y => `-${y.toLowerCase()}`))}="${v}"`).join('')}>${markup(children as ReactNode)}</${n.type}>`;
+}
+const pictures = new Map<string, string>();
+/** A resting Blip as one picture, made once for every head and color. Below 24 px the eyes are bigger, so it is meant for small faces. The box reaches 12 units higher than the drawing, because the ball can stick out. */
+export function picture(head: Head, color: string) {
+  const id = `${head} ${color}`, ready = pictures.get(id); if (ready) return ready;
+  const s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="5 -12 110 122">${markup(Blip({ head, size: 18 }).props.children).replaceAll('var(--a)', color)}</svg>`, address = `data:image/svg+xml,${encodeURIComponent(s)}`;
+  pictures.set(id, address); return address;
 }
