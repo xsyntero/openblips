@@ -26,9 +26,9 @@ export const focusField = () => requestAnimationFrame(() => field()?.focus());
 let newProjectChanges = {};
 const NEW_PROJECT = () => ({ changes: newProjectChanges, phase: 'idle', name: null, lineup: ['planner'], agents: { planner: { state: 'waiting', now: ['waiting'] } }, holder: null, finished: [] });
 const without = (o, k) => { const { [k]: _, ...r } = o; return r; };
-/** Remembers the unsent text and photos of the old project and puts in those of the new one. */
+/** Remembers the unsent text and photos of the old project and puts in those of the new one. Opening the project that is already open leaves them as they are. */
 function switchTo(id, rest) {
-  const draft = drafts.get(id); if (field()) { drafts.set(s.active, { text: field().value, photos: s.photos }); field().value = draft?.text ?? ''; }
+  const same = id === s.active && !!field(), draft = same ? { photos: s.photos } : drafts.get(id); if (field() && !same) { drafts.set(s.active, { text: field().value, photos: s.photos }); field().value = draft?.text ?? ''; }
   set({ active: id, photos: draft?.photos ?? [], preview: null, chat: null, thinking: null, fresh: null, ...rest }); focusField();
 }
 /** Dictated text goes where the cursor is. When the user has moved to another project, it waits in the draft of the one where the recording started. */
