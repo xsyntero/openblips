@@ -5,6 +5,7 @@ import { T, setLanguage, setNames, setClock, timeOf } from './text.ts';
 import { COLORS } from '../src/appearance.ts';
 import { modelName } from '../src/model-names.ts';
 import { simplify } from '../src/search.ts';
+import { MAX_ROUTINES } from '../src/routines.ts';
 import { prepare } from './photos.ts';
 import { inOrder } from './order.ts';
 import type { RoleText } from '../src/i18n.ts';
@@ -17,7 +18,7 @@ const api = window.team, listeners = new Set<() => void>(), drafts = new Map<str
 /** The panel on the right remembers whether it was open, which tab it showed and how wide it was. */
 const OLD_TABS: Record<string, string> = { podglad: 'preview', postep: 'progress', pliki: 'files' };     // saved by versions up to 0.7.1
 const PANEL = ((): Pick<WindowState, 'panel' | 'tab' | 'panelWidth'> => { try { const d = JSON.parse(localStorage.getItem('panel')!) ?? {}, tab = d.tab ?? OLD_TABS[d.karta], panelWidth = d.panelWidth ?? d.szerPanelu; return { panel: d.panel === true, tab: ['preview', 'progress', 'files'].includes(tab) ? tab : 'progress', panelWidth: Number.isFinite(panelWidth) ? panelWidth : 440 }; } catch { return { panel: false, tab: 'progress', panelWidth: 440 }; } })();
-let s: WindowState = { done: false, roles: {}, agents: {}, projectAgents: {}, models: [], skills: [], language: null, version: '', folder: '', settings: {} as WindowState['settings'], section: null, agent: null, scope: 'everywhere', intro: false, claude: { ok: true }, checking: false, view: 'project', projects: {}, active: null, entries: [], state: null, thinking: null, unread: {}, archive: [], filter: 'all', search: '', found: {}, toast: null, speech: null, speechDialog: false, speechProblem: null, dictation: null, routinesOfProject: null, lateRoutines: [], preview: null, chat: null, ...PANEL, renaming: null, fresh: null, newVersion: null, update: null, updateTo: null, updateOrigin: null, updateLater: false, updatedTo: null, photos: [] };
+let s: WindowState = { done: false, roles: {}, agents: {}, projectAgents: {}, models: [], skills: [], language: null, version: '', folder: '', settings: {} as WindowState['settings'], section: null, agent: null, scope: 'everywhere', intro: false, claude: { ok: true }, checking: false, view: 'project', projects: {}, active: null, entries: [], state: null, thinking: null, unread: {}, archive: [], filter: 'all', search: '', found: {}, toast: null, speech: null, speechDialog: false, speechProblem: null, dictation: null, routinesOfProject: null, routine: null, lateRoutines: [], preview: null, chat: null, ...PANEL, renaming: null, fresh: null, newVersion: null, update: null, updateTo: null, updateOrigin: null, updateLater: false, updatedTo: null, photos: [] };
 const set = (z: Partial<WindowState> | ((s: WindowState) => Partial<WindowState>)) => { s = { ...s, ...(typeof z === 'function' ? z(s) : z) }; listeners.forEach(f => f()); };
 const sub = (f: () => void) => { listeners.add(f); return () => listeners.delete(f); };
 export const useStore = <R>(f: (s: WindowState) => R) => useSyncExternalStore(sub, () => f(s));
@@ -167,6 +168,8 @@ export function notify(text: string, undo?: () => unknown, label?: string) { cle
 export async function preview() { const address = await api.preview(s.active!); if (address) set({ preview: address }); else notify(T.filesMissing); }
 /** A copy of the user's folder as a new project. */
 export async function openExisting() { const r = await api.openFolder(); if (!r) return; if (!r.id) return notify(T.folderRefused[(r as { reason: string }).reason] ?? T.folderRefused.error); set({ toast: null }); await open(r.id); }
+/** The window with the routines of a project: the whole list, one routine or a new one ("fresh"). */
+export const openRoutines = (id: string, routine: string | null = null) => set({ routinesOfProject: id, routine: routine === 'fresh' && (s.projects[id]?.routines?.length ?? 0) >= MAX_ROUTINES ? null : routine });
 export const setRoutine = (id: string, r: RoutineChange) => api.setRoutine(id, r);
 export async function deleteRoutine(id: string, r: Routine) { await api.deleteRoutine(id, r.id); notify(T.routineDeleted, async () => { set({ toast: null }); await api.setRoutine(id, { ...r, id: undefined }); }); }
 export async function runRoutine({ project, id, due }: LateRoutine) { await api.runRoutine(project, id, due); if (project !== s.active || s.view !== 'project') await open(project); }

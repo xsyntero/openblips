@@ -42,7 +42,8 @@ export interface WindowState {
   /** What is typed in the search field, and the projects with that word in their conversation: id → a piece of it. */
   search: string; found: Record<string, string>;
   toast: Toast | null; speech: SpeechState | null; speechDialog: boolean; speechProblem: SpeechDownload | null; dictation: DictationNow | null;
-  routinesOfProject: string | null; lateRoutines: LateRoutine[];
+  /** The project whose routines are open. `routine`: the one opened straight from the screen "Routines", or "fresh" for a new one; null is the whole list. */
+  routinesOfProject: string | null; routine: string | null; lateRoutines: LateRoutine[];
   /** The address of the enlarged preview, the agent the user talks to directly, the project whose name is being changed and the newest entry. */
   preview: string | null; chat: AgentKey | null; renaming: string | null; fresh: string | null;
   panel: boolean; tab: Tab; panelWidth: number;

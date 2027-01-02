@@ -2,7 +2,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Archive, CalendarClock, Check, FileArchive, FileText, FolderOpen, PencilLine, Pin, PinOff, Search, X } from 'lucide-react';
-import { useStore, set, open, remove, files, rename, pin, search, zip, saveConversation, openSettings, openChat } from '../store.ts';
+import { useStore, set, open, openRoutines, remove, files, rename, pin, search, zip, saveConversation, openSettings, openChat } from '../store.ts';
 import { forSidebar } from '../order.ts';
 import { useVisible } from '../visible.ts';
 import { play } from '../motion.ts';
@@ -65,7 +65,7 @@ const ProjectRow = memo(function ProjectRow({ p, found, active, status: t, look,
         {!(active && lineup.length > 1) && (p.who ? <span className="flex">{lineup.map((k, i) => (p.who === k ? <Face key={k} k={k} size={18} state={p.asks ? 'asks' : 'working'} className={clsx(i && '-ml-1')} /> : <Small key={k} k={k} size={18} className={clsx(i && '-ml-1', p.phase === 'work' && 'opacity-40')} />))}</span> : <Faces look={look} n={lineup.length} size={18} className={clsx(p.phase === 'work' && 'opacity-40')} />)}</span>}
     </button>
     {menu === null ? dots : <Menu open={menu} onOpenChange={setMenu} trigger={dots} onCloseAutoFocus={e => { if (change.current) { e.preventDefault(); change.current = false; set({ renaming: p.id }); } }}>
-      <MenuItem id="menuRename" Icon={PencilLine} onSelect={() => { change.current = true; }}>{T.changeName}</MenuItem><MenuItem id="menuPin" Icon={p.pinned ? PinOff : Pin} onSelect={() => pin(p.id)}>{p.pinned ? T.unpin : T.pin}</MenuItem><MenuItem id="menuRoutines" Icon={CalendarClock} onSelect={() => set({ routinesOfProject: p.id })}>{T.routines}</MenuItem><MenuItem id="menuFiles" Icon={FolderOpen} onSelect={() => files(p.id)}>{T.showFiles}</MenuItem><MenuItem id="menuZip" Icon={FileArchive} onSelect={() => zip(p.id)}>{T.saveZip}</MenuItem><MenuItem id="menuConversation" Icon={FileText} onSelect={() => saveConversation(p.id)}>{T.saveConversation}</MenuItem><MenuItem id="menuDelete" Icon={Archive} onSelect={() => remove(p.id)}>{T.deleteProject}</MenuItem>
+      <MenuItem id="menuRename" Icon={PencilLine} onSelect={() => { change.current = true; }}>{T.changeName}</MenuItem><MenuItem id="menuPin" Icon={p.pinned ? PinOff : Pin} onSelect={() => pin(p.id)}>{p.pinned ? T.unpin : T.pin}</MenuItem><MenuItem id="menuRoutines" Icon={CalendarClock} onSelect={() => openRoutines(p.id)}>{T.routines}</MenuItem><MenuItem id="menuFiles" Icon={FolderOpen} onSelect={() => files(p.id)}>{T.showFiles}</MenuItem><MenuItem id="menuZip" Icon={FileArchive} onSelect={() => zip(p.id)}>{T.saveZip}</MenuItem><MenuItem id="menuConversation" Icon={FileText} onSelect={() => saveConversation(p.id)}>{T.saveConversation}</MenuItem><MenuItem id="menuDelete" Icon={Archive} onSelect={() => remove(p.id)}>{T.deleteProject}</MenuItem>
     </Menu>}</>}
     {active && <Conversations name={p.name} />}
   </div></>;

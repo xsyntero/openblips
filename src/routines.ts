@@ -15,3 +15,5 @@ export const lastDue = (r: Routine, now: number) => search(r, now, -1, t => t <=
 export const nextDue = (r: Routine, now: number) => search(r, now, 1, t => t > now);
 /** Routines whose time has come. Of several missed times only the last one counts. */
 export const dueRoutines = (routines: Routine[] | undefined, now: number) => (routines ?? []).filter(r => r.enabled).flatMap(r => { const t = lastDue(r, now); return t === null || t <= (r.lastRun || 0) || t < r.from ? [] : [{ r, due: t, late: now - t > ON_TIME }]; });
+/** Minutes from midnight. */
+export const hourOf = (time: string) => { const [h, m] = time.split(':').map(Number) as [number, number]; return h * 60 + m; };

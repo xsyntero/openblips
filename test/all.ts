@@ -1,6 +1,6 @@
 // All tests that need neither a window nor Claude, several at a time: npm test. One or more by name: node test/all.ts storage agents
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-const TESTS = ['agents', 'any-project', 'archive', 'attachments', 'dictation', 'direct-chat', 'features-engine', 'folder', 'github-skill', 'legacy-format', 'limit', 'models', 'no-shortcuts', 'notes', 'other-project', 'paths', 'routines', 'search', 'skills', 'storage', 'team-presets', 'toolbox', 'update-click', 'update-schedule', 'versions', 'work-settings', 'zip'];
+const TESTS = ['agents', 'any-project', 'archive', 'attachments', 'day-line', 'dictation', 'direct-chat', 'features-engine', 'folder', 'github-skill', 'legacy-format', 'limit', 'models', 'no-shortcuts', 'notes', 'other-project', 'paths', 'routines', 'search', 'skills', 'storage', 'team-presets', 'toolbox', 'update-click', 'update-schedule', 'versions', 'work-settings', 'zip'];
 const chosen = process.argv.slice(2), waiting = chosen.length ? [...chosen] : [...TESTS], failed: string[] = [], started = Date.now(), total = waiting.length;
 function run(name: string) {
   const folder = name === 'toolbox' ? fs.mkdtempSync(path.join(os.tmpdir(), 'toolbox-')) : null;     // this one writes into the folder it gets
