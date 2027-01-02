@@ -510,6 +510,7 @@ export class Team {
     if (name === 'PowerShell' && holder) { const bad = risky(input.command, this.folder); return !bad && !mustAsk && !this.usesWebSkill(role) ? yes : await this.askPermission(role, name, input.command, input, { lasting: !bad }) ?? no('The user said no. Find a way that stays inside the project folder and installs, downloads and deletes nothing.'); }
     if (['Read', 'Write', 'Edit', 'Glob', 'Grep'].includes(name) && (!target || isInside(this.folder, target))) {
       if (target && (name === 'Write' || name === 'Edit') && /^attachments[\\/]/i.test(path.relative(this.folder, path.resolve(this.folder, target)))) return no('Files in "attachments" belong to the user and can\'t be changed. Write your result to a new file outside this folder.');
+      if (!target && mustAsk && (name === 'Write' || name === 'Edit')) return no('The call does not say which file to save. Repeat it with file_path.');
       if (mustAsk && (name === 'Write' || name === 'Edit') && !(await this.askPermission(role, name, path.relative(this.folder, path.resolve(this.folder, target!)).replaceAll('\\', '/'), input))) return no('The user said no to this change. Ask yourself whether the task can be done without it.');
       if (target && (name === 'Write' || name === 'Edit')) { const p = path.resolve(this.folder, target), file = path.relative(this.folder, p).replaceAll('\\', '/'); if (!this.touched.has(file)) this.touched.set(file, fs.existsSync(p) ? 'modified' : 'created'); }
       return { behavior: 'allow', updatedInput: input };
