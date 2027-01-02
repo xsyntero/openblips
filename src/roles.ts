@@ -195,7 +195,8 @@ How you check:
 At the end call "verdict" and stop, write nothing more. Don't write comments while you work either.`],
   },
 };
-export const ROLES: Record<string, BuiltInRole> = Object.fromEntries(Object.entries(DEFINITIONS).map(([k, r]) => [k, { ...r, prompt: command(r) }]));
+/** Without a prototype, because names from files are looked up here: with one, ROLES['constructor'] would look like a role. */
+export const ROLES: Record<string, BuiltInRole> = Object.assign(Object.create(null), Object.fromEntries(Object.entries(DEFINITIONS).map(([k, r]) => [k, { ...r, prompt: command(r) }])));
 
 /** An agent added by the user. Works on the finished project, after the Builder and before the Tester. */
 export const CUSTOM: RoleBase & { instructions: (name: string, describe: string) => string } = {
