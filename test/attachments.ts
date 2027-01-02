@@ -1,6 +1,6 @@
 // Files added by the user: what we accept, how we save them and what agents know about them. Without a window and without Claude: node test/attachments.ts
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { saveFiles, MAX_TEXT } from '../src/attachments.ts'; import { saveZip, toSkip, TAR } from '../src/zip.ts'; import { Team } from '../src/team.ts'; import { execFileSync } from 'node:child_process'; import type { UserEntry } from '../src/shared/conversation.ts';
+import { saveFiles, MAX_TEXT } from '../src/attachments.ts'; import { saveZip, toSkip } from '../src/zip.ts'; import { Team } from '../src/team.ts'; import type { UserEntry } from '../src/shared/conversation.ts';
 const q = fs.mkdtempSync(path.join(os.tmpdir(), 'attachments-')), bytes = (...a: (string | number[] | Buffer)[]) => new Uint8Array(Buffer.concat(a.map(x => Buffer.from(x)))), read = (p: string) => fs.readFileSync(path.join(q, p), 'utf8');
 // Polish characters from an old program and from Excel become plain UTF-8.
 let r = saveFiles(q, [{ name: 'Wydatki styczeń.csv', data: bytes('kwota;opis\r\n12;', [0xbf, 0xf3, 0xb3, 0x77], '\r\n') }, { name: 'utf8.txt', data: bytes('zażółć') }, { name: 'utf16.txt', data: bytes([0xff, 0xfe], Buffer.from('gęś', 'utf16le')) }, { name: 'bom.csv', data: bytes([0xef, 0xbb, 0xbf], 'ą;b') }]);
@@ -15,6 +15,7 @@ assert.match(z.queue[0] as string, /attachments\/a\.csv \(2 lines\), attachments
 assert.equal((await z.permission('builder', 'Edit', { file_path: 'attachments/a.csv' })).behavior, 'deny'); assert.equal((await z.permission('builder', 'Write', { file_path: path.join(q, 'Attachments', 'nowy.csv') })).behavior, 'deny'); assert.equal((await z.permission('builder', 'Read', { file_path: 'attachments/a.csv' })).behavior, 'allow'); assert.equal((await z.permission('builder', 'Write', { file_path: 'dane.js' })).behavior, 'allow');
 // The ZIP of a finished project carries out nobody's data, unless the project uses them.
 const p2 = fs.mkdtempSync(path.join(os.tmpdir(), 'attachments-zip-')); fs.writeFileSync(path.join(p2, 'index.html'), '<a>'); saveFiles(p2, [{ name: 'konto.csv', data: bytes('a') }]); fs.mkdirSync(path.join(p2, 'notes')); assert.deepEqual(toSkip(p2), ['attachments', 'notes']);
-const zip = path.join(q, 'x.zip'), index = () => execFileSync(TAR, ['-tf', zip], { encoding: 'utf8' }); await saveZip(p2, zip); assert(!/konto/.test(index())); fs.writeFileSync(path.join(p2, 'index.html'), '<a href="attachments/konto.csv">'); assert.deepEqual(toSkip(p2), ['notes']); await saveZip(p2, zip); assert.match(index(), /konto/);
+const zip = path.join(q, 'x.zip'), index = () => fs.readFileSync(zip, 'latin1');     // names of files stay readable in a ZIP file, contents do not
+await saveZip(p2, zip); assert(!/konto/.test(index())); fs.writeFileSync(path.join(p2, 'index.html'), '<a href="attachments/konto.csv">'); assert.deepEqual(toSkip(p2), ['notes']); await saveZip(p2, zip); assert.match(index(), /konto/);
 const p3 = fs.mkdtempSync(path.join(os.tmpdir(), 'attachments-only-')); saveFiles(p3, [{ name: 'a.csv', data: bytes('a') }]); assert.deepEqual(toSkip(p3), []);
 for (const f of [q, p2, p3]) fs.rmSync(f, { recursive: true }); console.log('OK attachments');

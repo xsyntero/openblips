@@ -50,7 +50,7 @@ export class Agents {
     // Someone may have edited the settings file by hand, so it goes through the same filter as the window.
     for (const [k, a] of Object.entries(old)) if (a && typeof a === 'object' && (ROLES[k] || (/^w-[a-z0-9]{1,16}$/.test(k) && a.name && a.description))) { const n = { ...this.withoutEmpty(k, clean(a, !ROLES[k])), ...(a.deleted && !ROLES[k] && { deleted: true }) }; if (Object.keys(n).length) u.agents[k] = n; }
     const memory = u.memory && typeof u.memory === 'object' ? u.memory : {}; u.memory = {};
-    for (const [k, l] of Object.entries(memory)) if ((ROLES[k] || u.agents[k]) && Array.isArray(l)) { const d = l.filter(x => x && typeof x === 'object' && line(x.text, 300)).slice(-MAX_NOTES).map(x => ({ id: /^n[a-z0-9]{4,12}$/.test(x.id) ? x.id : newNumber(), text: line(x.text, 300), origin: line(x.origin, 60), time: Number(x.time) || 0 })); if (d.length) u.memory[k] = d; }
+    for (const [k, l] of Object.entries(memory)) if ((ROLES[k] || Object.hasOwn(u.agents, k)) && Array.isArray(l)) { const d = l.filter(x => x && typeof x === 'object' && line(x.text, 300)).slice(-MAX_NOTES).map(x => ({ id: /^n[a-z0-9]{4,12}$/.test(x.id) ? x.id : newNumber(), text: line(x.text, 300), origin: line(x.origin, 60), time: Number(x.time) || 0 })); if (d.length) u.memory[k] = d; }
   }
   /** Saves for good something the user decided. `replaces` is the number of the note the new one replaces. Returns the note or null. */
   memorize(k: AgentKey, text: unknown, origin: unknown = '', replaces: string | null | undefined = null): Note | null {
@@ -67,7 +67,7 @@ export class Agents {
   /** Changes saved in a project go through the same filter. The key "*" is the model and effort of the whole team. */
   cleanProject(changes: unknown) {
     const w: ProjectChanges = {}; for (const [k, a] of Object.entries(changes && typeof changes === 'object' ? changes : {})) {
-      if (!a || typeof a !== 'object') continue; const here = ONLY_HERE.test(k); if (k !== '*' && !here && !ROLES[k] && !this.u.agents[k]) continue;
+      if (!a || typeof a !== 'object') continue; const here = ONLY_HERE.test(k); if (k !== '*' && !here && !ROLES[k] && !Object.hasOwn(this.u.agents, k)) continue;
       let c = nonEmpty(clean(a, !ROLES[k])); if (k === '*') c = nonEmpty({ model: c.model, effort: c.effort }); if (here && (!c.name || !c.description)) continue; if (Object.keys(c).length) w[k] = c;
     } return w;
   }
