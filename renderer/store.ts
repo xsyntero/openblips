@@ -4,6 +4,7 @@ import { MotionGlobalConfig } from 'motion/react';
 import { T, setLanguage, setNames, setClock, timeOf } from './text.ts';
 import { COLORS } from '../src/appearance.ts';
 import { modelName } from '../src/model-names.ts';
+import { simplify } from '../src/search.ts';
 import { prepare } from './photos.ts';
 import { inOrder } from './order.ts';
 import type { RoleText } from '../src/i18n.ts';
@@ -16,7 +17,7 @@ const api = window.team, listeners = new Set<() => void>(), drafts = new Map<str
 /** The panel on the right remembers whether it was open, which tab it showed and how wide it was. */
 const OLD_TABS: Record<string, string> = { podglad: 'preview', postep: 'progress', pliki: 'files' };     // saved by versions up to 0.7.1
 const PANEL = ((): Pick<WindowState, 'panel' | 'tab' | 'panelWidth'> => { try { const d = JSON.parse(localStorage.getItem('panel')!) ?? {}, tab = d.tab ?? OLD_TABS[d.karta], panelWidth = d.panelWidth ?? d.szerPanelu; return { panel: d.panel === true, tab: ['preview', 'progress', 'files'].includes(tab) ? tab : 'progress', panelWidth: Number.isFinite(panelWidth) ? panelWidth : 440 }; } catch { return { panel: false, tab: 'progress', panelWidth: 440 }; } })();
-let s: WindowState = { done: false, roles: {}, agents: {}, projectAgents: {}, models: [], skills: [], language: null, version: '', folder: '', settings: {} as WindowState['settings'], section: null, agent: null, scope: 'everywhere', intro: false, claude: { ok: true }, checking: false, projects: {}, active: null, entries: [], state: null, thinking: null, unread: {}, archive: [], archiveOpen: false, toast: null, speech: null, speechDialog: false, speechProblem: null, dictation: null, routinesOfProject: null, lateRoutines: [], preview: null, chat: null, ...PANEL, renaming: null, fresh: null, newVersion: null, update: null, updateTo: null, updateOrigin: null, updateLater: false, updatedTo: null, photos: [] };
+let s: WindowState = { done: false, roles: {}, agents: {}, projectAgents: {}, models: [], skills: [], language: null, version: '', folder: '', settings: {} as WindowState['settings'], section: null, agent: null, scope: 'everywhere', intro: false, claude: { ok: true }, checking: false, projects: {}, active: null, entries: [], state: null, thinking: null, unread: {}, archive: [], archiveOpen: false, search: '', found: {}, toast: null, speech: null, speechDialog: false, speechProblem: null, dictation: null, routinesOfProject: null, lateRoutines: [], preview: null, chat: null, ...PANEL, renaming: null, fresh: null, newVersion: null, update: null, updateTo: null, updateOrigin: null, updateLater: false, updatedTo: null, photos: [] };
 const set = (z: Partial<WindowState> | ((s: WindowState) => Partial<WindowState>)) => { s = { ...s, ...(typeof z === 'function' ? z(s) : z) }; listeners.forEach(f => f()); };
 const sub = (f: () => void) => { listeners.add(f); return () => listeners.delete(f); };
 export const useStore = <R>(f: (s: WindowState) => R) => useSyncExternalStore(sub, () => f(s));
@@ -170,8 +171,12 @@ export async function runRoutine({ project, id, due }: LateRoutine) { await api.
 export const skipRoutine = ({ project, id, due }: LateRoutine) => api.skipRoutine(project, id, due);
 /** A pinned project is always at the top of the list. */
 export function pin(id: string) { const p = s.projects[id]; if (!p) return; set({ projects: { ...s.projects, [id]: { ...p, pinned: !p.pinned } } }); api.pin(id, !p.pinned); }
-/** Projects whose conversation contains the searched word: id → a piece of that conversation. */
-export const searchConversations = (q: string) => api.search(q);
+/** The window searches names at once; the main process searches conversations a moment after the last letter. */
+let searching: ReturnType<typeof setTimeout> | undefined;
+export function search(q: string) {
+  clearTimeout(searching); const long = simplify(q.trim()).length >= 2; set({ search: q, ...(!long && { found: {} }) });
+  if (long) searching = setTimeout(async () => { const found = await api.search(q); if (s.search === q) set({ found }); }, 150);
+}
 export async function remove(id: string) {
   const p = s.projects[id]; if (!p) return; const previous = id === s.active;
   deleting.add(id); set({ projects: without(s.projects, id), unread: without(s.unread, id) });

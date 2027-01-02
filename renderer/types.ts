@@ -33,6 +33,8 @@ export interface WindowState {
   /** The open part of the settings, and the agent whose screen is open there ("new": one just being added). */
   section: Section | null; agent: AgentKey | null; scope: Scope; intro: boolean;
   projects: Record<string, ProjectRow>; active: string | null; entries: Entry[]; state: OpenProject | null; thinking: AgentKey | null; unread: Record<string, boolean>; archive: ArchivedProject[]; archiveOpen: boolean;
+  /** What is typed in the search field, and the projects with that word in their conversation: id → a piece of it. */
+  search: string; found: Record<string, string>;
   toast: Toast | null; speech: SpeechState | null; speechDialog: boolean; speechProblem: SpeechDownload | null; dictation: DictationNow | null;
   routinesOfProject: string | null; lateRoutines: LateRoutine[];
   /** The address of the enlarged preview, the agent the user talks to directly, the project whose name is being changed and the newest entry. */

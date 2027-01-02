@@ -9,6 +9,8 @@ export interface Driver {
   sendMessage: (t: string) => Promise<void>; click: (selector: string, i?: number) => Promise<void>; phase: (f: 'idle' | 'stop') => Promise<void>; sleep: (ms: number) => Promise<void>;
   /** Opens the menu of the i-th project and, when asked, clicks one of its items (its id). */
   menu: (i: number, what?: string) => Promise<void>; backgrounds: string[];
+  /** The names of all projects in the sidebar from the top. The list draws only the rows in view, so this scrolls through it and back. */
+  projectNames: () => Promise<string[]>;
 }
 export type Scenario = (d: Driver) => Promise<unknown>;
 
@@ -28,13 +30,14 @@ const sendMessage = (t: string) => js<void>(`(() => { const p = document.getElem
 const click = (sel: string, i = 0) => js<void>(`(() => { const e = document.querySelectorAll(${JSON.stringify(sel)})[${i}]; if (!e) throw new Error('missing ' + ${JSON.stringify(sel)}); e.click(); })()`);
 // The project menu from the Radix library opens on pointer down, not on click.
 const menu = async (i: number, what?: string) => { await js(`document.querySelectorAll('.more-btn')[${i}].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse' }))`); await waitFor(`document.getElementById('menu')`, 3000); if (what) { await js(`document.getElementById('${what}').click()`); if (what === 'menuRename') await waitFor(`document.querySelector('.name-field')`, 3000); } };
+const projectNames = () => js<string[]>(`(async () => { const list = document.getElementById('projects'), box = list?.parentElement, found = new Map(), pause = () => new Promise(r => setTimeout(r, 40)); if (!list) return []; const at = box.scrollTop, to = async y => { box.scrollTop = y; box.dispatchEvent(new Event('scroll')); await pause(); }; for (let y = 0; ; y += box.clientHeight) { await to(y); for (const li of list.children) found.set(+li.ariaPosInSet, li.querySelector('.project-row')?.title); if (y >= box.scrollHeight) break; } await to(at); return [...found].sort((a, b) => a[0] - b[0]).map(x => x[1]); })()`);
 const phase = (f: 'idle' | 'stop') => waitFor(f === 'idle' ? `document.getElementById('stop').hidden` : `['Wznów', 'Resume'].includes(document.getElementById('stopText').textContent) && !document.getElementById('stop').hidden`);
 app.whenReady().then(async () => {
   try {
     await sleep(300); w = BrowserWindow.getAllWindows().find(x => x.isVisible() || x.getTitle() !== '') ?? BrowserWindow.getAllWindows()[0]!;
     w.webContents.on('console-message', e => { if (e.level === 'error') console.log('WINDOW ERROR', e.message.slice(0, 600)); });
     await waitFor(`document.querySelector('.entries > li, .blank, #blocker:not([hidden])')`, 30000); await sleep(500);
-    await ((await import(`./${scenario}.ts`)) as { default: Scenario }).default({ w, js, screenshot, waitFor, sendMessage, click, phase, sleep, menu, backgrounds });
+    await ((await import(`./${scenario}.ts`)) as { default: Scenario }).default({ w, js, screenshot, waitFor, sendMessage, click, phase, sleep, menu, backgrounds, projectNames });
     console.log('END OK', Math.round((Date.now() - t0) / 1000), 's');
   } catch (e) { console.log('END ERROR', (e as Error).stack); }
   app.exit(0);

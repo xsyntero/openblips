@@ -1,9 +1,9 @@
 // Searching and pinning projects, and files added to a message, in the window. Without Claude, on a root from project-list-data.
 import assert from 'node:assert/strict'; import { ipcMain, nativeTheme } from 'electron';
 import type { Driver } from './driver.ts'; import type { WindowApi } from '../src/shared/ipc.ts';
-export default async ({ w, js, screenshot, sleep, click, waitFor, menu }: Driver) => {
+export default async ({ w, js, screenshot, sleep, click, waitFor, menu, projectNames: names }: Driver) => {
   nativeTheme.themeSource = process.argv.includes('--theme=light') ? 'light' : 'dark'; w.setContentSize(1360, 860); await js(`window.team.set('welcomed', true).then(() => 1)`); await js('location.reload()'); await sleep(900); await waitFor(`document.querySelector('.project-row')`, 4000);
-  const names = () => js<string[]>(`[...document.querySelectorAll('.project-row')].map(b => b.title)`), write = async (t: string) => { await js(`(() => { const p = document.getElementById('search'); p.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(p, ${JSON.stringify(t)}); p.dispatchEvent(new Event('input', { bubbles: true })); })()`); await sleep(500); };
+  const write = async (t: string) => { await js(`(() => { const p = document.getElementById('search'); p.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(p, ${JSON.stringify(t)}); p.dispatchEvent(new Event('input', { bubbles: true })); })()`); await sleep(500); };
   const all = await names(); assert(all.length > 10); w.focus(); await js(`document.activeElement?.blur()`); await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))`); await sleep(100); assert.equal(await js(`document.activeElement.id`), 'search');
   await write('DRUGI proj'); assert.deepEqual(await names(), ['Drugi projekt']); await write('bardzo dluga'); assert.equal((await names()).length, 1); await write('nie ma takiego'); assert.equal((await names()).length, 0); assert(await js(`!!document.getElementById('noProjects')`)); await screenshot('nothing'); await click('#searchClear'); await sleep(200); assert.deepEqual(await names(), all);
   // A word from a conversation shows the project together with a piece of the text.

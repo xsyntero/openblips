@@ -92,16 +92,16 @@ export default async ({ w, js, screenshot, sleep, click, waitFor, menu }: Driver
   // 2. The left sidebar: project card, team row, agent rows.
   const leftSidebar = async () => {
     await state(FOUR);
-    assert.equal(await js(`getComputedStyle(document.querySelector('.project-row[aria-current]').closest('li')).borderTopLeftRadius`), '18px');
-    assert.equal(await js(`document.querySelectorAll('#team-chat .faces > *').length`), 4); assert.equal(await js(`document.querySelector('#team-chat small').textContent`), '4 agenci, gotowe etapy: 2 z 4');
+    assert.equal(await js(`getComputedStyle(document.querySelector('.project-row[aria-current]').closest('.island')).borderTopLeftRadius`), '18px');
+    assert.equal(await js(`document.querySelectorAll('#team-chat .faces > *').length`), 4); assert.equal(await js(`document.querySelector('#team-chat small').textContent`), 'Gotowe etapy: 2 z 4');
     assert.equal(await js(`document.querySelector('.chat-row[data-k=artist] small').textContent`), 'Poprawia gra.js'); assert(await js(`!!document.querySelector('#conversations li:nth-of-type(4) .dots') && !document.querySelector('.project-row .dots')`));
     assert.equal(await js(`getComputedStyle(document.querySelector('.chat-row[data-k=tester] b')).color === getComputedStyle(document.querySelector('.chat-row[data-k=tester] small')).color`), false, 'the name of a waiting agent should have the agent\'s color');
-    await state(TEN); assert.equal(await js(`[...document.querySelectorAll('#team-chat .faces > *')].length + ' ' + document.querySelector('#team-chat .rest').textContent`), '4 +7'); assert.equal(await js(`document.querySelector('#team-chat small').textContent`), '10 agentów, gotowe etapy: 2 z 10');
-    // In the smallest window the number of finished stages should be fully visible, also on a second line.
+    await state(TEN); assert.equal(await js(`[...document.querySelectorAll('#team-chat .faces > *')].length + ' ' + document.querySelector('#team-chat .rest').textContent`), '4 +7'); assert.equal(await js(`document.querySelector('#team-chat small').textContent`), 'Gotowe etapy: 2 z 10');
+    // In the smallest window the number of finished stages should be fully visible.
     const whole = () => js(`(() => { const e = document.querySelector('#team-chat small'); return e.clientWidth > 0 && e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1; })()`);
     w.setContentSize(900, 580); await waitFor(`document.querySelector('#projects').clientWidth < 220`, 5000); for (const sk of [TEN, FOUR]) { await state(sk); assert(await whole(), `team line cut off, agents: ${sk.length}`); }
     w.setContentSize(1360, 860); await waitFor(`document.querySelector('#projects').clientWidth > 250`, 5000);
-    await state(TEN.slice(0, 2), { phase: 'idle', holder: null }); assert.equal(await js(`document.querySelector('#team-chat small').textContent`), '2 agenci, wszystkie etapy gotowe');
+    await state(TEN.slice(0, 2), { phase: 'idle', holder: null }); assert.equal(await js(`document.querySelector('#team-chat small').textContent`), 'Wszystkie etapy gotowe');
     await state(['planner'], { finished: [], holder: null }); assert(!(await js(`!!document.getElementById('conversations')`)));
     await state(TEN); assert.deepEqual(await overflowText(), []);
     assert(await js(`(() => { const e = document.querySelector('.chat-row[data-k=builder] b'); return e.textContent === 'Budowniczy Wielkich Gier' && e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === 'ellipsis'; })()`), 'a long name should end with an ellipsis'); await screenshot('left-column');

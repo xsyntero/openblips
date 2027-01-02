@@ -39,7 +39,7 @@ export function Face({ k, state, now, size = 36, icon = false, celebrating = fal
   </span>;
 }
 /** A small face that only stands there: one picture instead of a drawing of a dozen elements. For lists with many of them. */
-export const Small = ({ k, size, className }: { k: AgentKey; size: number; className?: string | undefined }) => { const { head, color } = useStore(s => s.roles[k]!); return <img src={picture(head, COLORS[color][0])} width={size} height={size * 122 / 110} style={{ marginTop: -size * 12 / 110 }} className={clsx('small-face max-w-none flex-none', className)} alt="" draggable={false} />; };
+export const Small = ({ k, size, className }: { k: AgentKey; size: number; className?: string | undefined }) => { const head = useStore(s => s.roles[k]!.head), color = useStore(s => s.roles[k]!.color); return <img src={picture(head, COLORS[color][0])} width={size} height={size * 122 / 110} style={{ marginTop: -size * 12 / 110 }} className={clsx('small-face max-w-none flex-none', className)} alt="" draggable={false} />; };
 export const AgentName = ({ k, className }: { k: AgentKey; className?: string | undefined }) => <b className={clsx(`ag-${k} font-semibold text-at`, className)}>{useStore(s => s.roles[k]!.name)}</b>;
 
 /** The work clock: it ticks only for the one who is working. */
