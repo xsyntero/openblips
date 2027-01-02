@@ -11,7 +11,8 @@ import type { AgentChange, AgentKey, AgentViews, Mode, ModelId, ModelInfo, Note,
 import type { Answer, Routine } from '../src/shared/conversation.ts';
 import type { LateRoutine, RoutineChange, Target, WindowApi } from '../src/shared/ipc.ts';
 import type { Choices, LanguageInfo } from '../src/shared/settings.ts';
-import type { OpenProject, Point, Scope, Section, Tab, WindowDraft, WindowRole, WindowRoles, WindowState } from './types.ts';const api = window.team, listeners = new Set<() => void>(), drafts = new Map<string | null, WindowDraft>(), deleting = new Set<string | null>();
+import type { OpenProject, Point, Scope, Section, Tab, WindowDraft, WindowRole, WindowRoles, WindowState } from './types.ts';
+const api = window.team, listeners = new Set<() => void>(), drafts = new Map<string | null, WindowDraft>(), deleting = new Set<string | null>();
 /** The panel on the right remembers whether it was open, which tab it showed and how wide it was. */
 const OLD_TABS: Record<string, string> = { podglad: 'preview', postep: 'progress', pliki: 'files' };     // saved by versions up to 0.7.1
 const PANEL = ((): Pick<WindowState, 'panel' | 'tab' | 'panelWidth'> => { try { const d = JSON.parse(localStorage.getItem('panel')!) ?? {}, tab = d.tab ?? OLD_TABS[d.karta], panelWidth = d.panelWidth ?? d.szerPanelu; return { panel: d.panel === true, tab: ['preview', 'progress', 'files'].includes(tab) ? tab : 'progress', panelWidth: Number.isFinite(panelWidth) ? panelWidth : 440 }; } catch { return { panel: false, tab: 'progress', panelWidth: 440 }; } })();
@@ -31,9 +32,9 @@ export const focusField = () => requestAnimationFrame(() => field()?.focus());
 let newProjectChanges: ProjectChanges = {};
 const NEW_PROJECT = (): OpenProject => ({ changes: newProjectChanges, phase: 'idle', name: null, lineup: ['planner'], agents: { planner: { state: 'waiting', now: ['waiting'] } }, holder: null, finished: [] });
 const without = <V>(o: Record<string, V>, k: string) => { const { [k]: _, ...r } = o; return r; };
-/** Remembers the unsent text and photos of the old project and puts in those of the new one. */
+/** Remembers the unsent text and photos of the old project and puts in those of the new one. Opening the project that is already open leaves them as they are. */
 function switchTo(id: string | null, rest: Partial<WindowState>) {
-  const draft = drafts.get(id); if (field()) { drafts.set(s.active, { text: field()!.value, photos: s.photos }); field()!.value = draft?.text ?? ''; }
+  const same = id === s.active && !!field(), draft = same ? { photos: s.photos } : drafts.get(id); if (field() && !same) { drafts.set(s.active, { text: field()!.value, photos: s.photos }); field()!.value = (draft as WindowDraft | undefined)?.text ?? ''; }
   set({ active: id, photos: draft?.photos ?? [], preview: null, chat: null, thinking: null, fresh: null, ...rest }); focusField();
 }
 /** Dictated text goes where the cursor is. When the user has moved to another project, it waits in the draft of the one where the recording started. */
