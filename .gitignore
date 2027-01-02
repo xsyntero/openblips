@@ -19,7 +19,6 @@
 !/vite.config.ts
 !/vite.preload.config.ts
 !/components.json
-!/jsconfig.json
 !/tsconfig.json
 !/tsconfig.base.json
 !/Start.cmd
