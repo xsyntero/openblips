@@ -1,11 +1,10 @@
 // The sidebar: the mark, a new project, the sections and the list of projects. The island on the right reaches out to whatever is chosen here.
 import { useEffect, useLayoutEffect, useRef, type ComponentType, type CSSProperties } from 'react';
-import { Archive, Blocks, CalendarClock, FolderKanban, Plus, Settings } from 'lucide-react';
-import { useStore, set, go, newProject, restoreItem, openSettings } from '../store.ts';
-import { whenText, T } from '../text.ts';
+import { Blocks, CalendarClock, FolderKanban, Plus, Settings } from 'lucide-react';
+import { useStore, go, newProject, openSettings } from '../store.ts';
+import { T } from '../text.ts';
 import { play } from '../motion.ts';
 import { BRAND, MARK, Wordmark } from './logo.tsx';
-import { Modal } from './primitives.tsx';
 import { ProjectList, Toast } from './projects.tsx';
 import { VersionCard } from './update.tsx';
 import { RoutineCard, Routines } from './routines.tsx';
@@ -40,7 +39,7 @@ function Sections() {
 }
 const FOOTER = 'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-quiet hover:bg-tint hover:text-ink';
 export function Sidebar() {
-  const archive = useStore(s => s.archive), opened = useStore(s => s.archiveOpen), empty = useStore(s => s.active === null && s.view === 'project');
+  const empty = useStore(s => s.active === null && s.view === 'project');
   return <aside id="sidebar" aria-label={T.sidebar} className="relative z-2 -my-(--gap) flex min-h-0 min-w-0 flex-col [--base:var(--backdrop)]">
     <header className="drag-region flex h-[58px] flex-none items-center gap-2.5 px-5 pt-1.5 short:h-12"><LookingMark /><h1><Wordmark /></h1></header>
     <div className="flex-none pr-(--gap) pb-2.5 pl-3 short:pb-1.5"><button type="button" id="newProject" className="btn on-backdrop plus-turns w-full" aria-pressed={empty} title="Ctrl + N" onClick={newProject}><Plus size={17} />{T.newProject}</button></div>
@@ -48,12 +47,8 @@ export function Sidebar() {
     <ProjectList />
     <div className="flex-none pl-1"><Toast /><RoutineCard /><VersionCard /></div>
     <footer className="mr-(--gap) ml-3 flex-none border-t border-line py-2">
-      {archive.length > 0 && <button type="button" id="showArchive" className={FOOTER} onClick={() => set({ archiveOpen: true })}><Archive size={16} />{T.archive}<span className="ml-auto text-[13px] tabular-nums">{archive.length}</span></button>}
       <button type="button" id="showSettings" className={FOOTER} title="Ctrl + ," onClick={() => openSettings('general')}><Settings size={16} />{T.settings}</button>
     </footer>
     <Routines />
-    <Modal id="archive" open={opened} onOpenChange={o => set({ archiveOpen: o })} title={T.deletedTitle} description={T.deletedHint}>
-      <ul id="archiveList" className="mt-4 -mr-3 min-h-0 overflow-y-auto pr-3">{archive.map(p => <li key={p.archive} className="flex items-center gap-4 border-t border-line py-2.5"><span className="min-w-0 flex-1"><b className="block truncate font-medium">{p.name}</b><small className="text-[13px] text-quiet">{T.deleted(whenText(p.deletedAt))}</small></span><button type="button" className="btn small" aria-label={T.restoreWhat(p.name)} onClick={() => restoreItem(p.archive)}>{T.restoreItem}</button></li>)}</ul>
-    </Modal>
   </aside>;
 }
