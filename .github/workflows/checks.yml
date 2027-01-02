@@ -1,0 +1,34 @@
+name: Checks
+# After every push: types and all tests that need neither a window nor Claude, on a clean Windows.
+# This file and its logs are public. No secrets, no caches and no uploaded files: node_modules holds claude.exe, which we may not hand out.
+on:
+  push:
+    branches: ['**']
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    name: Types and tests
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # The Node inside our Electron (45) is 24, and it runs the same .ts files in the app. Raise it together with Electron.
+          node-version: 24
+          package-manager-cache: false
+      - name: Install packages
+        run: npm ci --no-audit --no-fund
+      - name: Types
+        run: npm run types
+      # The toolbox test reads the finished page elements. This also shows that the window can be built.
+      - name: Build
+        run: npm run build
+      - name: Tests
+        run: npm test
