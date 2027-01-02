@@ -65,7 +65,7 @@ function AllRoutines() {
   const projects = useStore(s => s.projects), list = useMemo<RoutineOf[]>(() => forSidebar(projects).flatMap(p => (p.routines ?? []).map(r => ({ p, r }))).toSorted((a, b) => a.r.time.localeCompare(b.r.time)), [projects]);
   return <div className={`${SCREEN} overflow-y-auto pb-8`}><Title name={T.routines} about={T.routinesAbout}><NewRoutine /></Title>
     {list.length ? <><DayLine list={list} /><ul id="allRoutines">{list.map(({ p, r }) => <li key={p.id + r.id} className={LINE} data-routine={r.id}><Small k={faceOf(p)} size={40} className={clsx(!r.enabled && 'opacity-50')} />
-      <button type="button" className={clsx('min-w-0 flex-1 rounded-lg text-left hover:underline', !r.enabled && 'opacity-60')} aria-label={`${T.routineChange(r.text)} (${p.name})`} onClick={() => openRoutines(p.id, r.id)}><b className="line-clamp-2 font-semibold">{r.text}</b><small className="mt-0.5 block text-[13.5px] text-quiet">{routineWhen(r)}, {p.name}</small></button>
+      <button type="button" className={clsx('min-w-0 flex-1 rounded-lg text-left hover:underline', !r.enabled && 'opacity-60')} aria-label={`${T.routineChange(r.text)} (${p.name})`} onClick={() => openRoutines(p.id, r.id)}><b className="line-clamp-2 font-semibold">{r.text}</b><small className="mt-0.5 block text-[13.5px] text-quiet">{p.name}, {routineWhen(r).replace(/^./, c => c.toLowerCase())}</small></button>
       <Toggle label={r.text} enabledSwitch={r.enabled} change={on => setRoutine(p.id, { ...r, enabled: on })} /></li>)}</ul></> : <p className={EMPTY}>{Object.keys(projects).length ? T.routinesFirst : T.routinesNone}</p>}</div>;
 }
 /** Adds a skill to one agent: the one from the filter, or the one chosen from a menu. */
