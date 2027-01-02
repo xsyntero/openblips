@@ -1,7 +1,7 @@
 // The state of the window and what the components pass to each other. Only types, nothing here runs.
 import type { AgentKey, AgentView, AgentViews, ModelId, ModelInfo, OwnSkill } from '../src/shared/agents.ts';
 import type { Entry, ProjectState } from '../src/shared/conversation.ts';
-import type { ArchivedProject, ClaudeStatus, LateRoutine, ProjectRow, SpeechDownload, SpeechState } from '../src/shared/ipc.ts';
+import type { ArchivedProject, ClaudeStatus, LateRoutine, Load, ProjectRow, SpeechDownload, SpeechState } from '../src/shared/ipc.ts';
 import type { LanguageInfo, WindowSettings } from '../src/shared/settings.ts';
 import type { DraftPhoto } from '../src/shared/update.ts';
 
@@ -31,7 +31,7 @@ export type Point = [x: string, y: string];
 
 export interface WindowState {
   /** Whether everything needed to draw the window has come from the main process. */
-  done: boolean; version: string; folder: string; language: LanguageInfo | null; settings: WindowSettings; claude: ClaudeStatus | { ok: true; plan?: undefined }; checking: boolean;
+  done: boolean; version: string; folder: string; language: LanguageInfo | null; settings: WindowSettings; claude: ClaudeStatus | { ok: true; plan?: undefined }; checking: boolean; load: Load | null;
   /** `agents`: as in the settings. `projectAgents` and `roles`: as in the open project. */
   agents: AgentViews; projectAgents: AgentViews; roles: WindowRoles; models: ModelInfo[]; skills: OwnSkill[];
   /** The open part of the settings, and the agent whose screen is open there ("new": one just being added). */

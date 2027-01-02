@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { watchLoad } from './load.ts';
 import { Team, isInside, type RateLimit, type TeamOptions } from './team.ts';
 import { Browser } from './browser.ts';
 import { fileResponse } from './file-response.ts';
@@ -335,8 +336,13 @@ app.whenReady().then(() => {
 
   const forWindow = () => Object.fromEntries(['look', 'size', 'animations', 'sending', 'notifications', 'sound', 'backupModel', 'welcomed', 'mode', 'limit', 'teamModel', 'wideView', 'clock', 'aboutMe', 'access', 'internet', 'questions', 'fixRounds', 'autoStart', 'remember', 'stayAwake', 'autoResume', 'openWithWindows'].map(k => [k, settings[k as keyof Settings]])) as WindowSettings;
   const z = (id: string | null | undefined) => (beingDeleted.has(String(id)) ? null : projects.get(String(id))), content = (t: string) => String(t).trim().slice(0, 4000);
+  const load = watchLoad(() => !!win && !win.isDestroyed() && !win.isMinimized(), l => win!.webContents.send('event', 'load', l, null));
+  // The seconds of processor time the app has used since the last question, as a share of all cores.
+  let asked: { time: number; seconds: number } | null = null;
+  const appUsage = () => { const m = app.getAppMetrics(), now = { time: Date.now(), seconds: m.reduce((n, p) => n + (p.cpu.cumulativeCPUUsage ?? 0), 0) }, before = asked; asked = now; return { cpu: before && now.time - before.time < 10_000 ? Math.max(0, (now.seconds - before.seconds) / ((now.time - before.time) / 1000) / os.cpus().length * 100) : null, memory: m.reduce((n, p) => n + (p.memory.privateBytes ?? p.memory.workingSetSize), 0) * 1024 }; };
   const handlers: Handlers<WindowApi> = {
-    start: async () => { const c = await checkClaude(); if (c.ok) refreshModels(); return { claude: c, models: models.list(), agents: agents.forWindow(), skills: skillLibrary.list(), language: languageInfo(), settings: forWindow(), version: app.getVersion(), projects: [...projects.keys()].map(row), newVersion, folder: PROJECTS, restored: takeRestored() && { fromVersion: restored!.fromVersion, fresh: restored!.fresh, succeeded: restored!.succeeded, active: restored!.active ?? null, drafts: restored!.drafts ?? [] } }; },
+    appUsage,
+    start: async () => { const c = await checkClaude(); if (c.ok) refreshModels(); return { claude: c, models: models.list(), agents: agents.forWindow(), skills: skillLibrary.list(), language: languageInfo(), settings: forWindow(), version: app.getVersion(), projects: [...projects.keys()].map(row), newVersion, folder: PROJECTS, load: load.last(), restored: takeRestored() && { fromVersion: restored!.fromVersion, fresh: restored!.fresh, succeeded: restored!.succeeded, active: restored!.active ?? null, drafts: restored!.drafts ?? [] } }; },
     painted: show,
     claude: async () => { const c = await checkClaude(); if (c.ok && !models.known()) refreshModels(); return c; }, installClaude,
     set: (k, v) => set(String(k) as typeof k, v),

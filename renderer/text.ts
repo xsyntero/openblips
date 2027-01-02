@@ -19,6 +19,11 @@ export const timeOf = (t: number) => due(t, {});
 /** Day and time, when the date alone is not enough. */
 export const momentOf = (t: number) => { const k = whenText(t), g = timeOf(t); return k === g ? g : `${k}, ${g}`; };
 export const whenText = (t: number) => { const d = new Date(t), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return days <= 0 ? timeOf(t) : days === 1 ? T.yesterday : dateFormat({ day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }).format(d); };
+/** When a limit resets, ready to go into a sentence: "o 18:40", "w pon.", and the long one "w poniedziałek o 9:00". */
+export function resetWhen(t: number, long: boolean) {
+  const days = Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5), hour = T.atHour(timeOf(t)), day = new Date(t).getDay();
+  return long ? `${days <= 0 ? T.today : days === 1 ? T.tomorrow : T.onDay[day]} ${hour}` : days <= 0 || t - Date.now() < 12 * 36e5 ? hour : T.onDayShort[day]!;
+}
 export const capitalize = (t: string) => (t ? t[0]!.toUpperCase() + t.slice(1) : t);
 export const duration = (ms: number) => { const x = Math.max(0, Math.round(ms / 1000)); return x < 60 ? `${x} s` : `${Math.floor(x / 60)} min ${x % 60} s`; };
 /** An activity code from the engine → a sentence. Old conversations have ready text in this place. */

@@ -1,0 +1,9 @@
+// The load of the computer: when it is measured and what is sent. No window, no Claude: node test/load.ts
+import assert from 'node:assert/strict'; import os from 'node:os'; import { processorUse, watchLoad, worthSending } from '../src/load.ts'; import type { Load } from '../src/shared/ipc.ts';
+assert.equal(processorUse({ idle: 0, all: 0 }, { idle: 75, all: 100 }), 25); assert.equal(processorUse({ idle: 5, all: 10 }, { idle: 5, all: 10 }), 0); console.log('OK the processor from two readings');
+assert(worthSending(null, { cpu: 0, memory: 0 })); assert(!worthSending({ cpu: 40, memory: 50 }, { cpu: 42, memory: 48 })); assert(worthSending({ cpu: 40, memory: 50 }, { cpu: 43, memory: 50 })); assert(worthSending({ cpu: 40, memory: 50 }, { cpu: 40, memory: 47 })); console.log('OK only a change of at least three points');
+// A made-up computer: each reading adds 100 ticks, `busy` of them at work.
+let busy = 20, free = 60, idle = 0, all = 0, read = 0; os.cpus = () => { read++; all += 100; idle += 100 - busy; return [{ model: '', speed: 0, times: { user: all - idle, nice: 0, sys: 0, irq: 0, idle } }]; }; os.freemem = () => free; os.totalmem = () => 100;
+let seen = true; const sent: Load[] = [], sleep = (ms: number) => new Promise(r => setTimeout(r, ms)), w = watchLoad(() => seen, l => sent.push(l), 30);
+await sleep(200); assert.deepEqual(sent, [{ cpu: 20, memory: 40 }]); assert.deepEqual(w.last(), sent[0]); busy = 90; free = 5; await sleep(150); assert.deepEqual(sent.at(-1), { cpu: 90, memory: 95 }); assert.equal(sent.length, 2); console.log('OK a steady computer sends nothing more');
+seen = false; await sleep(80); const was = read; busy = 10; await sleep(200); assert.equal(read, was); assert.equal(sent.length, 2); console.log('OK nothing is measured while the window is minimized'); seen = true; await sleep(200); assert.equal(sent.length, 3); assert.equal(sent[2]!.cpu, 10); w.stop(); console.log('OK and it comes back after that');

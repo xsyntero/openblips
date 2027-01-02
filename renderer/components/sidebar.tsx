@@ -1,13 +1,14 @@
 // The sidebar: the mark, a new project, the sections and the list of projects. The island on the right reaches out to whatever is chosen here.
 import { useEffect, useLayoutEffect, useRef, type ComponentType, type CSSProperties } from 'react';
-import { Blocks, CalendarClock, FolderKanban, Plus, Settings } from 'lucide-react';
-import { useStore, go, newProject, openSettings } from '../store.ts';
+import { Blocks, CalendarClock, FolderKanban, Plus } from 'lucide-react';
+import { useStore, go, newProject } from '../store.ts';
 import { T } from '../text.ts';
 import { play } from '../motion.ts';
 import { BRAND, MARK, Wordmark } from './logo.tsx';
 import { ProjectList, Toast } from './projects.tsx';
 import { VersionCard } from './update.tsx';
 import { RoutineCard, Routines } from './routines.tsx';
+import { Dock } from './dock.tsx';
 import type { SectionView } from '../types.ts';
 
 /** The mark glances at the thing just chosen below, comes back and blinks. */
@@ -37,7 +38,6 @@ function Sections() {
     <Ball at={at} />
   </nav>;
 }
-const FOOTER = 'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-quiet hover:bg-tint hover:text-ink';
 export function Sidebar() {
   const empty = useStore(s => s.active === null && s.view === 'project');
   return <aside id="sidebar" aria-label={T.sidebar} className="relative z-2 -my-(--gap) flex min-h-0 min-w-0 flex-col [--base:var(--backdrop)]">
@@ -45,10 +45,9 @@ export function Sidebar() {
     <div className="flex-none pr-(--gap) pb-2.5 pl-3 short:pb-1.5"><button type="button" id="newProject" className="btn on-backdrop plus-turns w-full" aria-pressed={empty} title="Ctrl + N" onClick={newProject}><Plus size={17} />{T.newProject}</button></div>
     <Sections />
     <ProjectList />
-    <div className="flex-none pl-1"><Toast /><RoutineCard /><VersionCard /></div>
-    <footer className="mr-(--gap) ml-3 flex-none border-t border-line py-2">
-      <button type="button" id="showSettings" className={FOOTER} title="Ctrl + ," onClick={() => openSettings('general')}><Settings size={16} />{T.settings}</button>
-    </footer>
+    {/* In a low window the cards lie over the end of the list, so that the list keeps its height. */}
+    <div className="relative z-3 flex-none pl-1 low:h-0"><div className="low:absolute low:inset-x-0 low:bottom-0 low:pl-1"><Toast /><RoutineCard /><VersionCard /></div></div>
+    <Dock />
     <Routines />
   </aside>;
 }
