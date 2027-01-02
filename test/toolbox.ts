@@ -5,6 +5,8 @@ import type { TestTool as Tool } from './types.ts';
 const f = process.argv[2]!; fs.mkdirSync(f, { recursive: true });
 for (const s of ['phone', 'map pin', 'shopping cart', 'clock', 'coffee', 'mail', 'arrow right', 'heart', 'menu', 'calendar']) { const w = findIcons(s); console.log(s, '→', w.map(i => i.name).join(', ')); assert(w[0]!.name.includes(s.split(' ')[0]!), s); assert(!/undefined|\[object/.test(w[0]!.middle)); }
 assert.deepEqual(findIcons('qqzzx'), []); assert.deepEqual(findIcons(' '), []);
+// An accent on its own must not come from the file "latin": the browser would then build "ń" from "n" and the accent instead of taking the ready letter from "latin-ext", and in Caveat, Fraunces and Baloo 2 the accent lands next to the letter.
+for (const [s, c] of Object.entries(FONT_LIST)) for (const range of c.latin.split(', ')) { const [from, to = from] = range.slice(2).split('-').map(x => parseInt(x, 16)) as [number, number?]; assert(to < 0x300 || from > 0x36f, `${s}: ${range} in the file latin`); }
 for (const s of Object.keys(FONT_LIST)) { addFont(f, s); const css = fs.readFileSync(path.join(f, 'fonts', `${s}.css`), 'utf8'); for (const [, u] of css.matchAll(/url\("([^"]+)"/g)) assert(fs.statSync(path.join(f, 'fonts', u!)).size > 5000); }
 const w = await (toolbox(f)[0] as Tool).handler({ search: ['phone', 'qqzzx'] }); assert(w.content[0]!.text.includes('nothing matches'));
 // Effects (after npm run build): the script and the licenses arrive unchanged, and a second big one brings a warning.
