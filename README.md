@@ -14,7 +14,7 @@ You write one sentence. The agents ask, plan, build, polish and test, and you wa
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-4a90e2)
 [![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial-2fb67c)](LICENSE.md)
 
-[How it works](#how-it-works) · [The team](#meet-the-team) · [Install](#install) · [Privacy](#what-agents-can-touch-and-what-leaves-your-computer) · [Questions](#questions) · [Run from source](#run-it-from-source) · [Po polsku](README.pl.md)
+[Website](https://openblips.vercel.app) · [How it works](#how-it-works) · [The team](#meet-the-team) · [Install](#install) · [Privacy](#what-agents-can-touch-and-what-leaves-your-computer) · [Questions](#questions) · [Run from source](#run-it-from-source) · [Po polsku](README.pl.md)
 
 </div>
 

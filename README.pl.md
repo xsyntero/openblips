@@ -14,7 +14,7 @@ Piszesz jedno zdanie. Agenci dopytują, planują, budują, dopracowują i testuj
 ![Windows 10 i 11](https://img.shields.io/badge/Windows-10%20%7C%2011-4a90e2)
 [![Licencja: PolyForm Noncommercial](https://img.shields.io/badge/licencja-PolyForm%20Noncommercial-2fb67c)](LICENSE.md)
 
-[Jak to działa](#jak-to-działa) · [Zespół](#poznaj-zespół) · [Instalacja](#instalacja) · [Prywatność](#co-mogą-agenci-i-co-wychodzi-z-komputera) · [Pytania](#pytania) · [English](README.md)
+[Strona](https://openblips.vercel.app) · [Jak to działa](#jak-to-działa) · [Zespół](#poznaj-zespół) · [Instalacja](#instalacja) · [Prywatność](#co-mogą-agenci-i-co-wychodzi-z-komputera) · [Pytania](#pytania) · [English](README.md)
 
 </div>
 
