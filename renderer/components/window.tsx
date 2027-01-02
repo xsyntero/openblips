@@ -48,10 +48,10 @@ export function AppWindow() {
   return <Hints><div id="window" className="grid h-full grid-rows-[minmax(0,1fr)] py-(--gap) pr-(--gap)" style={{ gridTemplateColumns: `var(--side) minmax(0,1fr)${project && beside ? ` calc(clamp(320px, ${width}px, calc(100vw - ${OUTSIDE_PANEL}px)) + var(--gap))` : ''}` }}>
     <div className="drag-region fixed inset-x-0 top-0 h-(--gap)" />
     <Sidebar />
-    <Middle><header className="drag-region flex flex-none flex-col gap-[13px] border-b border-line px-6 pt-[15px] pb-[15px] short:gap-2 short:px-3.5 short:pt-2 short:pb-2">
+    <Middle><header className={clsx('drag-region flex flex-none flex-col gap-[13px] border-b px-6 pt-[15px] pb-[15px] short:gap-2 short:px-3.5 short:pt-2 short:pb-2', isNew ? 'border-transparent' : 'border-line')}>
       <div className={clsx('@container flex min-h-8 items-center gap-3', !beside && 'pr-[114px] short:pr-[124px]')}>
         {chat ? <><Face k={chat} state={agentState(state!, chat)} now={(a as AgentState | null | undefined)?.now} size={28} /><h2 id="name" className="min-w-0 truncate text-[18px] tracking-[-.015em]"><AgentName k={chat} /></h2><p id="sentence" role="status" className={SENTENCE}>{name}</p></>
-          : <><h2 id="name" className="min-w-[calc-size(max-content,min(size,9ch))] shrink-[99999] truncate text-[18px] font-semibold tracking-[-.015em]">{name || T.newProject}</h2><p id="sentence" role="status" className={SENTENCE}>{isNew ? '' : teamStatus(state!, roles)}</p></>}
+          : <><h2 id="name" className={clsx('min-w-[calc-size(max-content,min(size,9ch))] shrink-[99999] truncate text-[18px] font-semibold tracking-[-.015em]', isNew && 'sr-only')}>{name || T.newProject}</h2><p id="sentence" role="status" className={SENTENCE}>{isNew ? '' : teamStatus(state!, roles)}</p></>}
         <PanelTabs />
       </div>
       <Relay key={active} chat={chat} />

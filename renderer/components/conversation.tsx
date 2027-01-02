@@ -6,6 +6,7 @@ import { finishDictation } from '../dictation.ts';
 import { activity, duration, capitalize, whoIs, timeOf, momentOf, agentState, due, inRound, T } from '../text.ts';
 import { clsx, Elapsed, AgentName, FileChange, PILL, Hint, Face, StepIcon } from './primitives.tsx';
 import { ChatLink } from './team.tsx';
+import { Crowd } from './crowd.tsx';
 import { ModelPicker } from './model.tsx';
 import { Microphone } from './dictation.tsx';
 import type { AgentKey } from '../../src/shared/agents.ts';
@@ -158,8 +159,8 @@ const RENDER: { [K in Item['t']]: (w: Extract<Item, { t: K }>, steps?: StepsEntr
 };
 const Entry = memo(function Entry({ w, steps }: WithSteps<Item>) { const [isNew] = useState(() => isFresh(w)), [kl, content] = (RENDER[w.t] as (w: Item, steps?: StepsEntry) => [string, ReactNode])(w, steps); return <li data-id={w.id} data-t={w.t} className={clsx(kl, isNew && 'rise')}>{content}</li>; });
 
-const Welcome = () => { const roles = useStore(s => s.roles), list = Object.keys(roles).filter(k => !roles[k]!.deleted); return <div className="blank mx-auto w-full max-w-[620px] px-6 pb-7 text-center"><div className="mx-auto mb-6 flex flex-wrap justify-center gap-3" style={{ maxWidth: Math.ceil(list.length / Math.ceil(list.length / 9)) * 62 }}>{list.map(k => <ChatLink key={k} k={k} className="rounded-2xl transition-transform hover:-translate-y-1"><Face k={k} state="finished" size={50} className="align-bottom" /></ChatLink>)}</div>
-  <h2 className="text-[32px] leading-[1.15] font-semibold tracking-[-.025em] text-balance">{T.welcome}</h2><p className="mx-auto mt-3 max-w-[46ch] text-[15.5px] text-quiet text-pretty">{T.welcomeHint}</p></div>; };
+const Welcome = () => <div className="blank mx-auto w-full max-w-[620px] px-6 pb-6 text-center low:pb-3.5"><Crowd />
+  <h2 className="text-[32px] leading-[1.15] font-semibold tracking-[-.03em] text-balance low:text-[25px]">{T.welcome}</h2><p className="mx-auto mt-2.5 max-w-[46ch] text-[15.5px] text-quiet text-balance low:mt-1.5 low:text-[14px]">{T.welcomeHint}</p></div>;
 /** Ideas to start with: always a website, a game and a tool. */
 const KINDS = [PanelsTopLeft, Gamepad2, SquareCheckBig];
 function Ideas() {
