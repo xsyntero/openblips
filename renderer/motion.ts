@@ -10,11 +10,14 @@ export const play = (e: Element | null | undefined, frames: Keyframe[], o: Keyfr
 
 /** Everything that moves without end is drawn 24 times a second, like a film, whatever the screen can do. All of it takes the next step at the same moment: with a rhythm of its own each part would ask for a new picture of the window by itself, and with a dozen parts there were 80 of them a second. */
 const FRAME = 1000 / 24, whole = (ms: number) => Math.round(ms / FRAME) * FRAME;
-document.addEventListener('animationstart', e => {
-  // The update scene keeps its own clock, shared by three programs, so it stays as it is.
-  const at = e.target as Element; if (at.closest('.update-scene')) return;
-  for (const a of at.getAnimations()) {
-    const t = a.effect?.getTiming(); if (t?.iterations !== Infinity || typeof t.duration !== 'number' || typeof a.startTime !== 'number' || (a as CSSAnimation).animationName !== e.animationName) continue;
+let started: Element[] = [];
+/** One pass for all that started in this frame: first only reading, then only writing, so the styles are counted once and not for every agent again. */
+function align() {
+  const all = started.filter(e => e.isConnected && !e.closest('.update-scene')).flatMap(e => e.getAnimations()); started = [];
+  for (const a of new Set(all)) {
+    const t = a.effect?.getTiming(); if (t?.iterations !== Infinity || typeof t.duration !== 'number' || typeof a.startTime !== 'number') continue;
     const steps = Math.max(2, Math.round(t.duration / FRAME)); a.effect!.updateTiming({ duration: steps * FRAME, delay: whole(t.delay ?? 0), easing: `steps(${steps})` }); a.startTime = whole(a.startTime);
   }
-});
+}
+// The update scene keeps its own clock, shared by three programs, so it stays as it is.
+document.addEventListener('animationstart', e => { if (!started.length) requestAnimationFrame(align); started.push(e.target as Element); });
